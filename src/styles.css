@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fbfbfa, #18191b);
+  --surface: light-dark(#ffffff, #222427);
+  --border: light-dark(#dcdcd8, #383b40);
+  --text: light-dark(#1d1e20, #ececea);
+  --muted: light-dark(#62656a, #a0a4aa);
+  --accent: light-dark(#1f5fbf, #7db0ff);
+  --danger: light-dark(#b3261e, #ff9a92);
+  font: 14px/1.5 system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  color: var(--danger);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.welcome {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+
+.welcome h1,
+.welcome p {
+  margin: 0;
+}
+
+.welcome p:not(.error) {
+  color: var(--muted);
+}
+
+.welcome button {
+  margin-top: 16px;
+}
