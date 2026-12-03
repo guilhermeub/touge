@@ -2,13 +2,16 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Repo } from "../backend";
 import { t } from "../i18n";
 import type { useAgent } from "../useAgent";
+import ToolCall from "./ToolCall";
 
 interface Props {
   repo: Repo;
   agent: ReturnType<typeof useAgent>;
 }
 
-export default function Chat({ repo, agent: { state, start, prompt, cancel } }: Props) {
+export default function Chat({ repo, agent }: Props) {
+  const { state, start, prompt, cancel, answer } = agent;
+  const needsYou = state.items.some((item) => item.kind === "tool" && item.options);
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -46,16 +49,20 @@ export default function Chat({ repo, agent: { state, start, prompt, cancel } }: 
         <span className="muted status" role="status">
           {state.status === "starting" && t.starting}
           {state.status === "ready" && (state.agent ?? t.connected)}
-          {state.status === "working" && t.working}
+          {state.status === "working" && (needsYou ? <b>{t.needsYou}</b> : t.working)}
         </span>
       </header>
 
       <div className="log" ref={log} onScroll={onScroll}>
-        {state.items.map((item, i) => (
-          <div key={i} className={`item ${item.kind}`}>
-            {item.text}
-          </div>
-        ))}
+        {state.items.map((item, i) =>
+          item.kind === "tool" ? (
+            <ToolCall key={i} item={item} onAnswer={answer} />
+          ) : (
+            <div key={i} className={`item ${item.kind}`}>
+              {item.text}
+            </div>
+          ),
+        )}
       </div>
 
       {state.status === "stopped" ? (

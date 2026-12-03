@@ -7,14 +7,35 @@ export interface Repo {
   branch: string | null;
 }
 
+/** A tool call. Absent fields keep their previous value. */
+export interface Tool {
+  id: string;
+  title?: string;
+  status?: "pending" | "in_progress" | "completed" | "failed" | "cancelled";
+  paths?: string[];
+  input?: unknown;
+  content?: unknown[];
+}
+
+export interface Choice {
+  id: string;
+  name: string;
+  kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
+}
+
 export type AgentEvent =
   | { type: "ready"; agent: string | null }
   | { type: "text"; messageId: string | null; text: string }
+  | { type: "tool"; tool: Tool }
+  | { type: "permission"; id: string; tool: Tool; options: Choice[] }
   | { type: "turnEnded"; reason: string }
   | { type: "turnFailed"; error: unknown }
   | { type: "stopped"; error: unknown };
 
-export type AgentCommand = { type: "prompt"; text: string } | { type: "cancel" };
+export type AgentCommand =
+  | { type: "prompt"; text: string }
+  | { type: "cancel" }
+  | { type: "answer"; id: string; optionId: string };
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
 

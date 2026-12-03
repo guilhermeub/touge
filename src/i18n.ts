@@ -15,8 +15,16 @@ const en = {
   prompt: "Message to the agent",
   send: "Send",
   stop: "Stop",
-  cancelled: "You stopped this reply.",
+  stopped: "You stopped this reply.",
   endedEarly: "The agent ended this reply early.",
+  needsYou: "Needs you",
+  toolCall: "Tool call",
+  details: "Details",
+  pending: "Pending",
+  in_progress: "Running",
+  completed: "Done",
+  failed: "Failed",
+  cancelled: "Cancelled",
 };
 
 const ptBR: typeof en = {
@@ -36,8 +44,16 @@ const ptBR: typeof en = {
   prompt: "Mensagem para o agente",
   send: "Enviar",
   stop: "Parar",
-  cancelled: "Você interrompeu esta resposta.",
+  stopped: "Você interrompeu esta resposta.",
   endedEarly: "O agente encerrou esta resposta antes do fim.",
+  needsYou: "Precisa de você",
+  toolCall: "Chamada de ferramenta",
+  details: "Detalhes",
+  pending: "Pendente",
+  in_progress: "Executando",
+  completed: "Concluída",
+  failed: "Falhou",
+  cancelled: "Cancelada",
 };
 
 const portuguese = navigator.language.toLowerCase().startsWith("pt");

@@ -1,10 +1,21 @@
 import { useReducer, useRef } from "react";
-import { type AgentEvent, errorText, sendToAgent, startAgent } from "./backend";
+import {
+  type AgentEvent,
+  type Choice,
+  errorText,
+  sendToAgent,
+  startAgent,
+  type Tool,
+} from "./backend";
 import { t } from "./i18n";
 
 export type Item =
   | { kind: "user" | "note" | "error"; text: string }
-  | { kind: "agent"; text: string; messageId: string | null };
+  | { kind: "agent"; text: string; messageId: string | null }
+  | ToolItem;
+
+/** `options` is set while the tool call waits for the user's permission. */
+export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
 
 export interface AgentState {
   status: "starting" | "ready" | "working" | "stopped";
@@ -15,7 +26,31 @@ export interface AgentState {
 
 const initial: AgentState = { status: "starting", items: [] };
 
-type Action = AgentEvent | { type: "start" } | { type: "prompt"; text: string };
+type Action =
+  | AgentEvent
+  | { type: "start" }
+  | { type: "prompt"; text: string }
+  | { type: "cancel" }
+  | { type: "answer"; id: string };
+
+/** Adds a tool call, or merges changes into the one with the same id. */
+function mergeTool(items: Item[], tool: Tool, options?: Choice[]): Item[] {
+  const index = items.findIndex((item) => item.kind === "tool" && item.tool.id === tool.id);
+  if (index < 0) return [...items, { kind: "tool", tool, options }];
+  const old = items[index] as ToolItem;
+  const merged = { ...old, tool: { ...old.tool, ...tool }, options: options ?? old.options };
+  return items.with(index, merged);
+}
+
+/** Closes tool calls that will not finish and permissions nobody can answer. */
+function abandonTools(items: Item[]): Item[] {
+  return items.map((item) => {
+    if (item.kind !== "tool") return item;
+    const done = item.tool.status === "completed" || item.tool.status === "failed";
+    const tool: Tool = done ? item.tool : { ...item.tool, status: "cancelled" };
+    return { kind: "tool", tool };
+  });
+}
 
 function reduce(state: AgentState, action: Action): AgentState {
   const add = (item: Item) => [...state.items, item];
@@ -35,9 +70,22 @@ function reduce(state: AgentState, action: Action): AgentState {
       }
       return { ...state, items: add({ kind: "agent", messageId, text }) };
     }
+    case "tool":
+      return { ...state, items: mergeTool(state.items, action.tool) };
+    case "permission":
+      return { ...state, items: mergeTool(state.items, action.tool, action.options) };
+    case "answer":
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.kind === "tool" && item.tool.id === action.id ? { ...item, options: undefined } : item,
+        ),
+      };
+    case "cancel":
+      return { ...state, items: abandonTools(state.items) };
     case "turnEnded": {
       if (action.reason === "end_turn") return { ...state, status: "ready" };
-      const text = action.reason === "cancelled" ? t.cancelled : t.endedEarly;
+      const text = action.reason === "cancelled" ? t.stopped : t.endedEarly;
       return { ...state, status: "ready", items: add({ kind: "note", text }) };
     }
     case "turnFailed": {
@@ -45,7 +93,12 @@ function reduce(state: AgentState, action: Action): AgentState {
       return { ...state, status: "ready", items: add({ kind: "error", text }) };
     }
     case "stopped":
-      return { ...state, status: "stopped", error: errorText(action.error) };
+      return {
+        ...state,
+        status: "stopped",
+        error: errorText(action.error),
+        items: abandonTools(state.items),
+      };
   }
 }
 
@@ -72,7 +125,15 @@ export function useAgent() {
     sendToAgent({ type: "prompt", text });
   }
 
-  const cancel = () => sendToAgent({ type: "cancel" });
+  function cancel() {
+    dispatch({ type: "cancel" });
+    sendToAgent({ type: "cancel" });
+  }
 
-  return { state, start, prompt, cancel };
+  function answer(id: string, optionId: string) {
+    dispatch({ type: "answer", id });
+    sendToAgent({ type: "answer", id, optionId });
+  }
+
+  return { state, start, prompt, cancel, answer };
 }

@@ -181,3 +181,70 @@ pre {
   background: var(--surface);
   resize: none;
 }
+
+.status b {
+  color: var(--attention);
+}
+
+.tool {
+  flex: none;
+  max-width: 80ch;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.tool.waiting {
+  border-color: var(--attention);
+}
+
+.tool-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.tool-status {
+  flex: none;
+  color: var(--muted);
+}
+
+.tool-status.completed {
+  color: var(--added);
+}
+
+.tool-status.failed {
+  color: var(--removed);
+}
+
+.waiting .tool-status {
+  color: var(--attention);
+}
+
+.tool code,
+.tool summary {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tool pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--ground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
