@@ -10,8 +10,8 @@ use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
-use agent::Agent;
 use agent::events::AgentEvent;
+use agent::{Agent, Command};
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
@@ -68,12 +68,24 @@ async fn start_agent(
     Ok(())
 }
 
+#[tauri::command]
+async fn send_to_agent(state: State<'_, AppState>, command: Command) -> Result<()> {
+    if let Some(agent) = &*state.agent.lock().await {
+        agent.send(command);
+    }
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![pick_repository, start_agent])
+        .invoke_handler(tauri::generate_handler![
+            pick_repository,
+            start_agent,
+            send_to_agent
+        ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {

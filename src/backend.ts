@@ -9,7 +9,12 @@ export interface Repo {
 
 export type AgentEvent =
   | { type: "ready"; agent: string | null }
+  | { type: "text"; messageId: string | null; text: string }
+  | { type: "turnEnded"; reason: string }
+  | { type: "turnFailed"; error: unknown }
   | { type: "stopped"; error: unknown };
+
+export type AgentCommand = { type: "prompt"; text: string } | { type: "cancel" };
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
 
@@ -18,6 +23,9 @@ export function startAgent(onEvent: (event: AgentEvent) => void) {
   const events = new Channel<AgentEvent>(onEvent);
   return invoke<void>("start_agent", { events });
 }
+
+export const sendToAgent = (command: AgentCommand) =>
+  invoke<void>("send_to_agent", { command });
 
 /** Turns a rejected command into text for the user. */
 export function errorText(error: unknown): string {

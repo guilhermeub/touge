@@ -1,3 +1,4 @@
+use agent_client_protocol::v1::schema::StopReason;
 use serde::Serialize;
 
 use crate::error::Error;
@@ -13,6 +14,18 @@ use crate::error::Error;
 pub enum AgentEvent {
     Ready {
         agent: Option<String>,
+    },
+    /// A piece of the agent's reply.
+    Text {
+        message_id: Option<String>,
+        text: String,
+    },
+    TurnEnded {
+        reason: StopReason,
+    },
+    /// The turn failed, but the session can go on.
+    TurnFailed {
+        error: Error,
     },
     /// The agent is gone and the session cannot continue.
     Stopped {

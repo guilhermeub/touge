@@ -77,7 +77,8 @@ pre {
   color: var(--muted);
 }
 
-.error {
+.error,
+.item.error {
   color: var(--removed);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -135,4 +136,48 @@ pre {
 
 .notice button {
   flex: none;
+}
+
+.log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.item {
+  max-width: 80ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.item.user {
+  align-self: flex-end;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.item.note {
+  color: var(--muted);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.composer textarea {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  resize: none;
 }

@@ -60,14 +60,6 @@ impl AgentConfig {
             env: BTreeMap::new(),
         }
     }
-
-    /// A command the user can run to log in, for the agents we know.
-    pub fn login_command(&self) -> Option<String> {
-        self.args
-            .iter()
-            .any(|arg| arg == CLAUDE_ADAPTER)
-            .then(|| format!("npx -y {CLAUDE_ADAPTER} --cli auth login --claudeai"))
-    }
 }
 
 #[cfg(test)]
