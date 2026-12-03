@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 
 export interface Repo {
@@ -7,7 +7,17 @@ export interface Repo {
   branch: string | null;
 }
 
+export type AgentEvent =
+  | { type: "ready"; agent: string | null }
+  | { type: "stopped"; error: unknown };
+
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
+
+/** Starts the agent in the picked repository, replacing any running one. */
+export function startAgent(onEvent: (event: AgentEvent) => void) {
+  const events = new Channel<AgentEvent>(onEvent);
+  return invoke<void>("start_agent", { events });
+}
 
 /** Turns a rejected command into text for the user. */
 export function errorText(error: unknown): string {

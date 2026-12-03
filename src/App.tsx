@@ -1,16 +1,17 @@
 import { useState } from "react";
 import type { Repo } from "./backend";
+import Chat from "./screens/Chat";
 import Welcome from "./screens/Welcome";
+import { useAgent } from "./useAgent";
 
 export default function App() {
   const [repo, setRepo] = useState<Repo>();
+  const agent = useAgent();
 
-  if (!repo) return <Welcome onOpen={setRepo} />;
+  function open(repo: Repo) {
+    setRepo(repo);
+    agent.start();
+  }
 
-  return (
-    <header className="topbar">
-      <strong>{repo.name}</strong>
-      {repo.branch && <code className="chip">{repo.branch}</code>}
-    </header>
-  );
+  return repo ? <Chat repo={repo} agent={agent} /> : <Welcome onOpen={open} />;
 }
