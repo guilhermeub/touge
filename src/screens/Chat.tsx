@@ -7,9 +7,11 @@ import ToolCall from "./ToolCall";
 interface Props {
   repo: Repo;
   agent: ReturnType<typeof useAgent>;
+  onOpen: () => void;
+  openError?: string;
 }
 
-export default function Chat({ repo, agent }: Props) {
+export default function Chat({ repo, agent, onOpen, openError }: Props) {
   const { state, start, prompt, cancel, answer } = agent;
   const needsYou = state.items.some((item) => item.kind === "tool" && item.options);
   const [draft, setDraft] = useState("");
@@ -51,7 +53,15 @@ export default function Chat({ repo, agent }: Props) {
           {state.status === "ready" && (state.agent ?? t.connected)}
           {state.status === "working" && (needsYou ? <b>{t.needsYou}</b> : t.working)}
         </span>
+        <button type="button" onClick={onOpen}>
+          {t.openRepository}
+        </button>
       </header>
+      {openError && (
+        <div className="notice" role="alert">
+          <p className="error">{openError}</p>
+        </div>
+      )}
 
       <div className="log" ref={log} onScroll={onScroll}>
         {state.items.map((item, i) =>

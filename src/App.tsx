@@ -1,17 +1,29 @@
 import { useState } from "react";
-import type { Repo } from "./backend";
+import { errorText, pickRepository, type Repo } from "./backend";
 import Chat from "./screens/Chat";
 import Welcome from "./screens/Welcome";
 import { useAgent } from "./useAgent";
 
 export default function App() {
   const [repo, setRepo] = useState<Repo>();
+  const [error, setError] = useState<string>();
   const agent = useAgent();
 
-  function open(repo: Repo) {
-    setRepo(repo);
-    agent.start();
+  async function open() {
+    setError(undefined);
+    try {
+      const picked = await pickRepository();
+      if (!picked) return;
+      setRepo(picked);
+      agent.start();
+    } catch (e) {
+      setError(errorText(e));
+    }
   }
 
-  return repo ? <Chat repo={repo} agent={agent} /> : <Welcome onOpen={open} />;
+  return repo ? (
+    <Chat repo={repo} agent={agent} onOpen={open} openError={error} />
+  ) : (
+    <Welcome onOpen={open} error={error} />
+  );
 }
