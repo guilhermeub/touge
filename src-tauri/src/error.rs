@@ -10,6 +10,7 @@ pub enum Error {
     Git(String),
     Config(String),
     Agent(String),
+    UnsupportedAgent,
     /// The agent has no credentials. Holds its message.
     LoginRequired(String),
 }

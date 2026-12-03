@@ -2,15 +2,15 @@ import { useReducer, useRef } from "react";
 import {
   type AgentEvent,
   type Choice,
-  errorText,
   sendToAgent,
   startAgent,
   type Tool,
 } from "./backend";
-import { t } from "./i18n";
 
 export type Item =
-  | { kind: "user" | "note" | "error"; text: string }
+  | { kind: "user"; text: string }
+  | { kind: "note"; note: "stopped" | "endedEarly" }
+  | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
   | ToolItem;
 
@@ -20,14 +20,15 @@ export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
 export interface AgentState {
   status: "starting" | "ready" | "working" | "stopped";
   agent?: string;
-  error?: string;
+  error?: unknown;
   items: Item[];
 }
 
 const initial: AgentState = { status: "starting", items: [] };
 
 type Action =
-  | AgentEvent
+  | Exclude<AgentEvent, { type: "stopped" }>
+  | { type: "stopped"; error: unknown }
   | { type: "start" }
   | { type: "prompt"; text: string }
   | { type: "cancel" }
@@ -85,18 +86,16 @@ function reduce(state: AgentState, action: Action): AgentState {
       return { ...state, items: abandonTools(state.items) };
     case "turnEnded": {
       if (action.reason === "end_turn") return { ...state, status: "ready" };
-      const text = action.reason === "cancelled" ? t.stopped : t.endedEarly;
-      return { ...state, status: "ready", items: add({ kind: "note", text }) };
+      const note = action.reason === "cancelled" ? "stopped" : "endedEarly";
+      return { ...state, status: "ready", items: add({ kind: "note", note }) };
     }
-    case "turnFailed": {
-      const text = errorText(action.error);
-      return { ...state, status: "ready", items: add({ kind: "error", text }) };
-    }
+    case "turnFailed":
+      return { ...state, status: "ready", items: add({ kind: "error", error: action.error }) };
     case "stopped":
       return {
         ...state,
         status: "stopped",
-        error: errorText(action.error),
+        error: action.error,
         items: abandonTools(state.items),
       };
   }
@@ -109,7 +108,7 @@ export function useAgent() {
   async function start() {
     const current = ++run.current;
     // Late events from a replaced agent must not reach the new conversation.
-    const onEvent = (event: AgentEvent) => {
+    const onEvent = (event: Action) => {
       if (run.current === current) dispatch(event);
     };
     dispatch({ type: "start" });

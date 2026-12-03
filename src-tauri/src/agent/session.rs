@@ -14,6 +14,7 @@ use serde::Deserialize;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::events::AgentEvent;
+use crate::error;
 
 pub type Emit = Arc<dyn Fn(AgentEvent) + Send + Sync>;
 
@@ -59,7 +60,7 @@ pub async fn run(
     cwd: PathBuf,
     mut commands: UnboundedReceiver<Command>,
     emit: Emit,
-) -> Result<(), Error> {
+) -> error::Result<()> {
     let permissions = Arc::new(Mutex::new(Permissions::default()));
     Client
         .v1()
@@ -108,7 +109,7 @@ pub async fn run(
                 .block_task()
                 .await?;
             if agent.protocol_version != ProtocolVersion::V1 {
-                return Err(Error::invalid_request().data("The agent does not support ACP v1"));
+                return Ok(Err(error::Error::UnsupportedAgent));
             }
             let session = cx
                 .send_request(NewSessionRequest::new(cwd))
@@ -154,9 +155,9 @@ pub async fn run(
                     }
                 }
             }
-            Ok(())
+            Ok(Ok(()))
         })
-        .await
+        .await?
 }
 
 /// Returns `None` for updates that M1 does not show.

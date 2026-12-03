@@ -1,5 +1,10 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { t } from "./i18n";
+import type en from "./locales/en.json";
+
+export interface AppError {
+  code: keyof typeof en.errors;
+  detail?: string;
+}
 
 export interface Repo {
   path: string;
@@ -29,8 +34,8 @@ export type AgentEvent =
   | { type: "tool"; tool: Tool }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
   | { type: "turnEnded"; reason: string }
-  | { type: "turnFailed"; error: unknown }
-  | { type: "stopped"; error: unknown };
+  | { type: "turnFailed"; error: AppError }
+  | { type: "stopped"; error: AppError };
 
 export type AgentCommand =
   | { type: "prompt"; text: string }
@@ -47,11 +52,3 @@ export function startAgent(onEvent: (event: AgentEvent) => void) {
 
 export const sendToAgent = (command: AgentCommand) =>
   invoke<void>("send_to_agent", { command });
-
-/** Turns a rejected command into text for the user. */
-export function errorText(error: unknown): string {
-  const { code, detail } = (error ?? {}) as { code?: string; detail?: string };
-  const message = code && code in t ? t[code as keyof typeof t] : t.unexpected;
-  const extra = code ? detail : String(error);
-  return extra ? `${message}\n${extra}` : message;
-}

@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { useTranslation } from "react-i18next";
 import type { ToolItem } from "../useAgent";
 
 interface Props {
@@ -16,14 +16,15 @@ function print(value: unknown): string {
 }
 
 export default function ToolCall({ item: { tool, options }, onAnswer }: Props) {
+  const { t } = useTranslation();
   const details = print(tool.input ?? tool.content ?? []);
 
   return (
-    <section className={options ? "tool waiting" : "tool"}>
+    <section className={options ? "tool-call waiting" : "tool-call"}>
       <div className="tool-head">
-        <span>{tool.title ?? t.toolCall}</span>
+        <span>{tool.title ?? t("tool.untitled")}</span>
         <span className={`tool-status ${tool.status}`}>
-          {options ? t.needsYou : t[tool.status ?? "pending"]}
+          {options ? t("agent.needsYou") : t(`tool.status.${tool.status ?? "pending"}`)}
         </span>
       </div>
       {tool.paths?.map((path) => (
@@ -32,7 +33,7 @@ export default function ToolCall({ item: { tool, options }, onAnswer }: Props) {
       {/* Open while waiting: the user must see what they are approving. */}
       {details && (
         <details open={!!options}>
-          <summary>{t.details}</summary>
+          <summary>{t("tool.details")}</summary>
           <pre>{details}</pre>
         </details>
       )}

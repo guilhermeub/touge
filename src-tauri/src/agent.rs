@@ -38,7 +38,7 @@ impl Agent {
             let failure = tokio::select! {
                 _ = stopped => None,
                 status = process.exited() => Some(Error::Agent(status)),
-                result = session => Some(match result.map_err(Error::from) {
+                result = session => Some(match result {
                     // A closed connection usually means the process died, and
                     // its exit status says more.
                     Err(Error::Agent(message)) => Error::Agent(

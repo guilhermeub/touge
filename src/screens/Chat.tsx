@@ -1,17 +1,20 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Repo } from "../backend";
-import { t } from "../i18n";
-import type { useAgent } from "../useAgent";
-import ToolCall from "./ToolCall";
+import ErrorMessage from "../components/ErrorMessage";
+import ToolCall from "../components/ToolCall";
+import TopBar from "../components/TopBar";
+import type { Item, useAgent } from "../useAgent";
 
 interface Props {
   repo: Repo;
   agent: ReturnType<typeof useAgent>;
   onOpen: () => void;
-  openError?: string;
+  openError?: unknown;
 }
 
 export default function Chat({ repo, agent, onOpen, openError }: Props) {
+  const { t } = useTranslation();
   const { state, start, prompt, cancel, answer } = agent;
   const needsYou = state.items.some((item) => item.kind === "tool" && item.options);
   const [draft, setDraft] = useState("");
@@ -43,43 +46,56 @@ export default function Chat({ repo, agent, onOpen, openError }: Props) {
     }
   }
 
+  function content(item: Item) {
+    switch (item.kind) {
+      case "tool":
+        return <ToolCall item={item} onAnswer={answer} />;
+      case "note":
+        return t(`chat.${item.note}`);
+      case "error":
+        return <ErrorMessage error={item.error} />;
+      default:
+        return item.text;
+    }
+  }
+
   return (
-    <div className="chat">
-      <header className="topbar">
-        <strong>{repo.name}</strong>
+    <div className="screen">
+      <TopBar
+        actions={
+          <button type="button" onClick={onOpen}>
+            {t("repository.open")}
+          </button>
+        }
+      >
+        <span className="muted">{repo.name}</span>
         {repo.branch && <code className="chip">{repo.branch}</code>}
         <span className="muted status" role="status">
-          {state.status === "starting" && t.starting}
-          {state.status === "ready" && (state.agent ?? t.connected)}
-          {state.status === "working" && (needsYou ? <b>{t.needsYou}</b> : t.working)}
+          {state.status === "starting" && t("agent.starting")}
+          {state.status === "ready" && (state.agent ?? t("agent.connected"))}
+          {state.status === "working" &&
+            (needsYou ? <b>{t("agent.needsYou")}</b> : t("agent.working"))}
         </span>
-        <button type="button" onClick={onOpen}>
-          {t.openRepository}
-        </button>
-      </header>
-      {openError && (
-        <div className="notice" role="alert">
-          <p className="error">{openError}</p>
+      </TopBar>
+      {openError !== undefined && (
+        <div className="notice">
+          <ErrorMessage error={openError} />
         </div>
       )}
 
       <div className="log" ref={log} onScroll={onScroll}>
-        {state.items.map((item, i) =>
-          item.kind === "tool" ? (
-            <ToolCall key={i} item={item} onAnswer={answer} />
-          ) : (
-            <div key={i} className={`item ${item.kind}`}>
-              {item.text}
-            </div>
-          ),
-        )}
+        {state.items.map((item, i) => (
+          <div key={i} className={`item ${item.kind}`}>
+            {content(item)}
+          </div>
+        ))}
       </div>
 
       {state.status === "stopped" ? (
-        <div className="notice" role="alert">
-          <p className="error">{state.error}</p>
+        <div className="notice">
+          <ErrorMessage error={state.error} />
           <button type="button" onClick={start}>
-            {t.retry}
+            {t("agent.retry")}
           </button>
         </div>
       ) : (
@@ -91,8 +107,8 @@ export default function Chat({ repo, agent, onOpen, openError }: Props) {
           }}
         >
           <textarea
-            aria-label={t.prompt}
-            placeholder={t.prompt}
+            aria-label={t("chat.message")}
+            placeholder={t("chat.message")}
             rows={3}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -100,11 +116,11 @@ export default function Chat({ repo, agent, onOpen, openError }: Props) {
           />
           {state.status === "working" ? (
             <button type="button" onClick={cancel}>
-              {t.stop}
+              {t("chat.stop")}
             </button>
           ) : (
             <button className="primary" disabled={state.status !== "ready" || !draft.trim()}>
-              {t.send}
+              {t("chat.send")}
             </button>
           )}
         </form>
