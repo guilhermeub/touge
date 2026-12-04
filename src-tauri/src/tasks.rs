@@ -463,11 +463,17 @@ impl Tasks {
             Some(snapshot) => ship::conflicts(&repo.path, &base, snapshot)?,
             None => Vec::new(),
         };
+        let comments = self.lock().store.comments(id)?;
+        let standing = match &snapshot {
+            Some(snapshot) => review::standing(&repo.path, snapshot, &comments),
+            None => Vec::new(),
+        };
         let store = &self.lock().store;
         Ok(Review {
             hunks,
+            standing,
             reviewed: store.reviewed(id)?,
-            comments: store.comments(id)?,
+            comments,
             snapshot,
             target: repo.branch,
             conflicts,

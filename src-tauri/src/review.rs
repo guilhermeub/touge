@@ -351,6 +351,9 @@ pub struct Review {
     pub conflicts: Vec<String>,
     /// The task's folder, which the paths of the agent's steps start with.
     pub root: String,
+    /// The ids of the comments whose line is in its file as the user commented
+    /// on it, changed by the task or not.
+    pub standing: Vec<i64>,
 }
 
 /// The user's comment on a line of the diff.
@@ -363,6 +366,7 @@ pub struct Comment {
     /// The line number is from before the task.
     pub removed: bool,
     /// The line itself, because its number changes when the agent goes on.
+    /// Line 0 with no code is a comment on the whole file.
     pub code: String,
     pub text: String,
     /// Whether the agent has been sent it.
@@ -435,6 +439,25 @@ pub fn context(repo: &Path, snapshot: &str, file: &str, from: u32, to: u32) -> R
         lines,
         more: rest.next().is_some(),
     })
+}
+
+/// The ids of the comments whose line a snapshot still has, with the same
+/// number and text. Not the ones on removed lines or on whole files, which have
+/// no line of the snapshot.
+pub fn standing(repo: &Path, snapshot: &str, comments: &[Comment]) -> Vec<i64> {
+    let mut files: HashMap<&str, Option<String>> = HashMap::new();
+    let on_a_line = comments.iter().filter(|c| !c.removed && c.line > 0);
+    let stands = on_a_line.filter(|comment| {
+        let text = files.entry(&comment.file).or_insert_with(|| {
+            let blob = format!("{snapshot}:{}", comment.file);
+            let output = try_git(repo, &["cat-file", "blob", &blob]).ok()?;
+            let text = String::from_utf8_lossy(&output.stdout).into_owned();
+            output.status.success().then_some(text)
+        });
+        let line = text.as_ref().and_then(|text| text.lines().nth(comment.line as usize - 1));
+        line == Some(comment.code.as_str())
+    });
+    stands.map(|comment| comment.id).collect()
 }
 
 /// Where the task's branch left the repository's current branch. This moves when
@@ -1016,6 +1039,26 @@ mod tests {
         assert_eq!(read(1, 1000).lines.len(), 39);
         assert!(read(50, 60).lines.is_empty());
         assert!(context(&repo.path, last, "gone.txt", 1, 3).is_err());
+        let comment = |id, file: &str, line, removed, code: &str| Comment {
+            id,
+            file: file.into(),
+            line,
+            removed,
+            code: code.into(),
+            text: String::new(),
+            sent: false,
+            resolved: false,
+            replies: Vec::new(),
+        };
+        let comments = [
+            comment(1, "n.txt", 3, false, "3"),
+            comment(2, "n.txt", 3, false, "three"),
+            comment(3, "n.txt", 3, true, "3"),
+            comment(4, "n.txt", 0, false, ""),
+            comment(5, "gone.txt", 1, false, "x"),
+            comment(6, "n.txt", 90, false, "90"),
+        ];
+        assert_eq!(standing(&repo.path, last, &comments), [1]);
         let line = |old, new, text: &str| Line {
             old,
             new,

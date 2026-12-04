@@ -104,11 +104,11 @@ pub fn request(hunks: &[Hunk], comments: &[Comment]) -> String {
             text,
             ..
         } = comment;
-        request.push_str(&format!(
-            "{}. {file}:{line}\n> {}\n{text}\n",
-            i + 1,
-            code.trim()
-        ));
+        // Line 0 is a comment on the whole file.
+        request.push_str(&match line {
+            0 => format!("{}. {file}\n{text}\n", i + 1),
+            _ => format!("{}. {file}:{line}\n> {}\n{text}\n", i + 1, code.trim()),
+        });
         // The agent's own replies are in its conversation already.
         for reply in comment.replies.iter().filter(|reply| !reply.agent) {
             request.push_str(&format!("{}\n", reply.text));
@@ -219,6 +219,9 @@ mod tests {
             "1. a.rs:7\n> let x = 1;\nRename it\n2. a.rs:7\n> let x = 1;\nWhy?\nThen add a test\n"
         ));
         assert!(!alone.contains("Because."));
+        let mut whole = comment(30, "Split this file");
+        (whole.line, whole.code) = (0, String::new());
+        assert!(request(&[], &[whole]).ends_with("1. a.rs\nSplit this file\n"));
         let hunk = Hunk {
             id: "a".into(),
             file: "x".into(),
