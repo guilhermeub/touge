@@ -1,4 +1,5 @@
 mod agent;
+mod commands;
 mod config;
 mod error;
 mod repo;
@@ -16,6 +17,7 @@ use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
+use commands::Commands;
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
@@ -48,6 +50,17 @@ async fn reopen_repository(tasks: State<'_, Tasks>) -> Result<Option<Repo>> {
         tasks.open_repo(repo)?;
     }
     Ok(repo)
+}
+
+/// The commands of the open repository.
+#[tauri::command]
+async fn repository_commands(tasks: State<'_, Tasks>) -> Result<Commands> {
+    tasks.commands()
+}
+
+#[tauri::command]
+async fn set_repository_commands(tasks: State<'_, Tasks>, commands: Commands) -> Result<()> {
+    tasks.set_commands(&commands)
 }
 
 /// Sends the open repository's tasks now and whenever one of them changes.
@@ -209,6 +222,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pick_repository,
             reopen_repository,
+            repository_commands,
+            set_repository_commands,
             watch_tasks,
             open_task,
             create_task,

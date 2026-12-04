@@ -133,6 +133,19 @@
     "cancel": "Keep task",
     "confirm": "Delete task"
   },
+  "commands": {
+    "open": "Commands",
+    "title": "Commands for this repository",
+    "local": "Touge keeps these on this computer. It never reads commands from the repository.",
+    "setup": "Setup command",
+    "setupHint": "Runs in each new task's folder before the agent starts, for example to install dependencies.",
+    "env": "Environment variables",
+    "envHint": "One NAME=value per line. The agent and the commands of this repository's tasks get them.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "preparing": "Preparing the task's folder",
+    "setupFailed": "The setup command failed. The agent started anyway."
+  },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",

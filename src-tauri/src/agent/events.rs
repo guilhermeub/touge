@@ -27,6 +27,15 @@ pub enum Event {
         /// the conversation so far.
         forgot: bool,
     },
+    /// Touge runs the repository's setup command in the new worktree.
+    Preparing {
+        command: String,
+    },
+    /// The setup command ended. Holds what it printed.
+    Prepared {
+        ok: bool,
+        output: String,
+    },
     /// The user's message.
     Prompt {
         text: String,

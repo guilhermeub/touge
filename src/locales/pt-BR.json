@@ -133,6 +133,19 @@
     "cancel": "Manter tarefa",
     "confirm": "Excluir tarefa"
   },
+  "commands": {
+    "open": "Comandos",
+    "title": "Comandos deste repositório",
+    "local": "O Touge guarda estes comandos neste computador. Ele nunca lê comandos do repositório.",
+    "setup": "Comando de preparo",
+    "setupHint": "Roda na pasta de cada tarefa nova antes de o agente começar, por exemplo para instalar dependências.",
+    "env": "Variáveis de ambiente",
+    "envHint": "Uma NOME=valor por linha. O agente e os comandos das tarefas deste repositório as recebem.",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "preparing": "Preparando a pasta da tarefa",
+    "setupFailed": "O comando de preparo falhou. O agente começou mesmo assim."
+  },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",

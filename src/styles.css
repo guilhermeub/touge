@@ -94,6 +94,15 @@ dialog label {
   font-size: 13px;
 }
 
+dialog input[type="text"] {
+  font-family: var(--mono);
+}
+
+dialog small {
+  font-size: 12px;
+}
+
+dialog input[type="text"],
 dialog textarea {
   padding: 10px 12px;
   border: 1px solid var(--border-strong);

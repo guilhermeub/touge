@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Repo, type Task, watchTasks } from "../backend";
 import ErrorMessage from "../components/ErrorMessage";
+import RepositoryCommands from "../components/RepositoryCommands";
 import TaskList, { inGroup } from "../components/TaskList";
 import TopBar from "../components/TopBar";
 import NewTask from "./NewTask";
@@ -33,6 +34,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
       <TopBar
         actions={
           <>
+            <RepositoryCommands />
             <button type="button" onClick={onOpen}>
               {t("repository.open")}
             </button>

@@ -12,6 +12,14 @@ export interface Repo {
   branch: string | null;
 }
 
+/** What the user set for a repository. */
+export interface Commands {
+  /** Runs in each new worktree, before the agent starts. */
+  setup: string;
+  /** Given to the agent and to every command of the repository's tasks. */
+  env: Record<string, string>;
+}
+
 /** A tool call. Absent fields keep their previous value. */
 export interface Tool {
   id: string;
@@ -49,6 +57,8 @@ export interface Summary {
 /** What happens in a task's conversation. */
 export type TaskEvent =
   | { type: "ready"; agent: string | null; forgot: boolean }
+  | { type: "preparing"; command: string }
+  | { type: "prepared"; ok: boolean; output: string }
   | { type: "prompt"; text: string }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "tool"; tool: Tool }
@@ -132,6 +142,11 @@ export const pickRepository = () => invoke<Repo | null>("pick_repository");
 export const reopenRepository = () => invoke<Repo | null>("reopen_repository");
 
 /** Sends the open repository's tasks now and whenever one of them changes. */
+export const repositoryCommands = () => invoke<Commands>("repository_commands");
+
+export const setRepositoryCommands = (commands: Commands) =>
+  invoke<void>("set_repository_commands", { commands });
+
 export const watchTasks = (onChange: (tasks: Task[]) => void) =>
   invoke<void>("watch_tasks", { list: new Channel(onChange) });
 

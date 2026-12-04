@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { answerTask, cancelTask, promptTask, type Task } from "../backend";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
+import Setup from "../components/Setup";
 import TaskHeader, { type View } from "../components/TaskHeader";
 import ToolCall from "../components/ToolCall";
 import type { Evidence, Item } from "../conversation";
@@ -44,6 +45,8 @@ export default function Conversation({ task, items, onView }: Props) {
     switch (item.kind) {
       case "tool":
         return <ToolCall item={item} onAnswer={(request, option) => answerTask(id, request, option)} />;
+      case "setup":
+        return <Setup item={item} />;
       case "merged":
         return t("chat.merged", { branch: item.branch });
       case "pullRequest":

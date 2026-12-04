@@ -3,12 +3,16 @@ import type { Choice, PlanStep, Summary, TaskEvent, Tool } from "./backend";
 export type Item =
   | { kind: "user"; text: string }
   | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
+  | SetupItem
   | { kind: "merged"; branch: string }
   | { kind: "pullRequest"; url: string }
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
   | Evidence
   | ToolItem;
+
+/** The repository's setup command. `ok` is set when it has ended. */
+export type SetupItem = { kind: "setup"; command: string; ok?: boolean; output?: string };
 
 /** Not part of the conversation: the review shows it. */
 export type Evidence =
@@ -37,10 +41,20 @@ function abandonTools(items: Item[]): Item[] {
   });
 }
 
+/** A setup command that was running when Touge closed has no result. */
+const abandonSetup = (item: Item): Item =>
+  item.kind === "setup" && item.ok === undefined ? { ...item, ok: false, output: "" } : item;
+
 function add(items: Item[], event: TaskEvent): Item[] {
   switch (event.type) {
     case "ready":
       return event.forgot ? [...items, { kind: "note", note: "forgot" }] : items;
+    case "preparing":
+      return [...items, { kind: "setup", command: event.command }];
+    case "prepared":
+      return items.map((item) =>
+        item.kind === "setup" && item.ok === undefined ? { ...item, ok: event.ok, output: event.output } : item,
+      );
     case "prompt":
       return [...items, { kind: "user", text: event.text }];
     case "text": {
@@ -75,7 +89,7 @@ function add(items: Item[], event: TaskEvent): Item[] {
     case "turnFailed":
       return [...items, { kind: "error", error: event.error }];
     case "interrupted":
-      return [...abandonTools(items), { kind: "note", note: "interrupted" }];
+      return [...abandonTools(items).map(abandonSetup), { kind: "note", note: "interrupted" }];
     case "stopped":
       return [...abandonTools(items), { kind: "error", error: event.error }];
   }
