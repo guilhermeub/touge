@@ -11,7 +11,7 @@ use tokio::time::timeout;
 
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
-use events::AgentEvent;
+use events::Event;
 use process::AgentProcess;
 pub use session::Command;
 use session::Emit;
@@ -54,7 +54,7 @@ impl Agent {
                 if let Error::Agent(detail) = &mut error {
                     *detail = format!("{detail}\n{stderr}").trim().to_owned();
                 }
-                emit(AgentEvent::Stopped { error });
+                emit(Event::Stopped { error });
             }
         });
         Ok(Self {

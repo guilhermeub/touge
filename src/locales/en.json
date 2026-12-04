@@ -7,11 +7,16 @@
     "open": "Open repository"
   },
   "agent": {
-    "starting": "Starting agent…",
-    "connected": "Connected",
-    "working": "Working…",
     "needsYou": "Needs you",
     "retry": "Try again"
+  },
+  "tasks": {
+    "label": "Tasks",
+    "new": "New task",
+    "question": "What should the agent do?",
+    "describe": "Describe the task",
+    "start": "Start task",
+    "isolated": "The agent works on its own branch, in a separate copy of the repository. Uncommitted changes are not included."
   },
   "chat": {
     "message": "Message to the agent",
@@ -33,7 +38,7 @@
   },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
-    "git": "Git could not open that folder.",
+    "git": "Git reported a problem.",
     "config": "The agent configuration could not be read.",
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",

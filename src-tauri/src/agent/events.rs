@@ -9,17 +9,22 @@ use serde_json::Value;
 
 use crate::error::Error;
 
-/// What the UI needs to know about the agent. These are Touge's own types, so
-/// that a change of ACP version stays inside this module's siblings.
+/// What happens in a task's conversation. These are Touge's own types, so that
+/// a change of ACP version stays inside this module's siblings. They are also
+/// stored, so a change here must still be able to show old tasks.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum AgentEvent {
+pub enum Event {
     Ready {
         agent: Option<String>,
+    },
+    /// The user's message.
+    Prompt {
+        text: String,
     },
     /// A piece of the agent's reply.
     Text {
@@ -36,6 +41,12 @@ pub enum AgentEvent {
         tool: Tool,
         options: Vec<Choice>,
     },
+    /// The user answered a permission request.
+    Answered {
+        id: String,
+    },
+    /// The user asked the agent to stop the turn.
+    Cancelled,
     TurnEnded {
         reason: StopReason,
     },
@@ -54,7 +65,7 @@ pub enum AgentEvent {
 pub struct Tool {
     id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    title: Option<String>,
+    pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     status: Option<ToolCallStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { ToolItem } from "../useAgent";
+import type { ToolItem } from "../conversation";
 
 interface Props {
   item: ToolItem;

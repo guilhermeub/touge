@@ -10,27 +10,19 @@ use agent_client_protocol::v1::schema::{
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error};
-use serde::Deserialize;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::AgentEvent;
+use super::events::Event;
 use crate::error;
 
-pub type Emit = Arc<dyn Fn(AgentEvent) + Send + Sync>;
+pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// What the user can ask of a running session.
-#[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Debug)]
 pub enum Command {
-    Prompt {
-        text: String,
-    },
+    Prompt { text: String },
     Cancel,
-    #[serde(rename_all = "camelCase")]
-    Answer {
-        id: String,
-        option_id: String,
-    },
+    Answer { id: String, option_id: String },
 }
 
 /// Permission requests the user has not answered yet.
@@ -91,7 +83,7 @@ pub async fn run(
                             return permissions.cancel();
                         }
                     }
-                    emit(AgentEvent::Permission {
+                    emit(Event::Permission {
                         id,
                         tool: request.tool_call.into(),
                         options: request.options.into_iter().map(Into::into).collect(),
@@ -116,7 +108,7 @@ pub async fn run(
                 .block_task()
                 .await?
                 .session_id;
-            emit(AgentEvent::Ready {
+            emit(Event::Ready {
                 agent: agent.agent_info.map(|info| info.title.unwrap_or(info.name)),
             });
 
@@ -130,10 +122,10 @@ pub async fn run(
                         cx.prepare_request(PromptRequest::new(session.clone(), prompt))
                             .on_receiving_result(async move |result| {
                                 emit(match result {
-                                    Ok(response) => AgentEvent::TurnEnded {
+                                    Ok(response) => Event::TurnEnded {
                                         reason: response.stop_reason,
                                     },
-                                    Err(error) => AgentEvent::TurnFailed {
+                                    Err(error) => Event::TurnFailed {
                                         error: error.into(),
                                     },
                                 });
@@ -161,19 +153,19 @@ pub async fn run(
 }
 
 /// Returns `None` for updates that M1 does not show.
-fn translate(update: SessionUpdate) -> Option<AgentEvent> {
+fn translate(update: SessionUpdate) -> Option<Event> {
     match update {
         SessionUpdate::AgentMessageChunk(chunk) => match chunk.content {
-            ContentBlock::Text(text) => Some(AgentEvent::Text {
+            ContentBlock::Text(text) => Some(Event::Text {
                 message_id: chunk.message_id.map(|id| id.to_string()),
                 text: text.text,
             }),
             _ => None,
         },
-        SessionUpdate::ToolCall(call) => Some(AgentEvent::Tool {
+        SessionUpdate::ToolCall(call) => Some(Event::Tool {
             tool: ToolCallUpdate::from(call).into(),
         }),
-        SessionUpdate::ToolCallUpdate(update) => Some(AgentEvent::Tool {
+        SessionUpdate::ToolCallUpdate(update) => Some(Event::Tool {
             tool: update.into(),
         }),
         _ => None,
@@ -192,7 +184,7 @@ mod tests {
 
     /// Starts a session with an agent that asks for permission on every prompt.
     /// It refuses the turn unless the answer is "yes".
-    fn start() -> (UnboundedSender<Command>, UnboundedReceiver<AgentEvent>) {
+    fn start() -> (UnboundedSender<Command>, UnboundedReceiver<Event>) {
         let agent = Agent
             .v1()
             .on_receive_request(
@@ -243,12 +235,12 @@ mod tests {
 
     async fn prompt_until_permission(
         commands: &UnboundedSender<Command>,
-        events: &mut UnboundedReceiver<AgentEvent>,
+        events: &mut UnboundedReceiver<Event>,
     ) -> String {
         let text = "hi".into();
         commands.send(Command::Prompt { text }).unwrap();
         loop {
-            if let AgentEvent::Permission { id, .. } = events.recv().await.unwrap() {
+            if let Event::Permission { id, .. } = events.recv().await.unwrap() {
                 return id;
             }
         }
@@ -263,7 +255,7 @@ mod tests {
         commands.send(Command::Answer { id, option_id }).unwrap();
 
         let reason = StopReason::EndTurn;
-        assert_eq!(events.recv().await, Some(AgentEvent::TurnEnded { reason }));
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
     }
 
     #[tokio::test]
@@ -274,7 +266,7 @@ mod tests {
         commands.send(Command::Cancel).unwrap();
 
         let reason = StopReason::Cancelled;
-        assert_eq!(events.recv().await, Some(AgentEvent::TurnEnded { reason }));
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
         // The next prompt can ask again.
         prompt_until_permission(&commands, &mut events).await;
     }

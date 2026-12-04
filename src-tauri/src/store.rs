@@ -1,8 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde_json::Value;
 
+use crate::agent::events::Event;
 use crate::error::Result;
+use crate::tasks::{Status, Task};
 
 const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS repos (
@@ -14,6 +18,7 @@ const SCHEMA: &str = "
         repo TEXT NOT NULL REFERENCES repos,
         title TEXT NOT NULL,
         branch TEXT NOT NULL,
+        worktree TEXT NOT NULL,
         status TEXT NOT NULL,
         activity TEXT,
         agent TEXT,
@@ -66,6 +71,99 @@ impl Store {
             )
             .optional()?;
         Ok(path.map(PathBuf::from))
+    }
+
+    pub fn add_task(&self, repo: &Path, title: &str, branch: &str, worktree: &Path) -> Result<i64> {
+        self.0.execute(
+            "INSERT INTO tasks (repo, title, branch, worktree, status) VALUES (?, ?, ?, ?, ?)",
+            params![
+                repo.to_string_lossy(),
+                title,
+                branch,
+                worktree.to_string_lossy(),
+                Status::Running
+            ],
+        )?;
+        Ok(self.0.last_insert_rowid())
+    }
+
+    /// The repository's tasks, newest first.
+    pub fn tasks(&self, repo: &Path) -> Result<Vec<Task>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT * FROM tasks WHERE repo = ? ORDER BY id DESC")?;
+        let tasks = query.query_map([repo.to_string_lossy()], task)?;
+        Ok(tasks.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn task(&self, id: i64) -> Result<Task> {
+        let mut query = self.0.prepare_cached("SELECT * FROM tasks WHERE id = ?")?;
+        Ok(query.query_one([id], task)?)
+    }
+
+    /// Saves the parts of a task that change over time.
+    pub fn update_task(&self, task: &Task) -> Result<()> {
+        self.0.execute(
+            "UPDATE tasks SET status = ?, activity = ?, agent = ? WHERE id = ?",
+            params![task.status, task.activity, task.agent, task.id],
+        )?;
+        Ok(())
+    }
+
+    /// Returns the event as it was saved.
+    pub fn add_event(&self, task: i64, event: &Event) -> Result<Value> {
+        let event = serde_json::to_value(event)?;
+        self.0
+            .prepare_cached("INSERT INTO events (task, event) VALUES (?, ?)")?
+            .execute(params![task, event.to_string()])?;
+        Ok(event)
+    }
+
+    /// Everything that happened in a task, in order.
+    pub fn events(&self, task: i64) -> Result<Vec<Value>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT event FROM events WHERE task = ? ORDER BY id")?;
+        let events = query.query_map([task], |row| row.get::<_, String>(0))?;
+        events
+            .map(|event| Ok(serde_json::from_str(&event?)?))
+            .collect()
+    }
+}
+
+fn task(row: &Row) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: row.get("id")?,
+        title: row.get("title")?,
+        branch: row.get("branch")?,
+        worktree: row.get("worktree")?,
+        status: row.get("status")?,
+        activity: row.get("activity")?,
+        agent: row.get("agent")?,
+    })
+}
+
+impl ToSql for Status {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(match self {
+            Self::Running => "running",
+            Self::Approval => "approval",
+            Self::Stopped => "stopped",
+            Self::Review => "review",
+        }
+        .into())
+    }
+}
+
+impl FromSql for Status {
+    fn column_result(value: ValueRef) -> FromSqlResult<Self> {
+        match value.as_str()? {
+            "running" => Ok(Self::Running),
+            "approval" => Ok(Self::Approval),
+            "stopped" => Ok(Self::Stopped),
+            "review" => Ok(Self::Review),
+            _ => Err(FromSqlError::InvalidType),
+        }
     }
 }
 

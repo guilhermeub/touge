@@ -7,11 +7,16 @@
     "open": "Abrir repositório"
   },
   "agent": {
-    "starting": "Iniciando o agente…",
-    "connected": "Conectado",
-    "working": "Trabalhando…",
     "needsYou": "Precisa de você",
     "retry": "Tentar de novo"
+  },
+  "tasks": {
+    "label": "Tarefas",
+    "new": "Nova tarefa",
+    "question": "O que o agente deve fazer?",
+    "describe": "Descreva a tarefa",
+    "start": "Iniciar tarefa",
+    "isolated": "O agente trabalha em uma branch própria, em uma cópia separada do repositório. Mudanças não commitadas ficam de fora."
   },
   "chat": {
     "message": "Mensagem para o agente",
@@ -33,7 +38,7 @@
   },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
-    "git": "O git não conseguiu abrir essa pasta.",
+    "git": "O git informou um problema.",
     "config": "Não foi possível ler a configuração do agente.",
     "agent": "O agente parou.",
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",

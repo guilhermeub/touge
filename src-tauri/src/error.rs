@@ -24,6 +24,12 @@ impl From<rusqlite::Error> for Error {
     }
 }
 
+impl From<serde_json::Error> for Error {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Storage(error.to_string())
+    }
+}
+
 impl From<agent_client_protocol::Error> for Error {
     fn from(error: agent_client_protocol::Error) -> Self {
         if error.code == ErrorCode::AUTH_REQUIRED {

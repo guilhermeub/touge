@@ -112,10 +112,6 @@ pre {
   text-align: center;
 }
 
-.welcome h1 {
-  font: 600 26px/1.2 var(--heading);
-}
-
 .topbar {
   display: flex;
   flex-wrap: wrap;
@@ -175,11 +171,86 @@ pre {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 20px;
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
-.notice button {
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.tasks {
+  flex: 0 0 250px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 14px;
+  border-right: 1px solid var(--border);
+}
+
+.tasks button {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-color: transparent;
+  background: transparent;
+  text-align: left;
+}
+
+.tasks button span {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks button[aria-current="true"] {
+  border-color: var(--border-strong);
+  background: var(--raised);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.new-task {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+h1 {
+  font: 600 26px/1.2 var(--heading);
+}
+
+.conversation {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.conversation header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.conversation h1 {
+  overflow: hidden;
+  font-size: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .log {
@@ -205,20 +276,33 @@ pre {
   background: var(--raised);
 }
 
+.item.error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
 .item.note {
   color: var(--muted);
 }
 
 .composer {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
   padding: 12px 20px;
   border-top: 1px solid var(--border);
 }
 
+.composer .error {
+  flex-basis: 100%;
+}
+
 .composer textarea {
   flex: 1;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
@@ -226,8 +310,9 @@ pre {
   resize: none;
 }
 
-.status b {
-  color: var(--attention);
+.new-task .composer {
+  padding: 0;
+  border: 0;
 }
 
 .item.tool {
