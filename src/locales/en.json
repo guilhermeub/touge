@@ -34,7 +34,9 @@
     "send": "Send",
     "stop": "Stop",
     "stopped": "You stopped this reply.",
-    "endedEarly": "The agent ended this reply early."
+    "endedEarly": "The agent ended this reply early.",
+    "interrupted": "Touge was closed during this reply. Send a message to continue.",
+    "forgot": "The agent could not resume its earlier session and does not know the conversation above."
   },
   "tool": {
     "untitled": "Tool call",

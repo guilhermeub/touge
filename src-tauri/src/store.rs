@@ -101,11 +101,26 @@ impl Store {
         Ok(query.query_one([id], task)?)
     }
 
+    /// Tasks that were in the middle of a turn when they were last saved.
+    pub fn unfinished_tasks(&self) -> Result<Vec<i64>> {
+        let mut query = self
+            .0
+            .prepare("SELECT id FROM tasks WHERE status IN (?, ?)")?;
+        let ids = query.query_map([Status::Running, Status::Approval], |row| row.get(0))?;
+        Ok(ids.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// Saves the parts of a task that change over time.
     pub fn update_task(&self, task: &Task) -> Result<()> {
         self.0.execute(
-            "UPDATE tasks SET status = ?, activity = ?, agent = ? WHERE id = ?",
-            params![task.status, task.activity, task.agent, task.id],
+            "UPDATE tasks SET status = ?, activity = ?, agent = ?, session = ? WHERE id = ?",
+            params![
+                task.status,
+                task.activity,
+                task.agent,
+                task.session,
+                task.id
+            ],
         )?;
         Ok(())
     }
@@ -140,6 +155,7 @@ fn task(row: &Row) -> rusqlite::Result<Task> {
         status: row.get("status")?,
         activity: row.get("activity")?,
         agent: row.get("agent")?,
+        session: row.get("session")?,
     })
 }
 

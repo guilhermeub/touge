@@ -2,7 +2,7 @@ import type { Choice, TaskEvent, Tool } from "./backend";
 
 export type Item =
   | { kind: "user"; text: string }
-  | { kind: "note"; note: "stopped" | "endedEarly" }
+  | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
   | ToolItem;
@@ -32,7 +32,7 @@ function abandonTools(items: Item[]): Item[] {
 function add(items: Item[], event: TaskEvent): Item[] {
   switch (event.type) {
     case "ready":
-      return items;
+      return event.forgot ? [...items, { kind: "note", note: "forgot" }] : items;
     case "prompt":
       return [...items, { kind: "user", text: event.text }];
     case "text": {
@@ -58,6 +58,8 @@ function add(items: Item[], event: TaskEvent): Item[] {
       return [...items, { kind: "note", note: event.reason === "cancelled" ? "stopped" : "endedEarly" }];
     case "turnFailed":
       return [...items, { kind: "error", error: event.error }];
+    case "interrupted":
+      return [...abandonTools(items), { kind: "note", note: "interrupted" }];
     case "stopped":
       return [...abandonTools(items), { kind: "error", error: event.error }];
   }

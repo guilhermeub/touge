@@ -115,8 +115,8 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let store = Store::open(&dir.join("touge.db")).map_err(|e| format!("{e:?}"))?;
-            app.manage(Tasks::new(store));
+            let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
+            app.manage(tasks.map_err(|e| format!("{e:?}"))?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

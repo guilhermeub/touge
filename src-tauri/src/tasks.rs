@@ -27,6 +27,8 @@ pub struct Task {
     /// What the agent is doing, in its own words.
     pub activity: Option<String>,
     pub agent: Option<String>,
+    #[serde(skip)]
+    pub session: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -63,14 +65,19 @@ struct Live {
 }
 
 impl Tasks {
-    pub fn new(store: Store) -> Self {
-        Self(Arc::new(Mutex::new(Inner {
+    pub fn new(store: Store) -> Result<Self> {
+        let interrupted = store.unfinished_tasks()?;
+        let mut inner = Inner {
             store,
             repo: None,
             live: HashMap::new(),
             list: None,
             open: None,
-        })))
+        };
+        for id in interrupted {
+            inner.record(id, Event::Interrupted)?;
+        }
+        Ok(Self(Arc::new(Mutex::new(inner))))
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -128,7 +135,7 @@ impl Tasks {
                     eprintln!("task {id}: {e:?}");
                 }
             });
-            match Agent::start(config, task.worktree.as_ref(), emit) {
+            match Agent::start(config, task.worktree.as_ref(), task.session, emit) {
                 Ok(agent) => {
                     let waiting = HashSet::new();
                     inner.live.insert(id, Live { agent, waiting });
@@ -203,7 +210,10 @@ impl Inner {
     /// Updates the task's state after `event`.
     fn apply(&mut self, task: &mut Task, event: Event) {
         match event {
-            Event::Ready { agent } => task.agent = agent,
+            Event::Ready { agent, session, .. } => {
+                task.agent = agent;
+                task.session = Some(session);
+            }
             Event::Prompt { .. } => {
                 task.status = Status::Running;
                 task.activity = None;
@@ -237,7 +247,7 @@ impl Inner {
                     _ => Status::Stopped,
                 };
             }
-            Event::TurnFailed { .. } => task.status = Status::Stopped,
+            Event::TurnFailed { .. } | Event::Interrupted => task.status = Status::Stopped,
             Event::Stopped { .. } => {
                 task.status = Status::Stopped;
                 self.live.remove(&task.id);

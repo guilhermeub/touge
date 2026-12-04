@@ -34,7 +34,9 @@
     "send": "Enviar",
     "stop": "Parar",
     "stopped": "Você interrompeu esta resposta.",
-    "endedEarly": "O agente encerrou esta resposta antes do fim."
+    "endedEarly": "O agente encerrou esta resposta antes do fim.",
+    "interrupted": "O Touge foi fechado durante esta resposta. Envie uma mensagem para continuar.",
+    "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima."
   },
   "tool": {
     "untitled": "Chamada de ferramenta",

@@ -21,6 +21,10 @@ use crate::error::Error;
 pub enum Event {
     Ready {
         agent: Option<String>,
+        session: String,
+        /// The earlier session could not be resumed, so the agent does not know
+        /// the conversation so far.
+        forgot: bool,
     },
     /// The user's message.
     Prompt {
@@ -54,6 +58,8 @@ pub enum Event {
     TurnFailed {
         error: Error,
     },
+    /// Touge was closed during a turn.
+    Interrupted,
     /// The agent is gone and the session cannot continue.
     Stopped {
         error: Error,

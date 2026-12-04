@@ -30,7 +30,7 @@ export interface Choice {
 
 /** What happens in a task's conversation. */
 export type TaskEvent =
-  | { type: "ready"; agent: string | null }
+  | { type: "ready"; agent: string | null; forgot: boolean }
   | { type: "prompt"; text: string }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "tool"; tool: Tool }
@@ -39,6 +39,7 @@ export type TaskEvent =
   | { type: "cancelled" }
   | { type: "turnEnded"; reason: string }
   | { type: "turnFailed"; error: AppError }
+  | { type: "interrupted" }
   | { type: "stopped"; error: AppError };
 
 export interface Task {
