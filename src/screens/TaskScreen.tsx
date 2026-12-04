@@ -39,6 +39,9 @@ export default function TaskScreen({ task, sidebar }: Props) {
     run.mine && run.running
       ? { id: "stop", label: t("palette.stop"), disabled: run.busy, run: run.stop }
       : { id: "run", label: t("palette.run"), disabled: run.busy, run: run.start },
+    ...[...new Set(review.hunks.map(({ file }) => file))].map((file) => {
+      return { id: `file-${file}`, group: "file" as const, label: file, run: () => showFile(file) };
+    }),
   ]);
 
   useEffect(() => {

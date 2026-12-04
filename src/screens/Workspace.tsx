@@ -6,7 +6,7 @@ import ActivityBar from "../components/ActivityBar";
 import ErrorMessage from "../components/ErrorMessage";
 import Sidebar from "../components/Sidebar";
 import StatusBar from "../components/StatusBar";
-import { inGroup } from "../components/TaskList";
+import { inGroup, useDoing } from "../components/TaskList";
 import TaskTabs from "../components/TaskTabs";
 import TitleBar from "../components/TitleBar";
 import { RunProvider } from "../run";
@@ -23,6 +23,7 @@ interface Props {
 /** Shows one repository's tasks. Needs a `key`, because it loads them only once. */
 export default function Workspace({ repo, onOpen, openError }: Props) {
   const { t } = useTranslation();
+  const doing = useDoing();
   const [tasks, setTasks] = useState<Task[]>([]);
   // The open tabs and the one in front are kept for each repository.
   const [opened, setOpened] = useStored<number[]>(`touge.tabs.${repo.path}`, []);
@@ -61,6 +62,9 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   useCommands([
     { id: "new-task", label: t("tasks.new"), shortcut: "mod+n", run: () => setFront(null) },
     ...closeTab,
+    ...tasks.map((task): Command => {
+      return { id: `task-${task.id}`, group: "task", label: task.title, detail: doing(task), run: () => select(task.id) };
+    }),
   ]);
 
   return (
