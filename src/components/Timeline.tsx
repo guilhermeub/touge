@@ -1,3 +1,4 @@
+import { Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Stretch, type Task, taskTimeline } from "../backend";
@@ -64,9 +65,25 @@ export default function Timeline({ task, review }: Props) {
         const { kind, from, to, prompt, running } = stretch;
         const title = kind === "turn" ? brief(prompt) : t(`timeline.${kind}`);
         const detail = running ? t("timeline.running") : totals(stretch);
+        const { added, removed } = stretch;
         return (
-          <div key={stretches.length - i} className={kind} title={kind === "turn" ? (prompt ?? undefined) : undefined}>
+          <div
+            key={stretches.length - i}
+            className={`stretch ${kind}`}
+            title={kind === "turn" ? (prompt ?? undefined) : undefined}
+          >
             {entry({ kind, from, to, prompt: prompt ?? undefined }, title, detail, stretch.files === 0)}
+            {/* The files cannot go back while the agent changes them. */}
+            <button
+              type="button"
+              className="icon"
+              title={t("timeline.undoAction")}
+              aria-label={`${t("timeline.undoAction")}: ${title}`}
+              disabled={working || stretch.files === 0}
+              onClick={() => review.askUndo({ undo: { part: { from, to } }, title, added, removed })}
+            >
+              <Undo2 size={13} />
+            </button>
           </div>
         );
       })}

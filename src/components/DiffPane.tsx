@@ -12,6 +12,8 @@ interface Props extends CommentActions {
   reviewed: boolean;
   /** Absent when the change cannot be marked, because it is a part of the task's history. */
   onReviewed?: (reviewed: boolean) => void;
+  /** Takes the change back from the files. Absent when that cannot be done now. */
+  onDiscard?: () => void;
   /** Whether lines can be commented on. */
   canComment: boolean;
   onOpenFile: (path: string, line?: number) => void;
@@ -33,6 +35,7 @@ export default function DiffPane({
   reviewed,
   onReviewed,
   onOpenFile,
+  onDiscard,
   canComment,
   all,
   onContext,
@@ -90,6 +93,7 @@ export default function DiffPane({
       run: () => onReviewed?.(!reviewed),
     },
     { id: "comment", label: t("palette.comment"), shortcut: "c", disabled: !canComment, run: comment },
+    { id: "discard-change", label: t("palette.discard"), disabled: !onDiscard, run: () => onDiscard?.() },
     {
       id: "diff-mode",
       label: t(mode === "split" ? "palette.unified" : "palette.split"),
@@ -112,6 +116,9 @@ export default function DiffPane({
         </div>
         <button type="button" className="small" onClick={openFile}>
           {t("editor.open")}
+        </button>
+        <button type="button" className="small" disabled={!onDiscard} onClick={onDiscard}>
+          {t("review.discard")}
         </button>
         <button type="button" className="small" disabled={!onReviewed} onClick={() => onReviewed?.(!reviewed)}>
           {t(reviewed ? "review.unmark" : "review.mark")}

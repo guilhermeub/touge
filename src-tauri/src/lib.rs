@@ -33,7 +33,7 @@ use config::{AgentConfig, Kind};
 use error::{Error, Result};
 use files::File;
 use repo::Repo;
-use review::{Comment, Range, Review, Stretch};
+use review::{Comment, Range, Review, Stretch, Undo};
 use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
@@ -155,6 +155,12 @@ async fn review_task(tasks: State<'_, Tasks>, id: i64, range: Option<Range>) -> 
 #[tauri::command]
 async fn task_timeline(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<Stretch>> {
     tasks.timeline(id).await
+}
+
+/// Takes some of a task's changes back from its files.
+#[tauri::command]
+async fn undo_changes(tasks: State<'_, Tasks>, id: i64, undo: Undo) -> Result<()> {
+    tasks.undo(id, undo).await
 }
 
 /// Returns lines of a file that the diff does not show, around one of its hunks.
@@ -520,6 +526,7 @@ pub fn run() {
             answer_task,
             review_task,
             task_timeline,
+            undo_changes,
             diff_context,
             list_files,
             read_file,

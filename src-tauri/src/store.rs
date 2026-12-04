@@ -53,6 +53,15 @@ const SCHEMA: &str = "
         end TEXT
     );
     CREATE INDEX IF NOT EXISTS turns_by_task ON turns (task);
+    CREATE TABLE IF NOT EXISTS undos (
+        id INTEGER PRIMARY KEY,
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        start TEXT NOT NULL,
+        end TEXT NOT NULL,
+        files TEXT NOT NULL,
+        told INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS undos_by_task ON undos (task);
     CREATE TABLE IF NOT EXISTS reviewed (
         task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
         hunk TEXT NOT NULL,
@@ -291,9 +300,53 @@ impl Store {
                 prompt: row.get(0)?,
                 start: row.get(1)?,
                 end: row.get(2)?,
+                undo: false,
             })
         })?;
         Ok(turns.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Records that the user took back some of the task's changes: the
+    /// snapshots of the files before and after it, and the files, one on each line.
+    pub fn add_undo(&self, task: i64, start: &str, end: &str, files: &str) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO undos (task, start, end, files) VALUES (?, ?, ?, ?)",
+            params![task, start, end, files],
+        )?;
+        Ok(())
+    }
+
+    /// The times that the user took back changes of the task, in order. Each
+    /// has the files in place of a prompt.
+    pub fn undos(&self, task: i64) -> Result<Vec<Turn>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT files, start, end FROM undos WHERE task = ? ORDER BY id")?;
+        let undos = query.query_map([task], |row| {
+            Ok(Turn {
+                prompt: row.get(0)?,
+                start: row.get(1)?,
+                end: row.get(2)?,
+                undo: true,
+            })
+        })?;
+        Ok(undos.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The files of what was taken back and the agent does not know of yet.
+    pub fn untold_undos(&self, task: i64) -> Result<Vec<String>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT files FROM undos WHERE task = ? AND told = 0 ORDER BY id")?;
+        let files = query.query_map([task], |row| row.get(0))?;
+        Ok(files.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Records that the agent was told of everything that was taken back.
+    pub fn tell_undos(&self, task: i64) -> Result<()> {
+        self.0
+            .execute("UPDATE undos SET told = 1 WHERE task = ?", [task])?;
+        Ok(())
     }
 
     /// The ids of the hunks that the user has reviewed.
@@ -465,7 +518,14 @@ mod tests {
             prompt: prompt.into(),
             start: start.into(),
             end: end.map(Into::into),
+            undo: false,
         };
+        store.add_undo(task, "s1", "s2", "a.txt\nb.txt").unwrap();
+        assert_eq!(store.untold_undos(task).unwrap(), ["a.txt\nb.txt"]);
+        store.tell_undos(task).unwrap();
+        assert!(store.untold_undos(task).unwrap().is_empty());
+        let undos = store.undos(task).unwrap();
+        assert_eq!((undos.len(), undos[0].undo), (1, true));
         assert_eq!(
             store.turns(task).unwrap(),
             [
@@ -476,6 +536,7 @@ mod tests {
         );
         store.delete_task(task).unwrap();
         assert!(store.turns(task).unwrap().is_empty());
+        assert!(store.undos(task).unwrap().is_empty());
     }
 
     #[test]

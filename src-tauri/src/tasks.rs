@@ -17,7 +17,7 @@ use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::review::{self, Change, Comment, Range, Review, Stretch};
+use crate::review::{self, Change, Comment, Range, Review, Stretch, Undo};
 use crate::ship::{self, Approval};
 use crate::store::Store;
 use crate::tester::{self, Test};
@@ -368,8 +368,15 @@ impl Tasks {
             }
         }
         inner.record(id, prompt)?;
+        // The agent does not see the files change, so it is told what the user
+        // took back since it last worked.
+        let undone = inner.store.untold_undos(id)?;
+        let text = match undone.is_empty() {
+            true => text,
+            false => format!("{}\n\n{text}", undone_note(&undone)),
+        };
         inner.live[&id].agent.send(Command::Prompt { text });
-        Ok(())
+        inner.store.tell_undos(id)
     }
 
     /// Starts a thread that takes the task's snapshots, because git can be slow.
@@ -462,11 +469,59 @@ impl Tasks {
         let task = self.lock().store.task(id)?;
         let changes = self.changes(&task).await?;
         let repo = Repo::open(task.repo.as_ref())?;
-        let (turns, working) = {
+        let (mut turns, undos, working) = {
             let inner = self.lock();
-            (inner.store.turns(id)?, inner.is_working(&task))
+            let store = &inner.store;
+            (store.turns(id)?, store.undos(id)?, inner.is_working(&task))
         };
+        // In the order of the snapshots that they start at. Nothing is taken
+        // back while the agent works, so a turn that starts at the same one
+        // came first.
+        turns.extend(undos);
+        let position = |commit: &str| changes.iter().position(|c| c.snapshot == commit);
+        turns.sort_by_key(|turn| position(&turn.start).map_or(0, |i| i + 1));
         review::timeline(&repo.path, &changes, &turns, working)
+    }
+
+    /// Takes some of the task's changes back from its files. They become what
+    /// they were before those changes, and the rest stays. Nothing is touched
+    /// if later changes are in the way.
+    pub async fn undo(&self, id: i64, undo: Undo) -> Result<()> {
+        let task = self.lock().store.task(id)?;
+        let idle = |tasks: &Self| {
+            let inner = tasks.lock();
+            !inner.is_working(&task) && !inner.preparing.contains(&id)
+        };
+        if !idle(self) {
+            return Err(Error::Outdated);
+        }
+        let changes = self.changes(&task).await?;
+        let before = changes.last().ok_or(Error::Outdated)?.snapshot.clone();
+        let repo = Repo::open(task.repo.as_ref())?;
+        let patch = match &undo {
+            Undo::Part(range) => {
+                let (from, _) = review::part(&repo.path, &changes, range)?;
+                review::patch(&repo.path, &from, &range.to, None)?
+            }
+            Undo::Hunks { snapshot, hunks } => {
+                if *snapshot != before {
+                    return Err(Error::Outdated);
+                }
+                let base = match ship::merging(task.worktree.as_ref()) {
+                    Some(other) => review::base_of(&repo.path, &other)?,
+                    None => review::base(&repo.path, &task.branch)?,
+                };
+                review::patch(&repo.path, &base, &before, Some(hunks))?
+            }
+        };
+        if patch.files.is_empty() || !idle(self) {
+            return Err(Error::Outdated);
+        }
+        review::take_back(task.worktree.as_ref(), &patch)?;
+        let after = self.changes(&task).await?;
+        let after = &after.last().ok_or(Error::Outdated)?.snapshot;
+        let files = patch.files.join("\n");
+        self.lock().store.add_undo(id, &before, after, &files)
     }
 
     /// Lines of a file that the diff leaves out, as the reviewed snapshot has them.
@@ -641,6 +696,19 @@ impl Tasks {
         }
         while stopping.join_next().await.is_some() {}
     }
+}
+
+/// Tells the agent which files the user took changes back from.
+fn undone_note(undone: &[String]) -> String {
+    let mut files: Vec<&str> = undone.iter().flat_map(|files| files.lines()).collect();
+    files.sort_unstable();
+    files.dedup();
+    format!(
+        "[Note from Touge: since your last turn, the user undid some of the changes in these \
+         files. Read them again before you edit them, and do not restore what was undone unless \
+         asked.\n{}]",
+        files.join("\n")
+    )
 }
 
 impl Inner {

@@ -10,6 +10,9 @@ pub enum Error {
     Git(String),
     /// The task and the branch it goes to changed the same lines. Holds the files.
     Conflicts(String),
+    /// A change cannot be taken back, because the files changed again in the
+    /// same places. Holds the files.
+    CannotUndo(String),
     /// The task or the repository changed after the user last saw them.
     Outdated,
     /// The GitHub CLI is not installed.

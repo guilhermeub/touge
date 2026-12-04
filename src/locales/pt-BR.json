@@ -24,7 +24,8 @@
     "toggleSidebar": "Mostrar ou esconder a barra lateral",
     "search": "Buscar nos arquivos da tarefa",
     "unified": "Diff: uma coluna",
-    "split": "Diff: lado a lado"
+    "split": "Diff: lado a lado",
+    "discard": "Descartar esta mudança"
   },
   "hints": {
     "move": "próxima, anterior",
@@ -212,7 +213,8 @@
     "split": "Lado a lado",
     "narrow": "O diff está estreito demais para duas colunas.",
     "above": "Mostrar as linhas acima",
-    "below": "Mostrar as linhas abaixo"
+    "below": "Mostrar as linhas abaixo",
+    "discard": "Descartar"
   },
   "evidence": {
     "title": "Evidências",
@@ -254,11 +256,20 @@
       "turn": "Mostrando o que o agente mudou em \"{{prompt}}\".",
       "edits": "Mostrando suas edições entre duas rodadas.",
       "earlier": "Mostrando o que mudou antes da primeira rodada.",
-      "since": "Mostrando o que mudou desde o seu último pedido."
+      "since": "Mostrando o que mudou desde o seu último pedido.",
+      "undo": "Mostrando o que você desfez."
     },
     "wholeOnly": "Marcar como revisada e aprovar valem para a tarefa inteira.",
     "whole": "Ver a tarefa inteira",
-    "nothing": "Nada mudou aqui."
+    "nothing": "Nada mudou aqui.",
+    "undo": "Você desfez mudanças",
+    "undoAction": "Desfazer"
+  },
+  "undo": {
+    "title": "Desfazer estas mudanças?",
+    "warning": "Os arquivos voltam ao que eram antes destas mudanças. O resto da tarefa fica. Você pode desfazer isto pela linha do tempo.",
+    "keep": "Manter",
+    "confirm": "Desfazer"
   },
   "ship": {
     "approve": "Aprovar",
@@ -363,6 +374,7 @@
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",
     "conflicts": "A tarefa e a sua branch mudaram os mesmos trechos destes arquivos:",
+    "cannotUndo": "Estes arquivos mudaram de novo nos mesmos trechos, então nada foi desfeito:",
     "outdated": "A tarefa ou o seu repositório mudou nesse meio-tempo. Confira a revisão de novo.",
     "ghMissing": "Abrir um pull request exige a CLI do GitHub (gh), e o Touge não a encontrou.",
     "gitHub": "A CLI do GitHub informou um problema.",

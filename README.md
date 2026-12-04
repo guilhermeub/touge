@@ -59,6 +59,7 @@ Touge starts from that problem.
 - [x] **M11: Search.** Search in the open task's files, and create, rename and delete files from the file tree.
 - [x] **M12: Diff.** Unified and side-by-side diffs, the words that changed inside a line, and more of the file around a change.
 - [x] **M13: Timeline.** The turns of a task and the edits between them, and a review of only one of them or of what changed since the last request.
+- [x] **M14: Undo.** Take a turn back from the task's files, or discard one change of the review, without asking the agent.
 
 ## Running from source
 

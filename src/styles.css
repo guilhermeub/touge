@@ -2022,3 +2022,39 @@ dialog form {
 .evidence-body[hidden] {
   display: none;
 }
+
+/* An entry of the timeline with what can be done to it. */
+.timeline .stretch {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.timeline .stretch button.row {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Hidden, not gone: a button that appears under the pointer as it is pressed gets no click. */
+.timeline .stretch button.icon {
+  position: absolute;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--selected);
+  opacity: 0;
+}
+
+.timeline .stretch:hover button.icon:not(:disabled),
+.timeline .stretch:focus-within button.icon:not(:disabled) {
+  opacity: 1;
+}
+
+dialog.undo .files {
+  max-height: 160px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}

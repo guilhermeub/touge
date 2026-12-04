@@ -26,6 +26,22 @@ pub struct Turn {
     pub start: String,
     /// Absent while the agent works on it.
     pub end: Option<String>,
+    /// Whether it is not a turn, but the user taking back some changes. Then
+    /// `prompt` has the files, one on each line.
+    pub undo: bool,
+}
+
+/// What the user takes back from the files of a task.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Undo {
+    /// A part of the task's history.
+    Part(Range),
+    /// Some hunks of the whole task, as the review of `snapshot` shows them.
+    Hunks {
+        snapshot: String,
+        hunks: Vec<String>,
+    },
 }
 
 /// A part of what the task changed, to review by itself.
@@ -46,6 +62,8 @@ pub enum StretchKind {
     Edits,
     /// What changed before Touge kept track of turns, or before the first one.
     Earlier,
+    /// Changes that the user took back.
+    Undo,
 }
 
 /// A stretch of the task's history: a turn of the agent, or what changed
@@ -115,7 +133,10 @@ pub fn timeline(
         // A turn without an end goes on until now.
         let end = turn.end.clone().or(last.clone());
         let end = end.as_deref().unwrap_or(&turn.start);
-        let mut this = stretch(StretchKind::Turn, Some(&turn.prompt), &start, end)?;
+        let mut this = match turn.undo {
+            true => stretch(StretchKind::Undo, None, &start, end)?,
+            false => stretch(StretchKind::Turn, Some(&turn.prompt), &start, end)?,
+        };
         this.running = working && turn.end.is_none() && i + 1 == turns.len();
         stretches.push(this);
         at = known(end).or(start);
@@ -163,6 +184,155 @@ pub fn part<'a>(
         ),
     };
     Ok((base, changes.get(first..=to).unwrap_or_default()))
+}
+
+/// A patch of some of what a task changed, to take it back from the files.
+#[derive(Debug, PartialEq)]
+pub struct Patch {
+    pub text: Vec<u8>,
+    /// The files that it changes, by their names after the change.
+    pub files: Vec<String>,
+}
+
+/// The patch from `from` to `to`. With `only`, it has just the hunks with
+/// these ids, as `hunks` names them between the same two commits.
+pub fn patch(repo: &Path, from: &str, to: &str, only: Option<&[String]>) -> Result<Patch> {
+    let diff = |format: &[&str]| {
+        let command = [&["diff-tree", "-r", "-M"], format, &[from, to]].concat();
+        let output = try_git(repo, &command)?;
+        match output.status.success() {
+            true => Ok(output.stdout),
+            false => {
+                let message = String::from_utf8_lossy(&output.stderr);
+                Err(Error::Git(message.trim().to_owned()))
+            }
+        }
+    };
+    let names = names(&String::from_utf8_lossy(&diff(&["--name-status", "-z"])?));
+    // Binary, so that a file that is not text can be put back too.
+    let text = diff(&["-p", "-U3", "--inter-hunk-context=0", "--binary"])?;
+    let Some(only) = only else {
+        let mut files: Vec<String> = names.into_iter().map(|(_, file)| file).collect();
+        files.dedup();
+        return Ok(Patch { text, files });
+    };
+
+    let text = String::from_utf8_lossy(&text);
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    lines.pop_if(|last| last.is_empty());
+    let mut sections: Vec<Vec<&str>> = Vec::new();
+    for line in lines {
+        if line.starts_with("diff --git ") {
+            sections.push(Vec::new());
+        }
+        if let Some(section) = sections.last_mut() {
+            section.push(line);
+        }
+    }
+
+    let mut chosen = Patch {
+        text: Vec::new(),
+        files: Vec::new(),
+    };
+    let mut seen = HashMap::new();
+    for ((from, file), section) in names.iter().zip(sections) {
+        let start = |line: &&str| line.starts_with("@@ ");
+        let header = section.iter().position(start).unwrap_or(section.len());
+        let (header, body) = section.split_at(header);
+        let mut blocks: Vec<&[&str]> = Vec::new();
+        let mut rest = body;
+        while !rest.is_empty() {
+            let next = rest[1..]
+                .iter()
+                .position(start)
+                .map_or(rest.len(), |i| i + 1);
+            blocks.push(&rest[..next]);
+            rest = &rest[next..];
+        }
+        // The same ids as `hunks` gives: a file without lines is one hunk.
+        let mut wanted = |block: &[&str]| {
+            let id = id(file, &self::lines(block).pop().unwrap_or_default());
+            let copies = seen.entry(id.clone()).or_insert(0);
+            *copies += 1;
+            only.contains(&format!("{id}-{copies}"))
+        };
+        let kept: Vec<&[&str]> = match blocks.is_empty() {
+            true => wanted(&[]).then_some(&[][..]).into_iter().collect(),
+            false => blocks
+                .iter()
+                .copied()
+                .filter(|block| wanted(block))
+                .collect(),
+        };
+        if kept.is_empty() {
+            continue;
+        }
+        let whole = kept.len() == blocks.len().max(1);
+        let mut out: Vec<String> = Vec::new();
+        if whole || from == file {
+            out.extend(header.iter().map(|line| (*line).to_owned()));
+        } else if let Some(new) = header.iter().find(|line| line.starts_with("+++ ")) {
+            // Some hunks of a renamed file: they are taken back where the file
+            // is now, and it keeps its new name.
+            out.push(new.replacen("+++ ", "--- ", 1).replacen("b/", "a/", 1));
+            out.push((*new).to_owned());
+        }
+        out.extend(kept.concat().iter().map(|line| (*line).to_owned()));
+        for line in out {
+            chosen.text.extend(line.as_bytes());
+            chosen.text.push(b'\n');
+        }
+        if chosen.files.last() != Some(file) {
+            chosen.files.push(file.clone());
+        }
+    }
+    Ok(chosen)
+}
+
+/// Takes a patch back from the files of a worktree: they become what they
+/// were before it. Changes nothing unless all of it can be taken back.
+pub fn take_back(worktree: &Path, patch: &Patch) -> Result<()> {
+    let io = |e: std::io::Error| Error::Git(e.to_string());
+    let temp = tempfile::tempdir().map_err(io)?;
+    let file = temp.path().join("undo.patch");
+    std::fs::write(&file, &patch.text).map_err(io)?;
+    let file = file.to_string_lossy();
+    let apply = |check: &[&str]| {
+        let command = [&["apply", "-R", "--whitespace=nowarn"], check, &[&file]].concat();
+        try_git(worktree, &command)
+    };
+    let checked = apply(&["--check"])?;
+    if !checked.status.success() {
+        return Err(Error::CannotUndo(blocking(&String::from_utf8_lossy(
+            &checked.stderr,
+        ))));
+    }
+    let applied = apply(&[])?;
+    match applied.status.success() {
+        true => Ok(()),
+        false => {
+            let message = String::from_utf8_lossy(&applied.stderr);
+            Err(Error::Git(message.trim().to_owned()))
+        }
+    }
+}
+
+/// The files that git names when it refuses a patch, one on each line.
+fn blocking(errors: &str) -> String {
+    let mut files: Vec<&str> = Vec::new();
+    for line in errors.lines() {
+        let Some(rest) = line.strip_prefix("error: ") else {
+            continue;
+        };
+        let file = match rest.strip_prefix("patch failed: ") {
+            Some(place) => place.rsplit_once(':').map(|(file, _)| file),
+            None => rest.split_once(": ").map(|(file, _)| file),
+        };
+        if let Some(file) = file.filter(|file| !files.contains(file)) {
+            files.push(file);
+        }
+    }
+    files.join("\n")
 }
 
 /// What the user sees when reviewing a task.
@@ -460,6 +630,149 @@ mod tests {
     use crate::worktree::{self, snapshot};
 
     #[test]
+    fn takes_back_a_part_of_what_a_task_changed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let repo = worktree::tests::repo(dir.path());
+        let (path, branch) = worktree::create(&repo, root.path(), "x").unwrap();
+        let read = |file: &str| std::fs::read_to_string(path.join(file)).ok();
+        let write = |file: &str, text: &str| std::fs::write(path.join(file), text).unwrap();
+        let save = || snapshot(&path, &branch).unwrap().unwrap();
+        let numbers = |changed: &[(u32, &str)]| {
+            let line = |n: u32| match changed.iter().find(|(at, _)| *at == n) {
+                Some((_, text)) => format!("{text}\n"),
+                None => format!("{n}\n"),
+            };
+            (1..=30).map(line).collect::<String>()
+        };
+
+        write("long.txt", &numbers(&[]));
+        write("old.txt", "kept\n");
+        let s1 = save();
+        // One turn: two far hunks in a file, a new file, a binary one and a deleted one.
+        write("long.txt", &numbers(&[(2, "two"), (28, "twenty-eight")]));
+        write("new.txt", "new\n");
+        std::fs::write(path.join("data.bin"), [0u8, 159, 146, 150, 10]).unwrap();
+        std::fs::remove_file(path.join("a.txt")).unwrap();
+        let s2 = save();
+        // Then the user changes another part of the same file.
+        write(
+            "long.txt",
+            &numbers(&[(2, "two"), (15, "fifteen"), (28, "twenty-eight")]),
+        );
+        let s3 = save();
+
+        // The whole turn, with the later edit left as it is.
+        let turn = patch(&repo.path, &s1, &s2, None).unwrap();
+        assert_eq!(turn.files, ["a.txt", "data.bin", "long.txt", "new.txt"]);
+        take_back(&path, &turn).unwrap();
+        assert_eq!(read("long.txt").unwrap(), numbers(&[(15, "fifteen")]));
+        assert_eq!(read("a.txt").as_deref(), Some("a\n"));
+        assert_eq!(
+            (read("new.txt"), path.join("data.bin").exists()),
+            (None, false)
+        );
+        assert_eq!(read("old.txt").as_deref(), Some("kept\n"));
+        let s4 = save();
+
+        // Taking it back can be taken back, binary file included.
+        take_back(&path, &patch(&repo.path, &s3, &s4, None).unwrap()).unwrap();
+        assert_eq!(save_tree(&path, &branch), tree(&repo.path, &s3));
+        assert_eq!(
+            std::fs::read(path.join("data.bin")).unwrap(),
+            [0u8, 159, 146, 150, 10]
+        );
+        let s5 = worktree::last_snapshot(&path, &branch).unwrap();
+
+        // One hunk of the file, by the id that the review gives it.
+        let changes: Vec<Change> = [&s2, &s3, &s4, &s5]
+            .map(|snapshot| Change {
+                tool_call: None,
+                snapshot: snapshot.clone(),
+            })
+            .into();
+        let all = hunks(&repo.path, &s1, &changes).unwrap();
+        let of = |text: &str| {
+            let has = |hunk: &&Hunk| hunk.lines.iter().any(|line| line.text == text);
+            vec![all.iter().find(has).unwrap().id.clone()]
+        };
+        let one = patch(&repo.path, &s1, &s5, Some(&of("twenty-eight"))).unwrap();
+        assert_eq!(one.files, ["long.txt"]);
+        take_back(&path, &one).unwrap();
+        assert_eq!(
+            read("long.txt").unwrap(),
+            numbers(&[(2, "two"), (15, "fifteen")])
+        );
+        // A deleted file is one hunk, and comes back whole.
+        take_back(&path, &patch(&repo.path, &s1, &s5, Some(&of("a"))).unwrap()).unwrap();
+        assert_eq!(read("a.txt").as_deref(), Some("a\n"));
+        let unknown = patch(&repo.path, &s1, &s5, Some(&["nothing-1".into()])).unwrap();
+        assert!(unknown.text.is_empty() && unknown.files.is_empty());
+
+        // Lines that changed again cannot be taken back, and nothing is touched.
+        write("long.txt", &numbers(&[(2, "TWO"), (15, "fifteen")]));
+        write("new.txt", "new\nand more\n");
+        let before = (read("long.txt"), read("new.txt"));
+        let refused = take_back(&path, &patch(&repo.path, &s1, &s2, None).unwrap());
+        let Err(Error::CannotUndo(files)) = refused else {
+            panic!("{refused:?}");
+        };
+        assert!(files.lines().any(|file| file == "long.txt"), "{files}");
+        assert_eq!((read("long.txt"), read("new.txt")), before);
+    }
+
+    #[test]
+    fn takes_back_some_hunks_of_a_renamed_file_where_it_is_now() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let repo = worktree::tests::repo(dir.path());
+        let (path, branch) = worktree::create(&repo, root.path(), "x").unwrap();
+        let text = |changed: &[u32]| {
+            let line = |n: u32| match changed.contains(&n) {
+                true => format!("changed {n}\n"),
+                false => format!("{n}\n"),
+            };
+            (1..=30).map(line).collect::<String>()
+        };
+        std::fs::write(path.join("before.txt"), text(&[])).unwrap();
+        let s1 = snapshot(&path, &branch).unwrap().unwrap();
+        std::fs::remove_file(path.join("before.txt")).unwrap();
+        std::fs::write(path.join("after it.txt"), text(&[3, 27])).unwrap();
+        let s2 = snapshot(&path, &branch).unwrap().unwrap();
+        let changes = [Change {
+            tool_call: None,
+            snapshot: s2.clone(),
+        }];
+        let all = hunks(&repo.path, &s1, &changes).unwrap();
+        assert_eq!((all.len(), all[0].from.as_deref()), (2, Some("before.txt")));
+
+        let first = patch(&repo.path, &s1, &s2, Some(&[all[0].id.clone()])).unwrap();
+        take_back(&path, &first).unwrap();
+        let now = std::fs::read_to_string(path.join("after it.txt")).unwrap();
+        assert_eq!(now, text(&[27]));
+        assert!(!path.join("before.txt").exists());
+
+        // Every hunk of it: the name goes back too.
+        std::fs::write(path.join("after it.txt"), text(&[3, 27])).unwrap();
+        let ids: Vec<String> = all.iter().map(|hunk| hunk.id.clone()).collect();
+        take_back(&path, &patch(&repo.path, &s1, &s2, Some(&ids)).unwrap()).unwrap();
+        let back = std::fs::read_to_string(path.join("before.txt")).unwrap();
+        assert_eq!(back, text(&[]));
+        assert!(!path.join("after it.txt").exists());
+    }
+
+    /// The tree of a commit.
+    fn tree(repo: &Path, commit: &str) -> String {
+        git(repo, &["rev-parse", &format!("{commit}^{{tree}}")]).unwrap()
+    }
+
+    /// The tree of the files as they are now.
+    fn save_tree(path: &Path, branch: &str) -> String {
+        let _ = snapshot(path, branch).unwrap();
+        tree(path, &worktree::last_snapshot(path, branch).unwrap())
+    }
+
+    #[test]
     fn tells_the_turns_of_a_task_from_what_changed_outside_them() {
         let dir = tempfile::tempdir().unwrap();
         let root = tempfile::tempdir().unwrap();
@@ -480,6 +793,7 @@ mod tests {
             prompt: prompt.into(),
             start: start.into(),
             end: end.map(Into::into),
+            undo: false,
         };
 
         // A turn that changed nothing, asked before anything had changed.
@@ -532,6 +846,45 @@ mod tests {
         assert_eq!(counts, [(1, 1, 0), (1, 2, 0), (1, 1, 0), (1, 0, 1)]);
         assert_eq!(found.iter().filter(|s| s.running).count(), 1);
         assert!(found[3].running);
+
+        // What the user took back is told from their other edits.
+        let mut again = |file: &str, text: &str| {
+            std::fs::write(path.join(file), text).unwrap();
+            let snapshot = snapshot(&path, &branch).unwrap().unwrap();
+            changes.push(Change {
+                tool_call: None,
+                snapshot: snapshot.clone(),
+            });
+            snapshot
+        };
+        let s5 = again("c.txt", "c\nmine\n");
+        let s6 = again("b.txt", "b\nb\n");
+        let undo = Turn {
+            undo: true,
+            ..turn("b.txt", &s5, Some(&s6))
+        };
+        let marks = [
+            turn("one", &s1, Some(&s2)),
+            turn("two", &s3, Some(&s4)),
+            undo,
+        ];
+        let found = timeline(&repo.path, &changes, &marks, false).unwrap();
+        let kinds: Vec<_> = found
+            .iter()
+            .map(|s| (s.kind, s.prompt.as_deref()))
+            .collect();
+        assert_eq!(
+            kinds[3..],
+            [
+                (StretchKind::Turn, Some("two")),
+                (StretchKind::Edits, None),
+                (StretchKind::Undo, None),
+            ]
+        );
+        assert_eq!(
+            (found[5].from.as_deref(), found[5].to.as_str()),
+            (Some(s5.as_str()), s6.as_str())
+        );
 
         // Without turns, as in a task from before Touge kept them.
         let found = timeline(&repo.path, &changes, &[], false).unwrap();
