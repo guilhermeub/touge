@@ -101,6 +101,10 @@ impl AgentProcess {
             let _ = tokio::time::timeout(SHUTDOWN_GRACE, self.child.wait()).await;
             let _ = kill_process_group(group, Signal::KILL);
         }
+        #[cfg(windows)]
+        if let Some(id) = self.child.id() {
+            program::kill_tree(id).await;
+        }
         let _ = self.child.kill().await;
     }
 }

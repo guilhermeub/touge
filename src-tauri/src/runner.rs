@@ -235,6 +235,10 @@ pub async fn terminate(mut child: Child) {
         let _ = tokio::time::timeout(SHUTDOWN_GRACE, child.wait()).await;
         let _ = kill_process_group(group, Signal::KILL);
     }
+    #[cfg(windows)]
+    if let Some(id) = child.id() {
+        crate::program::kill_tree(id).await;
+    }
     let _ = child.kill().await;
 }
 

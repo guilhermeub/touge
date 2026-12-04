@@ -77,6 +77,20 @@ pub fn hide(command: &mut std::process::Command) {
     let _ = command;
 }
 
+/// Ends a process and everything it started. Windows has no groups of
+/// processes to signal, and its own `taskkill` follows the tree.
+#[cfg(windows)]
+pub async fn kill_tree(id: u32) {
+    let mut command = std::process::Command::new("taskkill");
+    command
+        .args(["/PID", &id.to_string(), "/T", "/F"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    hide(&mut command);
+    let _ = tokio::process::Command::from(command).status().await;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
