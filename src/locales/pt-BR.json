@@ -16,7 +16,18 @@
     "question": "O que o agente deve fazer?",
     "describe": "Descreva a tarefa",
     "start": "Iniciar tarefa",
-    "isolated": "O agente trabalha em uma branch própria, em uma cópia separada do repositório. Mudanças não commitadas ficam de fora."
+    "isolated": "O agente trabalha em uma branch própria, em uma cópia separada do repositório. Mudanças não commitadas ficam de fora.",
+    "groups": {
+      "needsYou": "Precisa de você",
+      "review": "Pronta para revisão",
+      "running": "Em execução"
+    },
+    "stopped": "parou",
+    "review": "terminou",
+    "summaryRunning_one": "{{count}} agente em execução",
+    "summaryRunning_other": "{{count}} agentes em execução",
+    "summaryNeedsYou_one": "{{count}} precisa de você",
+    "summaryNeedsYou_other": "{{count}} precisam de você"
   },
   "chat": {
     "message": "Mensagem para o agente",

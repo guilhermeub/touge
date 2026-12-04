@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Repo, type Task, watchTasks } from "../backend";
 import ErrorMessage from "../components/ErrorMessage";
-import TaskList from "../components/TaskList";
+import TaskList, { inGroup } from "../components/TaskList";
 import TopBar from "../components/TopBar";
 import Conversation from "./Conversation";
 import NewTask from "./NewTask";
@@ -20,6 +20,8 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const [selected, select] = useState<number>();
   const [error, setError] = useState<unknown>();
   const task = tasks.find(({ id }) => id === selected);
+  const running = inGroup(tasks, "running").length;
+  const needsYou = inGroup(tasks, "needsYou").length;
   const problem = openError ?? error;
 
   useEffect(() => {
@@ -42,6 +44,10 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
       >
         <span className="muted">{repo.name}</span>
         {repo.branch && <code className="chip">{repo.branch}</code>}
+        <span className="summary" role="status">
+          {running > 0 && <span>{t("tasks.summaryRunning", { count: running })}</span>}
+          {needsYou > 0 && <b>{t("tasks.summaryNeedsYou", { count: needsYou })}</b>}
+        </span>
       </TopBar>
       {problem !== undefined && (
         <div className="notice">

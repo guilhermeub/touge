@@ -185,9 +185,45 @@ pre {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 18px;
   padding: 18px 14px;
   border-right: 1px solid var(--border);
+}
+
+.tasks section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tasks h2 {
+  margin: 0;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tasks .needsYou h2,
+.summary b {
+  color: var(--attention);
+}
+
+.tasks small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.summary {
+  display: flex;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.summary b {
+  font-weight: 400;
 }
 
 .tasks button {
@@ -203,7 +239,7 @@ pre {
   text-align: left;
 }
 
-.tasks button span {
+.tasks button > * {
   width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -281,6 +317,10 @@ h1 {
   flex-direction: column;
   align-items: flex-start;
   gap: 12px;
+}
+
+.item.error button {
+  color: var(--text);
 }
 
 .item.note {

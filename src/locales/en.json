@@ -16,7 +16,18 @@
     "question": "What should the agent do?",
     "describe": "Describe the task",
     "start": "Start task",
-    "isolated": "The agent works on its own branch, in a separate copy of the repository. Uncommitted changes are not included."
+    "isolated": "The agent works on its own branch, in a separate copy of the repository. Uncommitted changes are not included.",
+    "groups": {
+      "needsYou": "Needs you",
+      "review": "Ready for review",
+      "running": "Running"
+    },
+    "stopped": "stopped",
+    "review": "finished",
+    "summaryRunning_one": "{{count}} agent running",
+    "summaryRunning_other": "{{count}} agents running",
+    "summaryNeedsYou_one": "{{count}} needs you",
+    "summaryNeedsYou_other": "{{count}} need you"
   },
   "chat": {
     "message": "Message to the agent",
