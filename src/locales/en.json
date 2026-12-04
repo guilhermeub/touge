@@ -157,7 +157,7 @@
     "lines_one": "{{count}} line",
     "lines_other": "{{count}} lines",
     "empty": "Nothing found.",
-    "more": "There are more: narrow the search to see them.",
+    "more": "There may be more: narrow the search to see them.",
     "noTask": "Open a task to search its files."
   },
   "editor": {

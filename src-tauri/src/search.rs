@@ -11,7 +11,7 @@ use crate::repo::try_git;
 /// would otherwise send megabytes to the screen.
 const MAX_MATCHES: usize = 1000;
 /// A file with more matches than this shows the first ones.
-const MAX_PER_FILE: &str = "100";
+const MAX_PER_FILE: usize = 100;
 /// The part of a long line that is shown.
 const MAX_LINE: usize = 400;
 
@@ -41,7 +41,7 @@ pub struct Match {
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Found {
     pub matches: Vec<Match>,
-    /// Whether there are more matches than these.
+    /// Whether there may be more matches than these.
     pub more: bool,
 }
 
@@ -53,6 +53,7 @@ pub fn search(worktree: &Path, query: &Query) -> Result<Found> {
             more: false,
         });
     }
+    let per_file = MAX_PER_FILE.to_string();
     let mut args = vec![
         "grep",
         "-n",
@@ -61,7 +62,7 @@ pub fn search(worktree: &Path, query: &Query) -> Result<Found> {
         "-z",
         "--untracked",
         "-m",
-        MAX_PER_FILE,
+        &per_file,
     ];
     if !query.match_case {
         args.push("-i");
@@ -98,7 +99,11 @@ pub fn search(worktree: &Path, query: &Query) -> Result<Found> {
     }
     let text = String::from_utf8_lossy(&output.stdout);
     let mut matches: Vec<Match> = text.lines().filter_map(parse).collect();
-    let more = matches.len() > MAX_MATCHES;
+    // Git does not say whether a file had more than it was asked for.
+    let cut = matches
+        .chunk_by(|a, b| a.file == b.file)
+        .any(|file| file.len() == MAX_PER_FILE);
+    let more = cut || matches.len() > MAX_MATCHES;
     matches.truncate(MAX_MATCHES);
     Ok(Found { matches, more })
 }
@@ -172,7 +177,10 @@ mod tests {
         };
         assert_eq!(find(dir.path(), word), [("src/a.rs".into(), 1, 5)]);
         // Not a pattern unless asked.
-        assert_eq!(find(dir.path(), text("Total(x)")), std::slice::from_ref(&new));
+        assert_eq!(
+            find(dir.path(), text("Total(x)")),
+            std::slice::from_ref(&new)
+        );
         let pattern = Query {
             regex: true,
             ..text("^(one|TOTAL)$")
@@ -218,5 +226,12 @@ mod tests {
             found.matches.iter().filter(|m| m.file == "0.txt").count(),
             100
         );
+
+        let one = Query {
+            files: Some(vec!["0.txt".into()]),
+            ..text("x")
+        };
+        let found = search(dir.path(), &one).unwrap();
+        assert_eq!((found.matches.len(), found.more), (MAX_PER_FILE, true));
     }
 }

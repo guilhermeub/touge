@@ -303,7 +303,7 @@ export interface Match {
 
 export interface Found {
   matches: Match[];
-  /** Whether there are more matches than these. */
+  /** Whether there may be more matches than these. */
   more: boolean;
 }
 
