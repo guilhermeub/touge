@@ -2,6 +2,7 @@ mod agent;
 mod config;
 mod error;
 mod repo;
+mod review;
 mod shell_path;
 mod store;
 mod tasks;
@@ -16,6 +17,7 @@ use tokio::sync::oneshot;
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
+use review::Hunk;
 use store::Store;
 use tasks::{Task, Tasks};
 
@@ -93,6 +95,12 @@ async fn answer_task(
     tasks.answer(id, request, option)
 }
 
+/// Returns what a task has changed until now.
+#[tauri::command]
+async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<Hunk>> {
+    tasks.review(id).await
+}
+
 #[tauri::command]
 async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
     tasks.delete(id).await
@@ -133,6 +141,7 @@ pub fn run() {
             prompt_task,
             cancel_task,
             answer_task,
+            review_task,
             delete_task
         ])
         .build(tauri::generate_context!())

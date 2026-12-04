@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::agent::events::Event;
 use crate::error::Result;
+use crate::review::Change;
 use crate::tasks::{Status, Task};
 
 const SCHEMA: &str = "
@@ -148,6 +149,20 @@ impl Store {
             params![task, tool_call, snapshot],
         )?;
         Ok(())
+    }
+
+    /// The task's snapshots, in order.
+    pub fn changes(&self, task: i64) -> Result<Vec<Change>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT tool_call, snapshot FROM changes WHERE task = ? ORDER BY id")?;
+        let changes = query.query_map([task], |row| {
+            Ok(Change {
+                tool_call: row.get(0)?,
+                snapshot: row.get(1)?,
+            })
+        })?;
+        Ok(changes.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Everything that happened in a task, in order.

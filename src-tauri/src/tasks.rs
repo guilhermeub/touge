@@ -7,6 +7,7 @@ use agent_client_protocol::v1::schema::{StopReason, ToolCallStatus};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::Channel;
+use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
 use crate::agent::events::Event;
@@ -14,6 +15,7 @@ use crate::agent::{Agent, Command};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
+use crate::review::{self, Hunk};
 use crate::store::Store;
 use crate::worktree;
 
@@ -65,8 +67,16 @@ struct Live {
     agent: Agent,
     /// Permission requests without an answer.
     waiting: HashSet<String>,
-    /// Asks for a snapshot and says which tool call just ended, if any.
-    snapshots: Sender<Option<String>>,
+    snapshots: Sender<Snapshot>,
+}
+
+/// Asks for a snapshot of a task's files.
+#[derive(Default)]
+struct Snapshot {
+    /// The tool call that just ended, if any.
+    after: Option<String>,
+    /// Dropped when the snapshot has been taken.
+    _done: Option<oneshot::Sender<()>>,
 }
 
 impl Tasks {
@@ -163,18 +173,18 @@ impl Tasks {
 
     /// Starts a thread that takes the task's snapshots, because git can be slow.
     /// It ends when the sender is dropped.
-    fn take_snapshots(&self, task: &Task) -> Sender<Option<String>> {
-        let (sender, requests) = channel::<Option<String>>();
+    fn take_snapshots(&self, task: &Task) -> Sender<Snapshot> {
+        let (sender, requests) = channel::<Snapshot>();
         let tasks = self.clone();
         let task = task.clone();
         std::thread::spawn(move || {
-            for tool_call in requests {
+            for request in requests {
                 let saved =
                     worktree::snapshot(task.worktree.as_ref(), &task.branch).and_then(|snapshot| {
                         match snapshot {
                             Some(commit) => {
                                 let store = &tasks.lock().store;
-                                store.add_change(task.id, tool_call.as_deref(), &commit)
+                                store.add_change(task.id, request.after.as_deref(), &commit)
                             }
                             None => Ok(()),
                         }
@@ -185,6 +195,22 @@ impl Tasks {
             }
         });
         sender
+    }
+
+    /// What the task has changed until now.
+    pub async fn review(&self, id: i64) -> Result<Vec<Hunk>> {
+        let task = self.lock().store.task(id)?;
+        let live = self.lock().live.get(&id).map(|live| live.snapshots.clone());
+        let snapshots = live.unwrap_or_else(|| self.take_snapshots(&task));
+        let (done, taken) = oneshot::channel();
+        let _ = snapshots.send(Snapshot {
+            after: None,
+            _done: Some(done),
+        });
+        let _ = taken.await;
+
+        let changes = self.lock().store.changes(id)?;
+        review::hunks(task.repo.as_ref(), &changes)
     }
 
     pub fn cancel(&self, id: i64) -> Result<()> {
@@ -261,14 +287,17 @@ impl Inner {
                         Some(ToolCallStatus::Completed | ToolCallStatus::Failed)
                     ) =>
                 {
-                    let _ = live.snapshots.send(Some(tool.id.clone()));
+                    let _ = live.snapshots.send(Snapshot {
+                        after: Some(tool.id.clone()),
+                        ..Default::default()
+                    });
                 }
                 // Catches what the user or a late process changed.
                 Event::Prompt { .. }
                 | Event::TurnEnded { .. }
                 | Event::TurnFailed { .. }
                 | Event::Stopped { .. } => {
-                    let _ = live.snapshots.send(None);
+                    let _ = live.snapshots.send(Snapshot::default());
                 }
                 _ => {}
             }
