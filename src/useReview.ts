@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   addComment,
   type Comment,
@@ -51,12 +51,29 @@ export function useReview(task: Task, items: Item[]) {
   const [partHunks, setPartHunks] = useState<Hunk[]>();
   const { id, status } = task;
   const working = status === "running" || status === "approval";
+  /** Counts what the user changed here, to tell when a reading of the review is older than that. */
+  const edited = useRef(0);
+  const edit: typeof setData = (to) => {
+    edited.current++;
+    setData(to);
+  };
+
+  useEffect(() => {
+    // The files may have changed while the user was in another window.
+    const refresh = () => working || setVersion((version) => version + 1);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, [working]);
 
   useEffect(() => {
     let current = true;
+    const edits = edited.current;
     reviewTask(id).then((data) => {
       if (!current) return;
-      setData(data);
+      // The user changed something meanwhile, which this reading may not have.
+      if (edits !== edited.current) return setVersion((version) => version + 1);
+      // Nothing on screen is drawn again if nothing changed.
+      setData((old) => (JSON.stringify(old) === JSON.stringify(data) ? old : data));
       setError(undefined);
     }, setError);
     return () => {
@@ -81,7 +98,7 @@ export function useReview(task: Task, items: Item[]) {
     return () => {
       current = false;
     };
-  }, [id, part]);
+  }, [id, part, version]);
 
   const hunks = data?.hunks ?? [];
   const summary = lastSummary(items);
@@ -89,13 +106,19 @@ export function useReview(task: Task, items: Item[]) {
   // The agent described the whole task, so a part of it is grouped by step.
   const changes = part ? groupBySteps(partHunks ?? [], items) : whole;
   const comments = data?.comments ?? [];
-  // The agent changed these lines after the user wrote the comment. Not the ones that the user is done with.
-  const outdated = comments.filter(
+  const changed = new Set(hunks.map(({ file }) => file));
+  const standing = new Set(data?.standing);
+  // The comments that have where to be shown: on a line of the diff, on a line that the task left as it was,
+  // or on a whole file. All of them in files that the task changed.
+  const placed = comments.filter(
     (comment) =>
-      !comment.resolved && !hunks.some((hunk) => hunk.lines.some((line) => isAt(comment, place(hunk, line)))),
+      hunks.some((hunk) => hunk.lines.some((line) => isAt(comment, place(hunk, line)))) ||
+      (changed.has(comment.file) && (comment.line === 0 || standing.has(comment.id))),
   );
+  // The line changed after the user wrote the comment. Not the ones that the user is done with.
+  const outdated = comments.filter((comment) => !comment.resolved && !placed.includes(comment));
   const change = (id: number, to: (comment: Comment) => Comment) =>
-    setData(
+    edit(
       (data) => data && { ...data, comments: data.comments.map((comment) => (comment.id === id ? to(comment) : comment)) },
     );
   const isReviewed = (change: Change) => change.hunks.every((hunk) => data?.reviewed.includes(hunk.id));
@@ -111,7 +134,7 @@ export function useReview(task: Task, items: Item[]) {
     } catch (e) {
       return setError(e);
     }
-    setData((data) => {
+    edit((data) => {
       if (!data) return data;
       const others = data.reviewed.filter((hunk) => !ids.includes(hunk));
       return { ...data, reviewed: reviewed ? [...others, ...ids] : others };
@@ -125,7 +148,8 @@ export function useReview(task: Task, items: Item[]) {
     const added = { ...at, text };
     try {
       const comment = { ...added, id: await addComment(id, added), sent: false, resolved: false, replies: [] };
-      setData((data) => data && { ...data, comments: [...data.comments, comment] });
+      // The line was on screen, so it is in the file as it was commented on.
+      edit((data) => data && { ...data, comments: [...data.comments, comment], standing: [...data.standing, comment.id] });
       return true;
     } catch (e) {
       setError(e);
@@ -136,7 +160,7 @@ export function useReview(task: Task, items: Item[]) {
   /** Throws if the comments could not be deleted. */
   async function removeComments(removed: Comment[]) {
     await deleteComments(removed.map((comment) => comment.id));
-    setData((data) => {
+    edit((data) => {
       return data && { ...data, comments: data.comments.filter((comment) => !removed.includes(comment)) };
     });
   }
@@ -177,6 +201,7 @@ export function useReview(task: Task, items: Item[]) {
     summary,
     changes,
     comments,
+    placed,
     outdated,
     isReviewed,
     shown,

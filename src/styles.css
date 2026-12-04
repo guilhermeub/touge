@@ -2130,3 +2130,14 @@ dialog.undo .files {
   background: var(--hover);
   color: var(--text);
 }
+
+.diff .file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.diff .file button {
+  font-family: var(--sans);
+}

@@ -130,7 +130,7 @@ export interface Comment {
   line: number;
   /** The line number is from before the task. */
   removed: boolean;
-  /** The line itself, because its number changes when the agent goes on. */
+  /** The line itself, because its number changes when the agent goes on. Line 0 with no code is the whole file. */
   code: string;
   text: string;
   /** Whether the agent has been sent it. */
@@ -165,6 +165,8 @@ export interface Review {
   conflicts: string[];
   /** The task's folder, which the paths of the agent's steps start with. */
   root: string;
+  /** The ids of the comments whose line is in its file as the user commented on it. */
+  standing: number[];
 }
 
 /** What the user saw and agreed to. */
