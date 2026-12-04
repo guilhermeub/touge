@@ -3,6 +3,7 @@ import type { Choice, PlanStep, Summary, TaskEvent, Tool } from "./backend";
 export type Item =
   | { kind: "user"; text: string }
   | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
+  | { kind: "merged"; branch: string }
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
   | Evidence
@@ -66,6 +67,8 @@ function add(items: Item[], event: TaskEvent): Item[] {
       return [...items, { kind: "note", note: event.reason === "cancelled" ? "stopped" : "endedEarly" }];
     case "summary":
       return [...items, { kind: "summary", summary: event.summary }];
+    case "merged":
+      return [...items, { kind: "merged", branch: event.branch }];
     case "turnFailed":
       return [...items, { kind: "error", error: event.error }];
     case "interrupted":

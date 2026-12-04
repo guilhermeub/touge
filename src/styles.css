@@ -85,6 +85,33 @@ dialog[open] {
   gap: 16px;
 }
 
+dialog label {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+dialog textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--text);
+  font-size: 14px;
+  resize: vertical;
+}
+
+dialog code {
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  color: var(--attention);
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
@@ -727,7 +754,8 @@ main.review {
   color: var(--text);
 }
 
-.item.note {
+.item.note,
+.item.merged {
   color: var(--muted);
 }
 

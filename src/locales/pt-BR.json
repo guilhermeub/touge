@@ -20,7 +20,8 @@
     "groups": {
       "needsYou": "Precisa de você",
       "review": "Pronta para revisão",
-      "running": "Em execução"
+      "running": "Em execução",
+      "done": "Concluídas"
     },
     "working": "trabalhando",
     "stopped": "parou",
@@ -28,7 +29,8 @@
     "summaryRunning_one": "{{count}} agente em execução",
     "summaryRunning_other": "{{count}} agentes em execução",
     "summaryNeedsYou_one": "{{count}} precisa de você",
-    "summaryNeedsYou_other": "{{count}} precisam de você"
+    "summaryNeedsYou_other": "{{count}} precisam de você",
+    "done": "concluída"
   },
   "chat": {
     "message": "Mensagem para o agente",
@@ -37,7 +39,8 @@
     "stopped": "Você interrompeu esta resposta.",
     "endedEarly": "O agente encerrou esta resposta antes do fim.",
     "interrupted": "Esta resposta foi interrompida. Envie uma mensagem para continuar.",
-    "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima."
+    "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima.",
+    "merged": "Mesclada em {{branch}}."
   },
   "tool": {
     "untitled": "Chamada de ferramenta",
@@ -85,7 +88,8 @@
       "medium": "Médio",
       "low": "Baixo"
     },
-    "why": "Por quê: {{reason}}"
+    "why": "Por quê: {{reason}}",
+    "delivered": "Tudo nesta tarefa já foi entregue."
   },
   "evidence": {
     "title": "Evidências",
@@ -101,6 +105,16 @@
     "noRecord": "O Touge não tem registro deste comando.",
     "notCovered": "Não coberto"
   },
+  "ship": {
+    "approve": "Aprovar",
+    "title": "Aprovar esta tarefa?",
+    "merge": "O Touge faz o commit das mudanças da tarefa em {{branch}} e a mescla em {{target}} no seu repositório. Nada é enviado ao remoto.",
+    "unreviewed_one": "{{count}} mudança não está marcada como revisada.",
+    "unreviewed_other": "{{count}} mudanças não estão marcadas como revisadas.",
+    "message": "Mensagem do commit",
+    "cancel": "Ainda não",
+    "confirmMerge": "Mesclar em {{target}}"
+  },
   "delete": {
     "open": "Excluir",
     "title": "Excluir esta tarefa?",
@@ -111,6 +125,8 @@
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",
+    "conflicts": "A tarefa e a sua branch mudaram os mesmos trechos destes arquivos:",
+    "outdated": "A tarefa ou o seu repositório mudou nesse meio-tempo. Confira a revisão de novo.",
     "config": "Não foi possível ler a configuração do agente.",
     "agent": "O agente parou.",
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",

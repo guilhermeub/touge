@@ -20,7 +20,8 @@
     "groups": {
       "needsYou": "Needs you",
       "review": "Ready for review",
-      "running": "Running"
+      "running": "Running",
+      "done": "Done"
     },
     "working": "working",
     "stopped": "stopped",
@@ -28,7 +29,8 @@
     "summaryRunning_one": "{{count}} agent running",
     "summaryRunning_other": "{{count}} agents running",
     "summaryNeedsYou_one": "{{count}} needs you",
-    "summaryNeedsYou_other": "{{count}} need you"
+    "summaryNeedsYou_other": "{{count}} need you",
+    "done": "done"
   },
   "chat": {
     "message": "Message to the agent",
@@ -37,7 +39,8 @@
     "stopped": "You stopped this reply.",
     "endedEarly": "The agent ended this reply early.",
     "interrupted": "This reply was interrupted. Send a message to continue.",
-    "forgot": "The agent could not resume its earlier session and does not know the conversation above."
+    "forgot": "The agent could not resume its earlier session and does not know the conversation above.",
+    "merged": "Merged into {{branch}}."
   },
   "tool": {
     "untitled": "Tool call",
@@ -85,7 +88,8 @@
       "medium": "Medium",
       "low": "Low"
     },
-    "why": "Why: {{reason}}"
+    "why": "Why: {{reason}}",
+    "delivered": "Everything in this task has been delivered."
   },
   "evidence": {
     "title": "Evidence",
@@ -101,6 +105,16 @@
     "noRecord": "Touge has no record of this command.",
     "notCovered": "Not covered"
   },
+  "ship": {
+    "approve": "Approve",
+    "title": "Approve this task?",
+    "merge": "Touge commits the task's changes to {{branch}} and merges it into {{target}} in your repository. Nothing is pushed.",
+    "unreviewed_one": "{{count}} change is not marked as reviewed.",
+    "unreviewed_other": "{{count}} changes are not marked as reviewed.",
+    "message": "Commit message",
+    "cancel": "Not yet",
+    "confirmMerge": "Merge into {{target}}"
+  },
   "delete": {
     "open": "Delete",
     "title": "Delete this task?",
@@ -111,6 +125,8 @@
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",
+    "conflicts": "The task and your branch changed the same parts of these files:",
+    "outdated": "The task or your repository changed in the meantime. Check the review again.",
     "config": "The agent configuration could not be read.",
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",

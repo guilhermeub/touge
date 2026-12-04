@@ -6,6 +6,7 @@ const groups = [
   { name: "needsYou", statuses: ["approval", "stopped"] },
   { name: "review", statuses: ["review"] },
   { name: "running", statuses: ["running"] },
+  { name: "done", statuses: ["done"] },
 ] as const;
 
 export const inGroup = (tasks: Task[], group: (typeof groups)[number]["name"]) => {

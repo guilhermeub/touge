@@ -44,6 +44,8 @@ export default function Conversation({ task, items, onView }: Props) {
     switch (item.kind) {
       case "tool":
         return <ToolCall item={item} onAnswer={(request, option) => answerTask(id, request, option)} />;
+      case "merged":
+        return t("chat.merged", { branch: item.branch });
       case "note":
         return t(`chat.${item.note}`);
       case "error":

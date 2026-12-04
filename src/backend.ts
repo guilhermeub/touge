@@ -58,6 +58,7 @@ export type TaskEvent =
   | { type: "cancelled" }
   | { type: "turnEnded"; reason: string }
   | { type: "summary"; summary: Summary | null }
+  | { type: "merged"; branch: string }
   | { type: "turnFailed"; error: AppError }
   | { type: "interrupted" }
   | { type: "stopped"; error: AppError };
@@ -66,7 +67,7 @@ export interface Task {
   id: number;
   title: string;
   branch: string;
-  status: "running" | "approval" | "stopped" | "review";
+  status: "running" | "approval" | "stopped" | "review" | "done";
   /** What the agent is doing, in its own words. */
   activity: string | null;
   agent: string | null;
@@ -109,6 +110,19 @@ export interface Review {
   reviewed: string[];
   /** Not sent to the agent yet. */
   comments: Comment[];
+  /** The last snapshot, if the task has changed anything. */
+  snapshot: string | null;
+  /** The repository's current branch, which an approved task goes to. */
+  target: string | null;
+  /** The files that cannot be merged into it without help. */
+  conflicts: string[];
+}
+
+/** What the user saw and agreed to. */
+export interface Approval {
+  snapshot: string;
+  target: string;
+  message: string;
 }
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
@@ -147,6 +161,10 @@ export const addComment = (id: number, comment: Omit<Comment, "id">) =>
 
 export const deleteComments = (comments: number[]) =>
   invoke<void>("delete_comments", { comments });
+
+/** Commits a task and merges it into the repository's current branch. */
+export const approveTask = (id: number, approval: Approval) =>
+  invoke<void>("approve_task", { id, approval });
 
 /** Deletes a task with its worktree and branch. */
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });
