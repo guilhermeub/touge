@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { type Change, count } from "../review";
-import Diff from "./Diff";
+import Diff, { type CommentActions } from "./Diff";
 import Totals from "./Totals";
 
-interface Props {
+interface Props extends CommentActions {
   change: Change;
   reviewed: boolean;
   open: boolean;
@@ -11,7 +11,8 @@ interface Props {
   onReviewed: (reviewed: boolean) => void;
 }
 
-export default function ChangeCard({ change, reviewed, open, onToggle, onReviewed }: Props) {
+export default function ChangeCard(props: Props) {
+  const { change, reviewed, open, onToggle, onReviewed, ...commentActions } = props;
   const { t } = useTranslation();
   const { hunks } = change;
   const { files } = count(hunks);
@@ -27,7 +28,7 @@ export default function ChangeCard({ change, reviewed, open, onToggle, onReviewe
       {open && (
         <>
           {hunks.map((hunk) => (
-            <Diff key={hunk.id} hunk={hunk} />
+            <Diff key={hunk.id} hunk={hunk} {...commentActions} />
           ))}
           <div className="change-actions">
             <button type="button" onClick={() => onReviewed(!reviewed)}>

@@ -1,4 +1,4 @@
-import type { Hunk } from "./backend";
+import type { Comment, Hunk, Line } from "./backend";
 import type { Item, ToolItem } from "./conversation";
 
 /** Hunks that are reviewed together. */
@@ -39,3 +39,18 @@ export function count(hunks: Hunk[]) {
     files: new Set(hunks.map(({ file }) => file)).size,
   };
 }
+
+/** What identifies a line in comments. */
+export function place(hunk: Hunk, line: Line) {
+  const removed = line.new === null;
+  const file = removed ? (hunk.from ?? hunk.file) : hunk.file;
+  return { file, line: (line.new ?? line.old)!, removed, code: line.text };
+}
+
+export type Place = ReturnType<typeof place>;
+
+export const isAt = (comment: Comment, at: Place) =>
+  comment.file === at.file &&
+  comment.line === at.line &&
+  comment.removed === at.removed &&
+  comment.code === at.code;

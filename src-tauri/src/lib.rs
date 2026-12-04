@@ -17,7 +17,7 @@ use tokio::sync::oneshot;
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
-use review::Review;
+use review::{Comment, Review};
 use store::Store;
 use tasks::{Task, Tasks};
 
@@ -111,6 +111,17 @@ async fn set_reviewed(
     tasks.set_reviewed(id, &hunks, reviewed)
 }
 
+/// Saves a comment for later and returns its id.
+#[tauri::command]
+async fn add_comment(tasks: State<'_, Tasks>, id: i64, comment: Comment) -> Result<i64> {
+    tasks.add_comment(id, &comment)
+}
+
+#[tauri::command]
+async fn delete_comments(tasks: State<'_, Tasks>, comments: Vec<i64>) -> Result<()> {
+    tasks.delete_comments(&comments)
+}
+
 #[tauri::command]
 async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
     tasks.delete(id).await
@@ -153,6 +164,8 @@ pub fn run() {
             answer_task,
             review_task,
             set_reviewed,
+            add_comment,
+            delete_comments,
             delete_task
         ])
         .build(tauri::generate_context!())

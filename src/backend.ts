@@ -71,10 +71,24 @@ export interface Hunk {
   lines: Line[];
 }
 
+/** The user's comment on a line of the diff. */
+export interface Comment {
+  id: number;
+  file: string;
+  line: number;
+  /** The line number is from before the task. */
+  removed: boolean;
+  /** The line itself, because its number changes when the agent goes on. */
+  code: string;
+  text: string;
+}
+
 export interface Review {
   hunks: Hunk[];
   /** The ids of the hunks that the user has reviewed. */
   reviewed: string[];
+  /** Not sent to the agent yet. */
+  comments: Comment[];
 }
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
@@ -106,6 +120,13 @@ export const reviewTask = (id: number) => invoke<Review>("review_task", { id });
 
 export const setReviewed = (id: number, hunks: string[], reviewed: boolean) =>
   invoke<void>("set_reviewed", { id, hunks, reviewed });
+
+/** Saves a comment for later and returns its id. */
+export const addComment = (id: number, comment: Omit<Comment, "id">) =>
+  invoke<number>("add_comment", { id, comment });
+
+export const deleteComments = (comments: number[]) =>
+  invoke<void>("delete_comments", { comments });
 
 /** Deletes a task with its worktree and branch. */
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

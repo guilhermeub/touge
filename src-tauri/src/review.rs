@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
 use crate::repo::git;
@@ -20,6 +20,22 @@ pub struct Review {
     pub hunks: Vec<Hunk>,
     /// The ids of the hunks that the user has reviewed.
     pub reviewed: Vec<String>,
+    /// Not sent to the agent yet.
+    pub comments: Vec<Comment>,
+}
+
+/// The user's comment on a line of the diff.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Comment {
+    #[serde(default)]
+    pub id: i64,
+    pub file: String,
+    pub line: u32,
+    /// The line number is from before the task.
+    pub removed: bool,
+    /// The line itself, because its number changes when the agent goes on.
+    pub code: String,
+    pub text: String,
 }
 
 /// A part of a file that changed, with some lines around it. Has no lines if

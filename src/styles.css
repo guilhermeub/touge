@@ -32,7 +32,8 @@ p {
 
 button,
 select,
-textarea {
+textarea,
+input {
   font: inherit;
   color: inherit;
 }
@@ -443,6 +444,8 @@ main.review {
   border-top: 1px solid var(--border);
   background: var(--ground);
   font: 12.5px/1.7 var(--mono);
+  /* Show the characters that are really in the code. */
+  font-variant-ligatures: none;
 }
 
 .diff .file,
@@ -462,6 +465,7 @@ main.review {
 }
 
 .line {
+  position: relative;
   width: max-content;
   min-width: 100%;
   display: flex;
@@ -491,6 +495,75 @@ main.review {
   flex: none;
   width: 18px;
   user-select: none;
+}
+
+.line:hover {
+  box-shadow: inset 0 0 0 100vw rgb(255 255 255 / 4%);
+}
+
+.line:has(:checked) {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.line:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.line input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Stays in view when the lines scroll sideways. */
+.comment {
+  position: sticky;
+  left: 0;
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface);
+  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
+}
+
+.comment p {
+  flex: 1 1 260px;
+  padding: 0;
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.comment input {
+  flex: 1 1 260px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--ground);
+}
+
+.comment button {
+  margin: 0;
+}
+
+.outdated {
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+
+.outdated code {
+  color: var(--muted);
+}
+
+.outdated .comment {
+  padding: 6px 0;
+  background: none;
 }
 
 .change-actions {

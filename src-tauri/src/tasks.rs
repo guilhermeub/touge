@@ -15,7 +15,7 @@ use crate::agent::{Agent, Command};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::review::{self, Review};
+use crate::review::{self, Comment, Review};
 use crate::store::Store;
 use crate::worktree;
 
@@ -210,9 +210,12 @@ impl Tasks {
         let _ = taken.await;
 
         let changes = self.lock().store.changes(id)?;
+        let hunks = review::hunks(task.repo.as_ref(), &changes)?;
+        let store = &self.lock().store;
         Ok(Review {
-            hunks: review::hunks(task.repo.as_ref(), &changes)?,
-            reviewed: self.lock().store.reviewed(id)?,
+            hunks,
+            reviewed: store.reviewed(id)?,
+            comments: store.comments(id)?,
         })
     }
 
@@ -221,6 +224,15 @@ impl Tasks {
         hunks
             .iter()
             .try_for_each(|hunk| store.set_reviewed(id, hunk, reviewed))
+    }
+
+    pub fn add_comment(&self, id: i64, comment: &Comment) -> Result<i64> {
+        self.lock().store.add_comment(id, comment)
+    }
+
+    pub fn delete_comments(&self, comments: &[i64]) -> Result<()> {
+        let store = &self.lock().store;
+        comments.iter().try_for_each(|id| store.delete_comment(*id))
     }
 
     pub fn cancel(&self, id: i64) -> Result<()> {

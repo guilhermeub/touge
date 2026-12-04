@@ -12,9 +12,11 @@ interface Props {
   onView: (view: View) => void;
   /** Shown next to the branch. */
   children?: ReactNode;
+  /** Shown after the other buttons. */
+  actions?: ReactNode;
 }
 
-export default function TaskHeader({ task, view, onView, children }: Props) {
+export default function TaskHeader({ task, view, onView, children, actions }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -35,6 +37,7 @@ export default function TaskHeader({ task, view, onView, children }: Props) {
         ))}
       </div>
       <DeleteTask task={task} />
+      {actions}
     </header>
   );
 }
