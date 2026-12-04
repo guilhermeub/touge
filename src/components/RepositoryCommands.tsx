@@ -29,6 +29,7 @@ export default function RepositoryCommands() {
   const [run, setRun] = useState("");
   const [test, setTest] = useState("");
   const [testAfterTurn, setTestAfterTurn] = useState(false);
+  const [check, setCheck] = useState("");
   const [env, setEnv] = useState("");
   const [error, setError] = useState<unknown>();
 
@@ -40,6 +41,7 @@ export default function RepositoryCommands() {
       setRun(saved.run);
       setTest(saved.test);
       setTestAfterTurn(saved.test_after_turn);
+      setCheck(saved.check);
       setEnv(printEnv(saved.env));
     } catch (e) {
       setError(e);
@@ -57,6 +59,7 @@ export default function RepositoryCommands() {
         run: run.trim(),
         test: test.trim(),
         test_after_turn: testAfterTurn,
+        check: check.trim(),
         env: parseEnv(env),
       });
       dialog.current?.close();
@@ -117,6 +120,18 @@ export default function RepositoryCommands() {
             onChange={(event) => setTestAfterTurn(event.target.checked)}
           />
           {t("commands.testAfterTurn")}
+        </label>
+        <label>
+          {t("commands.check")}
+          <input
+            type="text"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            value={check}
+            onChange={(event) => setCheck(event.target.value)}
+          />
+          <small>{t("commands.checkHint")}</small>
         </label>
         <label>
           {t("commands.env")}

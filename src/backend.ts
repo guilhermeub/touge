@@ -22,6 +22,8 @@ export interface Commands {
   test: string;
   /** Whether Touge runs `test` whenever an agent finishes its turn. */
   test_after_turn: boolean;
+  /** Checks a task's worktree in another way: types or lint. Its output is read for problems. */
+  check: string;
   /** Given to the agent and to every command of the repository's tasks. */
   env: Record<string, string>;
 }

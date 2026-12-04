@@ -4,6 +4,7 @@ mod commands;
 mod config;
 mod error;
 mod files;
+mod problems;
 mod repo;
 mod review;
 mod runner;

@@ -343,6 +343,8 @@
     "test": "Test command",
     "testHint": "Checks a task's folder. Touge shows whether it passed next to what the agent says about its tests.",
     "testAfterTurn": "Run it whenever an agent finishes its turn",
+    "check": "Check command",
+    "checkHint": "A type checker or a linter, for example pnpm exec tsc --noEmit or cargo clippy. Touge reads the files and lines it prints and shows them as problems.",
     "env": "Environment variables",
     "envHint": "One NAME=value per line. The agent and the commands of this repository's tasks get them.",
     "cancel": "Cancel",
@@ -423,6 +425,7 @@
     "terminal": "The terminal did not work.",
     "noTerminal": "This task has no terminal open.",
     "noTestCommand": "This repository has no test command. Set one in Commands.",
+    "noCheckCommand": "This repository has no check command. Set one in Commands.",
     "notification": "The system refused the notification.",
     "fileExists": "There already is a file with this name.",
     "pattern": "This regular expression is not valid."
