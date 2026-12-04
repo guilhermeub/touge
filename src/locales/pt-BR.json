@@ -6,6 +6,25 @@
   "titlebar": {
     "search": "Buscar tarefas, arquivos e comandos"
   },
+  "palette": {
+    "title": "Paleta de comandos",
+    "commands": "Comandos",
+    "empty": "Nada encontrado.",
+    "view": "Visão: {{view}}",
+    "language": "Idioma: {{language}}",
+    "toggleTasks": "Mostrar ou ocultar as tarefas",
+    "togglePanel": "Mostrar ou ocultar o painel de saída",
+    "run": "Executar o app da tarefa",
+    "stop": "Parar o app da tarefa",
+    "next": "Próxima mudança",
+    "previous": "Mudança anterior",
+    "comment": "Comentar uma linha"
+  },
+  "hints": {
+    "move": "próxima, anterior",
+    "reviewed": "revisada",
+    "comment": "comentar"
+  },
   "shell": {
     "activity": "Barra de atividades",
     "status": "Barra de status"

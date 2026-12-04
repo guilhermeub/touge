@@ -6,6 +6,25 @@
   "titlebar": {
     "search": "Search tasks, files and commands"
   },
+  "palette": {
+    "title": "Command palette",
+    "commands": "Commands",
+    "empty": "Nothing found.",
+    "view": "View: {{view}}",
+    "language": "Language: {{language}}",
+    "toggleTasks": "Show or hide the tasks",
+    "togglePanel": "Show or hide the output panel",
+    "run": "Run the task's app",
+    "stop": "Stop the task's app",
+    "next": "Next change",
+    "previous": "Previous change",
+    "comment": "Comment on a line"
+  },
+  "hints": {
+    "move": "next, previous",
+    "reviewed": "reviewed",
+    "comment": "comment"
+  },
   "shell": {
     "activity": "Activity bar",
     "status": "Status bar"

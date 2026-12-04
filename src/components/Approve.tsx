@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { printShortcut, useCommands } from "../commands";
 import { type Approval, approveTask, openPullRequest, resolveTask, type Review, type Task } from "../backend";
 import ErrorMessage from "./ErrorMessage";
 
@@ -35,6 +36,8 @@ export default function Approve(props: Props) {
     setError(undefined);
     dialog.current?.showModal();
   }
+
+  useCommands([{ id: "approve", label: t("ship.approve"), shortcut: "mod+enter", disabled: !ready, run: open }]);
 
   async function deliver(how: (id: number, approval: Approval) => Promise<void>) {
     setBusy(true);
@@ -75,6 +78,7 @@ export default function Approve(props: Props) {
     <>
       <button type="button" className="primary" disabled={!ready} onClick={open}>
         {t("ship.approve")}
+        <kbd>{printShortcut("mod+enter")}</kbd>
       </button>
       <dialog ref={dialog} aria-labelledby="approve-title">
         {conflicts.length > 0 ? (

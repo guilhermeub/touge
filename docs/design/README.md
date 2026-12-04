@@ -15,7 +15,7 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 
 ## Workspace layout
 
-- **Title bar (40px):** logo, wordmark, the search field in the center, and how many tasks run and need the user. On macOS it leaves 84px for the window buttons.
+- **Title bar (40px):** logo, wordmark, the search field in the center, which opens the command palette, and how many tasks run and need the user. On macOS it leaves 84px for the window buttons.
 - **Activity bar (46px):** what the sidebar shows, then the settings at the bottom.
 - **Sidebar (262px):** tasks grouped by state, in this order: needs you, ready for review, running, done. Below them, the files that the open task changed.
 - **Task tabs (34px):** the open tasks.
@@ -26,7 +26,7 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 
 The sidebar, the changes, the evidence and the bottom panel can be resized.
 
-Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, the Timeline and Context tabs, the Tests, Agent log and Problems tabs, unified and split diffs, "Open in editor", the cursor position, shortcut hints and syntax colors. The search field is the one exception: it is shown, and does nothing until the command palette exists.
+Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Tests, Agent log and Problems tabs, unified and split diffs, "Open in editor", the cursor position and syntax colors.
 
 ## Tokens
 

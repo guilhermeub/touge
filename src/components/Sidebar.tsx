@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
+import { printShortcut } from "../commands";
 import Splitter, { usePanel } from "./Splitter";
 import TaskList from "./TaskList";
 
@@ -25,6 +26,7 @@ export default function Sidebar({ tasks, selected, onSelect, onNew, filesRef }: 
           <button type="button" className="small" aria-label={t("tasks.new")} onClick={onNew}>
             <Plus aria-hidden="true" size={12} />
             {t("tasks.newShort")}
+          <kbd>{printShortcut("mod+n")}</kbd>
           </button>
         </div>
         <TaskList tasks={tasks} selected={selected} onSelect={onSelect} />

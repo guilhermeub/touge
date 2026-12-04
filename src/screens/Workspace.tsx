@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Repo, type Task, watchTasks } from "../backend";
+import { type Command, useCommands } from "../commands";
 import ActivityBar from "../components/ActivityBar";
 import ErrorMessage from "../components/ErrorMessage";
 import Sidebar from "../components/Sidebar";
 import StatusBar from "../components/StatusBar";
-import { inGroup } from "../components/TaskList";
+import { inGroup, useDoing } from "../components/TaskList";
 import TaskTabs from "../components/TaskTabs";
 import TitleBar from "../components/TitleBar";
 import { RunProvider } from "../run";
@@ -22,6 +23,7 @@ interface Props {
 /** Shows one repository's tasks. Needs a `key`, because it loads them only once. */
 export default function Workspace({ repo, onOpen, openError }: Props) {
   const { t } = useTranslation();
+  const doing = useDoing();
   const [tasks, setTasks] = useState<Task[]>([]);
   // The open tabs and the one in front are kept for each repository.
   const [opened, setOpened] = useStored<number[]>(`touge.tabs.${repo.path}`, []);
@@ -53,6 +55,17 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
     const next = rest[Math.min(tabs.findIndex((tab) => tab.id === id), rest.length - 1)];
     if (id === front) setFront(next?.id ?? null);
   }
+
+  const closeTab: Command[] = task
+    ? [{ id: "close-tab", label: t("tabs.close", { title: task.title }), run: () => close(task.id) }]
+    : [];
+  useCommands([
+    { id: "new-task", label: t("tasks.new"), shortcut: "mod+n", run: () => setFront(null) },
+    ...closeTab,
+    ...tasks.map((task): Command => {
+      return { id: `task-${task.id}`, group: "task", label: task.title, detail: doing(task), run: () => select(task.id) };
+    }),
+  ]);
 
   return (
     <div className="screen">

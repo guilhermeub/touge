@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useCommands } from "../commands";
 import { type Change, count } from "../review";
 import Splitter, { usePanel } from "./Splitter";
 import Totals from "./Totals";
@@ -18,6 +19,12 @@ export default function ChangeList({ changes, byIntent, shown, isReviewed, onSel
   const heading = t(byIntent ? "review.byIntent" : "review.byStep");
   const done = changes.filter(isReviewed).length;
   const panel = usePanel("changes", 260, 180, 480);
+  const at = shown ? changes.indexOf(shown) : -1;
+  const go = (to: number) => () => onSelect(changes[to].id);
+  useCommands([
+    { id: "next-change", label: t("palette.next"), shortcut: "j", disabled: at >= changes.length - 1, run: go(at + 1) },
+    { id: "previous-change", label: t("palette.previous"), shortcut: "k", disabled: at <= 0, run: go(at - 1) },
+  ]);
 
   return (
     <>
@@ -52,6 +59,18 @@ export default function ChangeList({ changes, byIntent, shown, isReviewed, onSel
             </button>
           );
         })}
+        <div className="spacer" />
+        <p className="hints">
+          <span>
+            <kbd>J</kbd> <kbd>K</kbd> {t("hints.move")}
+          </span>
+          <span>
+            <kbd>R</kbd> {t("hints.reviewed")}
+          </span>
+          <span>
+            <kbd>C</kbd> {t("hints.comment")}
+          </span>
+        </p>
       </section>
       <Splitter label={t("resize.changes")} panel={panel} grows="right" />
     </>

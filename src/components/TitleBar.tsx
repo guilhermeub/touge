@@ -1,6 +1,7 @@
 import { Search } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { printShortcut, useOpenPalette } from "../commands";
 
 interface Props {
   /** The open repository's name. */
@@ -15,6 +16,7 @@ interface Props {
  */
 export default function TitleBar({ repo, children }: Props) {
   const { t } = useTranslation();
+  const openPalette = useOpenPalette();
 
   return (
     <header className="titlebar" data-tauri-drag-region>
@@ -26,11 +28,11 @@ export default function TitleBar({ repo, children }: Props) {
       </span>
       <div className="titlebar-center" data-tauri-drag-region>
         {repo && (
-          // Only shows where the command palette will open. It does nothing yet.
-          <button type="button" className="search" aria-disabled="true">
+          <button type="button" className="search" onClick={openPalette}>
             <Search aria-hidden="true" size={13} />
             <span className="search-repo">{repo}</span>
-            <span>{t("titlebar.search")}</span>
+            <span className="search-text">{t("titlebar.search")}</span>
+            <kbd>{printShortcut("mod+k")}</kbd>
           </button>
         )}
       </div>
