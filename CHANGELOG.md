@@ -1,0 +1,47 @@
+# Changelog
+
+What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
+
+## 0.1.0 (not released yet)
+
+The first version with installers. It is a pre-release: Touge works from end to end, and it has been used on few repositories and with few agents.
+
+### Tasks and agents
+
+- A task is a request to an agent, with a branch and a git worktree of its own. Several tasks run at once.
+- Agents speak the Agent Client Protocol: Claude, Codex and Gemini CLI from the ACP registry, or any other one set in `config.json`. Each uses your own account.
+- A repository has its own setup, run, test and check commands and environment variables, kept on your computer.
+- Notifications, and one list of what waits for you in every task: a question, a permission or a finished task.
+
+### Review
+
+- The changes of a task grouped by what the agent was doing, each with its reason, ordered by risk.
+- Unified and side-by-side diffs, with syntax colors, the words that changed inside a line and more of the file on request.
+- A timeline of the task's turns and of the edits between them. A review can show one turn, or what changed since the last request.
+- A turn can be taken back and a change discarded without asking the agent.
+- Comments on any line of a changed file, or on the whole file. They stay as threads with the agent's answers until you resolve them.
+- The context of a change: what the agent was asked, and what it read, searched and ran before it made the change.
+
+### Evidence
+
+- Touge runs the repository's tests itself and shows its result apart from what the agent says.
+- A check command, such as a type checker or a linter, becomes a list of problems by file and line, in a tab and in the diff.
+- The run command starts the app from the task's worktree, and each task has a terminal there.
+
+### Delivering
+
+- Approving a task merges its branch into the repository's current branch, or opens a pull request with the GitHub CLI.
+- The Branches view shows how each task stands next to the current branch, updates a task that is behind and deletes the folder and branch of a delivered task.
+
+### The app
+
+- The layout of an IDE: activity bar, sidebar, task tabs, resizable panels, a bottom panel and a status bar.
+- A command palette and keyboard shortcuts.
+- A file tree and an editor for small fixes, and a search in the task's files.
+- English and Brazilian Portuguese.
+- No account, no telemetry and no check for updates. Tasks and conversations are in a SQLite file on your computer.
+
+### Known limits
+
+- The installers are not signed, so macOS and Windows warn before the first run. The README says how to open the app.
+- Touge has been built and used on macOS. On Windows and Linux it is built and tested by CI only.
