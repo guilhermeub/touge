@@ -63,6 +63,7 @@ Touge starts from that problem.
 - [x] **M15: Comments.** A review comment stays after it is sent, with the agent's answer under it, until the user resolves it.
 - [x] **M16: Context.** What the agent read, searched and ran before it made a change, and the files it changed with no recorded read.
 - [x] **M17: Review.** Comments on lines that the task left alone and on whole files, and a review that reads the files again when the user comes back to it.
+- [x] **M18: Problems.** A check command of the repository, a type checker or a linter, whose output becomes a list of problems by file and line, shown in a tab and in the diff.
 
 ## Running from source
 
