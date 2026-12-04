@@ -52,7 +52,7 @@ Touge starts from that problem.
 - [x] **M4: Ship.** Merge or open a pull request from a reviewed task.
 - [ ] **M5: Dogfood.** Build Touge using Touge.
 - [x] **M6: IDE shell.** The layout of an IDE: title bar, activity bar, sidebar, task tabs, resizable panels and a status bar. No new features.
-- [ ] **M7: Commands.** A working command palette and keyboard shortcuts.
+- [x] **M7: Commands.** A working command palette and keyboard shortcuts.
 - [ ] **M8: Code.** Syntax highlighting, a file editor and an interactive terminal.
 
 ## Running from source
