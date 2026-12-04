@@ -11,6 +11,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::sync::oneshot;
 
 use crate::error::Result;
+use crate::problems::{self, Problem};
 use crate::runner;
 
 /// While the tests run. The end of a long output is what the user needs.
@@ -30,6 +31,9 @@ pub struct Test {
     pub snapshot: Option<String>,
     /// Seconds since 1970.
     pub ended_at: Option<u64>,
+    /// What the output says about lines of files. Only a check has them.
+    #[serde(default)]
+    pub problems: Vec<Problem>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -58,6 +62,19 @@ type Watcher = Box<dyn Fn(TestUpdate) + Send>;
 #[derive(Clone, Default)]
 pub struct Tester(Arc<Mutex<Inner>>);
 
+/// The repository's check command in each task: the same as its tests, but
+/// what it prints is read for problems. See ADR 0020.
+#[derive(Clone)]
+pub struct Checker(pub Tester);
+
+impl Default for Checker {
+    fn default() -> Self {
+        let tester = Tester::default();
+        tester.lock().reads_problems = true;
+        Self(tester)
+    }
+}
+
 #[derive(Default)]
 struct Inner {
     runs: HashMap<i64, Run>,
@@ -65,6 +82,8 @@ struct Inner {
     started: u64,
     /// The task on screen, and where its updates go.
     watcher: Option<(i64, Watcher)>,
+    /// Whether the output of a run is read for problems when it ends.
+    reads_problems: bool,
 }
 
 struct Run {
@@ -136,6 +155,7 @@ impl Tester {
                 output: String::new(),
                 snapshot,
                 ended_at: None,
+                problems: Vec::new(),
             };
             let run = Run {
                 id: inner.started,
@@ -149,6 +169,7 @@ impl Tester {
         let readers = [self.follow(task, id, stdout), self.follow(task, id, stderr)];
 
         let tester = self.clone();
+        let dir = dir.to_owned();
         tokio::spawn(async move {
             let status = tokio::select! {
                 exit = child.wait() => match exit {
@@ -162,9 +183,11 @@ impl Tester {
             for reader in readers {
                 let _ = reader.await;
             }
+            let problems = tester.problems(task, id, status, &dir);
             let mut inner = tester.lock();
             if let Some(run) = inner.runs.get_mut(&task).filter(|run| run.id == id) {
                 run.test.status = status;
+                run.test.problems = problems;
                 run.test.ended_at = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
                     .ok()
@@ -179,6 +202,22 @@ impl Tester {
             let _ = end.send(());
         });
         Ok(())
+    }
+
+    /// What the output of a run that ended says about lines of files. Reads it
+    /// before the output is cut, and without holding up the other tasks.
+    fn problems(&self, task: i64, id: u64, status: Status, dir: &Path) -> Vec<Problem> {
+        let output = {
+            let inner = self.lock();
+            let run = inner.runs.get(&task).filter(|run| run.id == id);
+            match run {
+                Some(run) if inner.reads_problems && status != Status::Stopped => {
+                    run.test.output.clone()
+                }
+                _ => return Vec::new(),
+            }
+        };
+        problems::parse(&output, dir)
     }
 
     /// Stops the task's tests and waits until their processes are gone.
@@ -343,6 +382,7 @@ mod tests {
             output: String::new(),
             snapshot: None,
             ended_at: Some(1),
+            problems: Vec::new(),
         };
         let (tx, updates) = channel();
         // This launch's run wins over the saved result.
@@ -359,6 +399,30 @@ mod tests {
             updates.try_recv(),
             Ok(TestUpdate::State { test: Some(saved) })
         );
+    }
+
+    #[tokio::test]
+    async fn a_check_reads_the_problems_in_its_output() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.ts"), "").unwrap();
+        let line = "echo 'a.ts(2,1): error TS1: no'; exit 2";
+        let found = |test: Test| {
+            let places = test.problems.iter().map(|p| (p.file.clone(), p.line));
+            (test.status, places.collect::<Vec<_>>())
+        };
+
+        let checker = Checker::default();
+        let ended = run(&checker.0, 1, line, dir.path()).await;
+        wait(&checker.0, 1).await;
+        assert_eq!(
+            found(ended.try_recv().unwrap()),
+            (Status::Failed, vec![("a.ts".to_owned(), 2)])
+        );
+
+        let tester = Tester::default();
+        let ended = run(&tester, 1, line, dir.path()).await;
+        wait(&tester, 1).await;
+        assert_eq!(found(ended.try_recv().unwrap()), (Status::Failed, vec![]));
     }
 
     #[test]

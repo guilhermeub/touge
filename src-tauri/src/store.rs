@@ -88,6 +88,10 @@ const SCHEMA: &str = "
         task INTEGER PRIMARY KEY REFERENCES tasks ON DELETE CASCADE,
         test TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS checks (
+        task INTEGER PRIMARY KEY REFERENCES tasks ON DELETE CASCADE,
+        test TEXT NOT NULL
+    );
 ";
 
 /// The local database. See ADR 0003.
@@ -245,6 +249,25 @@ impl Store {
         self.0.execute(
             "INSERT INTO tests VALUES (?1, ?2) ON CONFLICT DO UPDATE SET test = excluded.test",
             params![task, serde_json::to_string(test)?],
+        )?;
+        Ok(())
+    }
+
+    /// The last result of the task's check, if it ever ran to the end.
+    pub fn check(&self, task: i64) -> Result<Option<Test>> {
+        let saved: Option<String> = self
+            .0
+            .query_row("SELECT test FROM checks WHERE task = ?", [task], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        Ok(saved.map(|test| serde_json::from_str(&test)).transpose()?)
+    }
+
+    pub fn set_check(&self, task: i64, check: &Test) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO checks VALUES (?1, ?2) ON CONFLICT DO UPDATE SET test = excluded.test",
+            params![task, serde_json::to_string(check)?],
         )?;
         Ok(())
     }
@@ -572,6 +595,7 @@ mod tests {
             output: "1 failed\n".into(),
             snapshot: Some("abc".into()),
             ended_at: Some(7),
+            problems: Vec::new(),
         };
         store.set_test(task, &test).unwrap();
         test.status = Status::Passed;
