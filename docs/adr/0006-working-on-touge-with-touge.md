@@ -14,7 +14,7 @@ To build Touge with Touge, a task has to be more than a diff. Its worktree start
 3. **Each repository has a run command.** It starts the app from a task's worktree, and the task shows its output. Only one runs at a time, because apps in development tend to use a fixed port. Starting one stops the other.
 4. **Each repository has environment variables** for the agent and for both commands. They are how tasks share a build cache.
 5. **Commands live in Touge's data, not in the repository.** The user types them. A file in the repository would run someone else's commands on the first task after a clone.
-6. **Output, not a terminal.** The run command's output is shown as text and kept in memory only. The interactive terminal planned in the README is left for later.
+6. **Output, not a terminal.** The run command's output is shown as text and kept in memory only. The interactive terminal planned in the README is left for later. *Superseded by [ADR 0010](0010-editor-and-terminal.md): the panel now has a terminal next to the output.*
 7. **The installed app is a local, unsigned build.** Distribution to other people is a separate decision.
 
 ## Consequences
