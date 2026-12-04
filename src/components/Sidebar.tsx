@@ -1,5 +1,4 @@
 import { Plus } from "lucide-react";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import TaskList from "./TaskList";
@@ -9,11 +8,11 @@ interface Props {
   selected?: number;
   onSelect: (id: number) => void;
   onNew: () => void;
-  /** Shown below the tasks. */
-  children?: ReactNode;
+  /** Receives the element where the task on screen shows its files. */
+  filesRef: (element: HTMLElement | null) => void;
 }
 
-export default function Sidebar({ tasks, selected, onSelect, onNew, children }: Props) {
+export default function Sidebar({ tasks, selected, onSelect, onNew, filesRef }: Props) {
   const { t } = useTranslation();
 
   return (
@@ -26,7 +25,7 @@ export default function Sidebar({ tasks, selected, onSelect, onNew, children }: 
         </button>
       </div>
       <TaskList tasks={tasks} selected={selected} onSelect={onSelect} />
-      {children}
+      <div ref={filesRef} />
     </aside>
   );
 }

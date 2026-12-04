@@ -26,6 +26,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const [opened, setOpened] = useStored<number[]>(`touge.tabs.${repo.path}`, []);
   const [front, setFront] = useStored<number | null>(`touge.tab.${repo.path}`, null);
   const [error, setError] = useState<unknown>();
+  const [files, setFiles] = useState<HTMLElement | null>(null);
   const [sidebar, showSidebar] = useStored("touge.sidebar", true);
   // A stored tab may be of a task that was deleted since.
   const tabs = opened.flatMap((id) => tasks.find((task) => task.id === id) ?? []);
@@ -68,11 +69,17 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
       <div className="workspace">
         <ActivityBar tasks={{ shown: sidebar, onToggle: () => showSidebar(!sidebar) }} onOpen={onOpen} />
         {sidebar && (
-          <Sidebar tasks={tasks} selected={selected} onSelect={select} onNew={() => setFront(null)} />
+          <Sidebar
+            tasks={tasks}
+            selected={selected}
+            onSelect={select}
+            onNew={() => setFront(null)}
+            filesRef={setFiles}
+          />
         )}
         <div className="main">
           <TaskTabs tasks={tabs} selected={selected} onSelect={setFront} onClose={close} />
-          {task ? <TaskScreen key={task.id} task={task} /> : <NewTask onCreated={select} />}
+          {task ? <TaskScreen key={task.id} task={task} sidebar={files} /> : <NewTask onCreated={select} />}
         </div>
       </div>
       <StatusBar repo={repo} task={task} />

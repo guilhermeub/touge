@@ -84,7 +84,12 @@
   "views": {
     "review": "Review",
     "conversation": "Conversation",
+    "files": "Files",
     "run": "Run"
+  },
+  "files": {
+    "changed": "Changed files",
+    "hint": "Choose a file to see its changes in the review."
   },
   "review": {
     "byStep": "Changes by step",

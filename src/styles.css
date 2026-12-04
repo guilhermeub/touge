@@ -497,6 +497,69 @@ button.row[aria-current="true"]:hover {
   border: 1.5px solid var(--border-strong);
 }
 
+.files {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px 8px;
+  font: 11.5px/1.4 var(--mono);
+}
+
+.sidebar .files {
+  border-top: 1px solid var(--border);
+}
+
+.files .panel-head {
+  height: 30px;
+  padding: 0 8px;
+  font-family: var(--sans);
+}
+
+.folder {
+  display: flex;
+  flex-direction: column;
+}
+
+.folder-name {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.files button.row {
+  min-height: 24px;
+}
+
+.folder-name ~ button.row {
+  padding-left: 20px;
+}
+
+.files-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.files-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+  padding: 12px;
+}
+
+.files-body > p {
+  padding: 0 8px;
+}
+
 .new-task {
   flex: 1;
   min-width: 0;

@@ -11,17 +11,17 @@ import TaskBar, { type View } from "../components/TaskBar";
 import Totals from "../components/Totals";
 import type { Item } from "../conversation";
 import { count } from "../review";
-import { useReview } from "../useReview";
+import type { ReviewState } from "../useReview";
 
 interface Props {
   task: Task;
   items: Item[];
+  review: ReviewState;
   onView: (view: View) => void;
 }
 
-export default function Review({ task, items, onView }: Props) {
+export default function Review({ task, items, review, onView }: Props) {
   const { t } = useTranslation();
-  const review = useReview(task, items);
   const [sending, setSending] = useState(false);
   const { data, working, error, setError, hunks, summary, changes, comments, outdated, isReviewed, shown } = review;
   const { id, status } = task;

@@ -84,7 +84,12 @@
   "views": {
     "review": "Revisão",
     "conversation": "Conversa",
+    "files": "Arquivos",
     "run": "Execução"
+  },
+  "files": {
+    "changed": "Arquivos alterados",
+    "hint": "Escolha um arquivo para ver as mudanças dele na revisão."
   },
   "review": {
     "byStep": "Mudanças por passo",
