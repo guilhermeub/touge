@@ -12,6 +12,8 @@ interface Props {
   message: string;
   /** How many changes the user has not marked as reviewed. */
   unreviewed: number;
+  /** How many comments the user is not done with. */
+  unresolved: number;
   disabled: boolean;
   /** Whether the task's branch has a pull request. */
   hasPullRequest: boolean;
@@ -23,7 +25,7 @@ interface Props {
 
 /** A button that delivers the task after the user confirms. */
 export default function Approve(props: Props) {
-  const { task, review, message, unreviewed, disabled, hasPullRequest, onChange, onResolving } = props;
+  const { task, review, message, unreviewed, unresolved, disabled, hasPullRequest, onChange, onResolving } = props;
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
@@ -104,6 +106,7 @@ export default function Approve(props: Props) {
             <p>{t("ship.merge", { branch: task.branch, target })}</p>
             <p>{t(hasPullRequest ? "ship.pushed" : "ship.pullRequest", { branch: task.branch, target })}</p>
             {unreviewed > 0 && <p className="warning">{t("ship.unreviewed", { count: unreviewed })}</p>}
+            {unresolved > 0 && <p className="warning">{t("ship.unresolved", { count: unresolved })}</p>}
             {doubt && <p className="warning">{t(`ship.tests.${verdict}`)}</p>}
             <label>
               {t("ship.message")}

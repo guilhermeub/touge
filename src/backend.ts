@@ -131,6 +131,22 @@ export interface Comment {
   /** The line itself, because its number changes when the agent goes on. */
   code: string;
   text: string;
+  /** Whether the agent has been sent it. */
+  sent: boolean;
+  /** Whether the user is done with it. */
+  resolved: boolean;
+  /** What the agent answered and what the user said after that, oldest first. */
+  replies: Reply[];
+}
+
+/** What was said under a comment after it. */
+export interface Reply {
+  id: number;
+  /** Whether the agent wrote it, and not the user. */
+  agent: boolean;
+  text: string;
+  /** Whether the agent has been sent it. Its own replies always are. */
+  sent: boolean;
 }
 
 export interface Review {
@@ -262,8 +278,18 @@ export const setReviewed = (id: number, hunks: string[], reviewed: boolean) =>
   invoke<void>("set_reviewed", { id, hunks, reviewed });
 
 /** Saves a comment for later and returns its id. */
-export const addComment = (id: number, comment: Omit<Comment, "id">) =>
+export const addComment = (id: number, comment: Omit<Comment, "id" | "sent" | "resolved" | "replies">) =>
   invoke<number>("add_comment", { id, comment });
+
+/** Records that the agent was sent these comments with the last request. */
+export const sendComments = (comments: number[]) => invoke<void>("send_comments", { comments });
+
+/** Adds what the user says under a comment, to send with the next request. Returns its id. */
+export const replyToComment = (comment: number, text: string) => invoke<number>("reply_to_comment", { comment, text });
+
+/** Says whether the user is done with a comment. */
+export const resolveComment = (comment: number, resolved: boolean) =>
+  invoke<void>("resolve_comment", { comment, resolved });
 
 export const deleteComments = (comments: number[]) =>
   invoke<void>("delete_comments", { comments });

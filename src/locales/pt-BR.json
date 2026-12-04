@@ -198,7 +198,7 @@
     "requestChanges_one": "Pedir mudanças ({{count}})",
     "requestChanges_other": "Pedir mudanças ({{count}})",
     "request": "Revisei suas mudanças. Resolva estes comentários:",
-    "outdated": "Estes comentários são de linhas que mudaram depois. Eles ainda serão enviados.",
+    "outdated": "Estes comentários são de linhas que mudaram depois.",
     "byIntent": "Mudanças por intenção",
     "byRisk": "em ordem de risco, segundo o agente",
     "risk": {
@@ -214,7 +214,20 @@
     "narrow": "O diff está estreito demais para duas colunas.",
     "above": "Mostrar as linhas acima",
     "below": "Mostrar as linhas abaixo",
-    "discard": "Descartar"
+    "discard": "Descartar",
+    "agent": "Agente",
+    "reply": "Responder ao agente",
+    "addReply": "Responder",
+    "resolve": "Resolver",
+    "reopen": "Reabrir",
+    "state": {
+      "open": "ainda não enviado",
+      "sent": "enviado, aguardando o agente",
+      "answered": "respondido",
+      "resolved": "resolvido"
+    },
+    "unresolved_one": "{{count}} comentário sem resolver",
+    "unresolved_other": "{{count}} comentários sem resolver"
   },
   "evidence": {
     "title": "Evidências",
@@ -294,7 +307,9 @@
       "failed": "Os testes falharam quando o Touge os rodou.",
       "stale": "Os arquivos mudaram depois que o Touge rodou os testes.",
       "running": "Os testes ainda estão rodando."
-    }
+    },
+    "unresolved_one": "{{count}} comentário não está resolvido.",
+    "unresolved_other": "{{count}} comentários não estão resolvidos."
   },
   "delete": {
     "open": "Excluir",

@@ -198,7 +198,7 @@
     "requestChanges_one": "Request changes ({{count}})",
     "requestChanges_other": "Request changes ({{count}})",
     "request": "I reviewed your changes. Please address these comments:",
-    "outdated": "These comments are on lines that have changed since. They will still be sent.",
+    "outdated": "These comments are on lines that have changed since.",
     "byIntent": "Changes by intent",
     "byRisk": "ordered by the agent's view of their risk",
     "risk": {
@@ -214,7 +214,20 @@
     "narrow": "The diff is too narrow to show two columns.",
     "above": "Show the lines above",
     "below": "Show the lines below",
-    "discard": "Discard"
+    "discard": "Discard",
+    "agent": "Agent",
+    "reply": "Reply to the agent",
+    "addReply": "Reply",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "state": {
+      "open": "not sent yet",
+      "sent": "sent, waiting for the agent",
+      "answered": "answered",
+      "resolved": "resolved"
+    },
+    "unresolved_one": "{{count}} comment not resolved",
+    "unresolved_other": "{{count}} comments not resolved"
   },
   "evidence": {
     "title": "Evidence",
@@ -294,7 +307,9 @@
       "failed": "The tests failed when Touge ran them.",
       "stale": "The files changed after Touge ran the tests.",
       "running": "The tests are still running."
-    }
+    },
+    "unresolved_one": "{{count}} comment is not resolved.",
+    "unresolved_other": "{{count}} comments are not resolved."
   },
   "delete": {
     "open": "Delete",

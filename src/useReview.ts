@@ -6,14 +6,17 @@ import {
   type Hunk,
   type Range,
   type Review,
+  replyToComment,
+  resolveComment,
   reviewTask,
+  sendComments,
   setReviewed,
   type Task,
   type Undo,
   undoChanges,
 } from "./backend";
 import type { Item } from "./conversation";
-import { type Change, groupByIntent, groupBySteps, isAt, lastSummary, type Place, place } from "./review";
+import { type Change, groupByIntent, groupBySteps, isAt, lastSummary, type Place, place, stateOf } from "./review";
 
 /** A part of the task's history that the review shows in place of the whole task. */
 export interface Part extends Range {
@@ -86,10 +89,15 @@ export function useReview(task: Task, items: Item[]) {
   // The agent described the whole task, so a part of it is grouped by step.
   const changes = part ? groupBySteps(partHunks ?? [], items) : whole;
   const comments = data?.comments ?? [];
-  // The agent changed these lines after the user wrote the comment.
+  // The agent changed these lines after the user wrote the comment. Not the ones that the user is done with.
   const outdated = comments.filter(
-    (comment) => !hunks.some((hunk) => hunk.lines.some((line) => isAt(comment, place(hunk, line)))),
+    (comment) =>
+      !comment.resolved && !hunks.some((hunk) => hunk.lines.some((line) => isAt(comment, place(hunk, line)))),
   );
+  const change = (id: number, to: (comment: Comment) => Comment) =>
+    setData(
+      (data) => data && { ...data, comments: data.comments.map((comment) => (comment.id === id ? to(comment) : comment)) },
+    );
   const isReviewed = (change: Change) => change.hunks.every((hunk) => data?.reviewed.includes(hunk.id));
   // A part ends at what is now in the task's files, or at an earlier state of them.
   const current = !part || part.to === data?.snapshot;
@@ -116,7 +124,7 @@ export function useReview(task: Task, items: Item[]) {
   async function comment(at: Place, text: string) {
     const added = { ...at, text };
     try {
-      const comment = { ...added, id: await addComment(id, added) };
+      const comment = { ...added, id: await addComment(id, added), sent: false, resolved: false, replies: [] };
       setData((data) => data && { ...data, comments: [...data.comments, comment] });
       return true;
     } catch (e) {
@@ -177,6 +185,38 @@ export function useReview(task: Task, items: Item[]) {
     comment,
     removeComments,
     deleteComment: (comment: Comment) => removeComments([comment]).catch(setError),
+    /** The comments with something that the agent was not sent yet. */
+    toSend: comments.filter((comment) => stateOf(comment) === "open"),
+    /** How many comments the user is not done with. */
+    unresolved: comments.filter((comment) => !comment.resolved).length,
+    /** Records that the agent was sent these comments. Throws if it could not be. */
+    async markSent(sent: Comment[]) {
+      await sendComments(sent.map((comment) => comment.id));
+      for (const { id } of sent) {
+        change(id, (comment) => ({
+          ...comment,
+          sent: true,
+          replies: comment.replies.map((reply) => ({ ...reply, sent: true })),
+        }));
+      }
+    },
+    /** Adds what the user says under a comment, which opens it again. Returns whether it was saved. */
+    async reply(comment: Comment, text: string) {
+      try {
+        const reply = { id: await replyToComment(comment.id, text), agent: false, text, sent: false };
+        change(comment.id, (comment) => ({ ...comment, resolved: false, replies: [...comment.replies, reply] }));
+        return true;
+      } catch (e) {
+        setError(e);
+        return false;
+      }
+    },
+    resolve(comment: Comment, resolved: boolean) {
+      resolveComment(comment.id, resolved).then(
+        () => change(comment.id, (comment) => ({ ...comment, resolved })),
+        setError,
+      );
+    },
     refresh: () => setVersion((version) => version + 1),
   };
 }

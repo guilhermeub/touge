@@ -68,6 +68,13 @@ pub enum Event {
     TurnEnded {
         reason: StopReason,
     },
+    /// What the agent says that it did about comments of the review: each
+    /// comment's id and the answer. Kept with the comments, not as an event.
+    Replies {
+        replies: Vec<(i64, String)>,
+        /// Whether no summary comes after it.
+        last: bool,
+    },
     /// The agent described its changes, or failed to.
     Summary {
         summary: Option<Summary>,

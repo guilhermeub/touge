@@ -363,6 +363,26 @@ pub struct Comment {
     /// The line itself, because its number changes when the agent goes on.
     pub code: String,
     pub text: String,
+    /// Whether the agent has been sent it.
+    #[serde(default)]
+    pub sent: bool,
+    /// Whether the user is done with it. Only the user says so.
+    #[serde(default)]
+    pub resolved: bool,
+    /// What the agent answered and what the user said after that, oldest first.
+    #[serde(default)]
+    pub replies: Vec<Reply>,
+}
+
+/// What was said under a comment after it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Reply {
+    pub id: i64,
+    /// Whether the agent wrote it, and not the user.
+    pub agent: bool,
+    pub text: String,
+    /// Whether the agent has been sent it. Its own replies always are.
+    pub sent: bool,
 }
 
 /// A part of a file that changed, with some lines around it. Has no lines if

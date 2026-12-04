@@ -30,20 +30,28 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
   const [sending, setSending] = useState(false);
   const { data, working, error, setError, hunks, summary, changes, comments, outdated, isReviewed, shown, part } = review;
   const { id, status } = task;
+  const { toSend } = review;
+  const commentActions = {
+    onDeleteComment: review.deleteComment,
+    onReplyToComment: review.reply,
+    onResolveComment: review.resolve,
+  };
 
   const pullRequest = items.findLast((item) => item.kind === "pullRequest")?.url;
   const titles = summary?.changes.map(({ title }) => `- ${title}`) ?? [];
   const message = [task.title, ...(titles.length > 1 ? ["", ...titles] : [])].join("\n");
 
   async function requestChanges() {
-    const instructions = comments.map(({ file, line, removed, code, text }) => {
+    const instructions = toSend.map(({ file, line, removed, code, text, replies }) => {
       const where = `${file}:${line}${removed ? ` (${t("review.removedLine")})` : ""}`;
-      return `${where}\n> ${code}\n${text}`;
+      // What the user said after the agent's answer goes with the comment that it is about.
+      const more = replies.filter((reply) => !reply.agent && !reply.sent).map((reply) => reply.text);
+      return [where, `> ${code}`, text, ...more].join("\n");
     });
     setSending(true);
     try {
       await promptTask(id, [t("review.request"), ...instructions].join("\n\n"));
-      await review.removeComments(comments);
+      await review.markSent(toSend);
       onView("conversation");
     } catch (e) {
       setError(e);
@@ -51,11 +59,11 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
     }
   }
 
-  const canRequest = !working && !sending && comments.length > 0;
+  const canRequest = !working && !sending && toSend.length > 0;
   useCommands([
     {
       id: "request-changes",
-      label: t("review.requestChanges", { count: comments.length }),
+      label: t("review.requestChanges", { count: toSend.length }),
       disabled: !canRequest,
       run: requestChanges,
     },
@@ -70,13 +78,14 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
         actions={
           <>
             <button type="button" disabled={!canRequest} onClick={requestChanges}>
-              {t("review.requestChanges", { count: comments.length })}
+              {t("review.requestChanges", { count: toSend.length })}
             </button>
             <Approve
               task={task}
               review={data}
               message={message}
               unreviewed={review.unreviewed}
+              unresolved={review.unresolved}
               // Approving is of the whole task, so not while only a part of it is on screen.
               disabled={working || sending || part !== undefined}
               hasPullRequest={pullRequest !== undefined}
@@ -99,6 +108,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
             changes={changes}
             byIntent={summary !== undefined && !part}
             marks={!part}
+            unresolved={review.unresolved}
             shown={shown}
             isReviewed={isReviewed}
             onSelect={review.select}
@@ -138,7 +148,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
                     <code>
                       {comment.file}:{comment.line} {comment.code.trim()}
                     </code>
-                    <CommentNote comment={comment} onDelete={review.deleteComment} />
+                    <CommentNote comment={comment} {...commentActions} />
                   </div>
                 ))}
               </section>
@@ -170,7 +180,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               }
               comments={comments}
               onComment={review.comment}
-              onDeleteComment={review.deleteComment}
+              {...commentActions}
             />
           )}
           {!shown && <div className="spacer" />}

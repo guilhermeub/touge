@@ -101,6 +101,16 @@ export function place(hunk: Hunk, line: Line) {
 
 export type Place = ReturnType<typeof place>;
 
+/**
+ * Where a comment is: `open` has something that the agent was not sent yet, `sent` waits for the agent,
+ * `answered` has the agent's reply last, and `resolved` is done with, which only the user says.
+ */
+export function stateOf(comment: Comment) {
+  if (comment.resolved) return "resolved";
+  if (!comment.sent || comment.replies.some((reply) => !reply.agent && !reply.sent)) return "open";
+  return comment.replies.at(-1)?.agent ? "answered" : "sent";
+}
+
 export const isAt = (comment: Comment, at: Place) =>
   comment.file === at.file &&
   comment.line === at.line &&
