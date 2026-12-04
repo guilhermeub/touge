@@ -132,7 +132,20 @@
     "run": "Execução"
   },
   "files": {
-    "changed": "Arquivos alterados"
+    "changed": "Arquivos alterados",
+    "new": "Novo arquivo",
+    "createTitle": "Novo arquivo",
+    "createConfirm": "Criar arquivo",
+    "path": "Caminho, a partir da pasta da tarefa",
+    "cancel": "Cancelar",
+    "rename": "Renomear {{file}}",
+    "renameTitle": "Renomear ou mover este arquivo",
+    "renameConfirm": "Renomear",
+    "delete": "Excluir {{file}}",
+    "deleteTitle": "Excluir este arquivo?",
+    "deleteWarning": "Ele é excluído da pasta da tarefa e não vai para a lixeira. O que não foi commitado se perde.",
+    "keep": "Manter arquivo",
+    "deleteConfirm": "Excluir arquivo"
   },
   "search": {
     "label": "Busca",

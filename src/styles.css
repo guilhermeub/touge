@@ -1875,3 +1875,35 @@ dialog.agents {
   background: var(--selected);
   color: var(--bright);
 }
+
+/* The actions on a file of the tree show when the pointer or the keyboard is on it. */
+
+.tree .file {
+  display: flex;
+  align-items: center;
+}
+
+.tree .file button.row {
+  flex: 1;
+  min-width: 0;
+}
+
+.tree .file button.icon {
+  display: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.tree .file:hover button.icon,
+.tree .file:focus-within button.icon {
+  display: grid;
+}
+
+dialog form {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}

@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Hunk } from "../backend";
+import IconButton from "./IconButton";
 import Splitter, { usePanel } from "./Splitter";
 import Totals from "./Totals";
 
@@ -34,10 +35,13 @@ interface Props {
   hunks: Hunk[];
   selected?: string;
   onSelect: (file: string) => void;
+  onCreate: () => void;
+  onRename: (file: string) => void;
+  onDelete: (file: string) => void;
 }
 
 /** The task's files in their folders. Folders with changes start open. */
-export default function FileTree({ files, hunks, selected, onSelect }: Props) {
+export default function FileTree({ files, hunks, selected, onSelect, onCreate, onRename, onDelete }: Props) {
   const { t } = useTranslation();
   const panel = usePanel("files", 240, 160, 480);
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -71,17 +75,24 @@ export default function FileTree({ files, hunks, selected, onSelect }: Props) {
         {folder.files.map((name) => {
           const path = prefix + name;
           return (
-            <button
-              key={path}
-              type="button"
-              className="row"
-              style={{ paddingLeft: indent.paddingLeft + 20 }}
-              aria-current={path === selected}
-              onClick={() => onSelect(path)}
-            >
-              <span className="name">{name}</span>
-              <Totals hunks={hunks.filter(({ file }) => file === path)} />
-            </button>
+            <div key={path} className="file">
+              <button
+                type="button"
+                className="row"
+                style={{ paddingLeft: indent.paddingLeft + 20 }}
+                aria-current={path === selected}
+                onClick={() => onSelect(path)}
+              >
+                <span className="name">{name}</span>
+                <Totals hunks={hunks.filter(({ file }) => file === path)} />
+              </button>
+              <IconButton label={t("files.rename", { file: name })} onClick={() => onRename(path)}>
+                <Pencil aria-hidden="true" size={12} />
+              </IconButton>
+              <IconButton label={t("files.delete", { file: name })} onClick={() => onDelete(path)}>
+                <Trash2 aria-hidden="true" size={12} />
+              </IconButton>
+            </div>
           );
         })}
       </>
@@ -91,6 +102,13 @@ export default function FileTree({ files, hunks, selected, onSelect }: Props) {
   return (
     <>
       <nav className="files tree" style={{ width: panel.size }} aria-label={t("views.files")}>
+        <div className="panel-head">
+          <h2>{t("views.files")}</h2>
+          <button type="button" className="small" onClick={onCreate}>
+            <Plus aria-hidden="true" size={12} />
+            {t("files.new")}
+          </button>
+        </div>
         {rows(tree(files), "", 0)}
       </nav>
       <Splitter label={t("resize.files")} panel={panel} grows="right" />

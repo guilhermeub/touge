@@ -132,7 +132,20 @@
     "run": "Run"
   },
   "files": {
-    "changed": "Changed files"
+    "changed": "Changed files",
+    "new": "New file",
+    "createTitle": "New file",
+    "createConfirm": "Create file",
+    "path": "Path, from the task's folder",
+    "cancel": "Cancel",
+    "rename": "Rename {{file}}",
+    "renameTitle": "Rename or move this file",
+    "renameConfirm": "Rename",
+    "delete": "Delete {{file}}",
+    "deleteTitle": "Delete this file?",
+    "deleteWarning": "It is deleted from the task's folder and does not go to the trash. What was not committed is lost.",
+    "keep": "Keep file",
+    "deleteConfirm": "Delete file"
   },
   "search": {
     "label": "Search",
