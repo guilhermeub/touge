@@ -34,7 +34,7 @@ export function planOf(items: Item[], change: Change) {
       plan.filter(({ status }) => status === "in_progress").forEach(({ text }) => at.add(text));
     }
   }
-  return plan.map(({ text }) => ({ text, current: at.has(text) }));
+  return plan.map(({ text, status }) => ({ text, status, current: at.has(text) }));
 }
 
 /** The last tool call that ran `command`, maybe with others. */

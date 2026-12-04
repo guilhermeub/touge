@@ -114,11 +114,12 @@
     "byRisk": "ordered by the agent's view of their risk",
     "risk": {
       "high": "High risk",
-      "medium": "Medium",
-      "low": "Low"
+      "medium": "Medium risk",
+      "low": "Low risk"
     },
-    "why": "Why: {{reason}}",
-    "delivered": "Everything in this task has been delivered."
+    "why": "Why",
+    "delivered": "Everything in this task has been delivered.",
+    "you": "You"
   },
   "evidence": {
     "title": "Evidence",

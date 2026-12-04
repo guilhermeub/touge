@@ -114,11 +114,12 @@
     "byRisk": "em ordem de risco, segundo o agente",
     "risk": {
       "high": "Risco alto",
-      "medium": "Médio",
-      "low": "Baixo"
+      "medium": "Risco médio",
+      "low": "Risco baixo"
     },
-    "why": "Por quê: {{reason}}",
-    "delivered": "Tudo nesta tarefa já foi entregue."
+    "why": "Por quê",
+    "delivered": "Tudo nesta tarefa já foi entregue.",
+    "you": "Você"
   },
   "evidence": {
     "title": "Evidências",

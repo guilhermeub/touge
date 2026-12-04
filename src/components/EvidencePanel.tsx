@@ -1,3 +1,4 @@
+import { Check, ChevronRight, Dot } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Item, ToolItem } from "../conversation";
 import { type Change, describe, findCommand, lastSummary, output, planOf, toolItems } from "../review";
@@ -31,63 +32,69 @@ export default function EvidencePanel({ items, change }: Props) {
   const summary = lastSummary(items);
 
   return (
-    <aside className="evidence" aria-label={t("evidence.title")}>
-      <h2>{t("evidence.title")}</h2>
-      {plan.length > 0 && (
-        <section>
-          <h3>{t("evidence.plan")}</h3>
-          <ol>
-            {plan.map(({ text, current }, i) => (
-              <li key={i} aria-current={current ? "step" : undefined}>
-                {text}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-      <section>
-        <h3>{t("evidence.steps")}</h3>
-        {own.length === 0 && <p>{t("evidence.noSteps")}</p>}
-        {own.map((item) => (
-          <Step key={item.tool.id} item={item} />
-        ))}
-        {steps.length > own.length && (
-          <details>
-            <summary>{t("evidence.allSteps", { count: steps.length })}</summary>
-            {steps.map((item) => (
-              <Step key={item.tool.id} item={item} />
-            ))}
-          </details>
-        )}
-      </section>
-      {summary && (
-        <>
+    <aside className="evidence" aria-labelledby="evidence-title">
+      <div className="strip">
+        <h2 id="evidence-title">{t("evidence.title")}</h2>
+      </div>
+      <div className="evidence-body">
+        {plan.length > 0 && (
           <section>
-            <h3>{t("evidence.tests")}</h3>
-            {summary.tests.length === 0 && <p>{t("evidence.noTests")}</p>}
-            {summary.tests.map(({ command, passed }, i) => {
-              const run = findCommand(items, command);
-              return (
-                <div key={i} className={passed ? "test passed" : "test"}>
-                  <b>{t(passed ? "evidence.passed" : "evidence.failed")}</b>
-                  {run ? <Step item={run} /> : <code>{command}</code>}
-                  {!run && <p>{t("evidence.noRecord")}</p>}
-                </div>
-              );
-            })}
+            <h3>{t("evidence.plan")}</h3>
+            <ol className="plan">
+              {plan.map(({ text, status, current }, i) => {
+                const Mark = current ? ChevronRight : status === "completed" ? Check : Dot;
+                return (
+                  <li key={i} className={status} aria-current={current ? "step" : undefined}>
+                    <Mark aria-hidden="true" size={13} />
+                    {text}
+                  </li>
+                );
+              })}
+            </ol>
           </section>
-          {summary.notCovered.length > 0 && (
-            <section>
-              <h3>{t("evidence.notCovered")}</h3>
-              <ul>
-                {summary.notCovered.map((text, i) => (
-                  <li key={i}>{text}</li>
-                ))}
-              </ul>
-            </section>
+        )}
+        <section>
+          <h3>{t("evidence.steps")}</h3>
+          {own.length === 0 && <p>{t("evidence.noSteps")}</p>}
+          {own.map((item) => (
+            <Step key={item.tool.id} item={item} />
+          ))}
+          {steps.length > own.length && (
+            <details>
+              <summary>{t("evidence.allSteps", { count: steps.length })}</summary>
+              {steps.map((item) => (
+                <Step key={item.tool.id} item={item} />
+              ))}
+            </details>
           )}
-        </>
-      )}
+        </section>
+        {summary && (
+          <>
+            <section>
+              <h3>{t("evidence.tests")}</h3>
+              {summary.tests.length === 0 && <p>{t("evidence.noTests")}</p>}
+              {summary.tests.map(({ command, passed }, i) => {
+                const run = findCommand(items, command);
+                return (
+                  <div key={i} className={passed ? "test passed" : "test"}>
+                    <b>{t(passed ? "evidence.passed" : "evidence.failed")}</b>
+                    {run ? <Step item={run} /> : <code>{command}</code>}
+                    {!run && <p className="muted">{t("evidence.noRecord")}</p>}
+                  </div>
+                );
+              })}
+            </section>
+            {summary.notCovered.length > 0 && (
+              <section className="not-covered">
+                <h3>{t("evidence.notCovered")}</h3>
+                {summary.notCovered.map((text, i) => (
+                  <p key={i}>{text}</p>
+                ))}
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </aside>
   );
 }

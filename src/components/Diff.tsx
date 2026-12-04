@@ -23,9 +23,11 @@ export interface CommentActions {
 
 interface Props extends CommentActions {
   hunk: Hunk;
+  /** Whether to say which file the lines are from. */
+  showFile: boolean;
 }
 
-export default function Diff({ hunk, comments, onComment, onDeleteComment }: Props) {
+export default function Diff({ hunk, showFile, comments, onComment, onDeleteComment }: Props) {
   const { t } = useTranslation();
   const [all, showAll] = useState(false);
   const [selected, select] = useState<number>();
@@ -33,10 +35,12 @@ export default function Diff({ hunk, comments, onComment, onDeleteComment }: Pro
 
   return (
     <div className="diff">
-      <div className="file">
-        {hunk.from && `${hunk.from} → `}
-        {hunk.file}
-      </div>
+      {showFile && (
+        <div className="file">
+          {hunk.from && `${hunk.from} → `}
+          {hunk.file}
+        </div>
+      )}
       {lines.length === 0 && <p className="muted">{t("review.noLines")}</p>}
       <div className="lines">
         {lines.map((line, i) => {
@@ -49,11 +53,13 @@ export default function Diff({ hunk, comments, onComment, onDeleteComment }: Pro
                 <input
                   type="radio"
                   name={hunk.id}
+                  aria-label={t("review.comment", { line: at.line })}
                   checked={i === selected}
                   onChange={() => select(i)}
                   onClick={() => i === selected && select(undefined)}
                 />
-                <span className="number">{at.line}</span>
+                <span className="number">{line.old}</span>
+                <span className="number">{line.new}</span>
                 <span className="sign">{sign}</span>
                 <span>{line.text}</span>
               </label>
