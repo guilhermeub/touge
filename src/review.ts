@@ -80,6 +80,9 @@ export function groupBySteps(hunks: Hunk[], items: Item[]): Change[] {
   return identify([...groups, { hunks: others }]);
 }
 
+/** The first line of what the agent was asked, which is enough to tell one request from another. */
+export const brief = (prompt?: string | null) => prompt?.trim().split("\n")[0] ?? "";
+
 export function count(hunks: Hunk[]) {
   const lines = hunks.flatMap((hunk) => hunk.lines);
   return {

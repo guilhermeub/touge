@@ -215,8 +215,31 @@ export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
 export const answerTask = (id: number, request: string, option: string) =>
   invoke<void>("answer_task", { id, request, option });
 
-/** Returns what a task has changed until now. */
-export const reviewTask = (id: number) => invoke<Review>("review_task", { id });
+/** A part of what a task changed: from after one snapshot of its files to another. */
+export interface Range {
+  /** The snapshot before the part. `null` for the commit that the task started from. */
+  from: string | null;
+  to: string;
+}
+
+/** Returns what a task has changed until now, or only in `range`. */
+export const reviewTask = (id: number, range?: Range) => invoke<Review>("review_task", { id, range });
+
+/** A stretch of a task's history: a turn of the agent, or what changed outside of one. */
+export interface Stretch extends Range {
+  /** `edits` is between turns: mostly the user's own edits. `earlier` is before the first turn that Touge knows. */
+  kind: "turn" | "edits" | "earlier";
+  /** What the agent was asked, in a turn. */
+  prompt: string | null;
+  files: number;
+  added: number;
+  removed: number;
+  /** Whether the agent still works on it. */
+  running: boolean;
+}
+
+/** Returns a task's history, oldest first. */
+export const taskTimeline = (id: number) => invoke<Stretch[]>("task_timeline", { id });
 
 /** Some lines of a file, as a snapshot has them. */
 export interface Context {

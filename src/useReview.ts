@@ -1,7 +1,25 @@
 import { useEffect, useState } from "react";
-import { addComment, type Comment, deleteComments, type Review, reviewTask, setReviewed, type Task } from "./backend";
+import {
+  addComment,
+  type Comment,
+  deleteComments,
+  type Hunk,
+  type Range,
+  type Review,
+  reviewTask,
+  setReviewed,
+  type Task,
+} from "./backend";
 import type { Item } from "./conversation";
 import { type Change, groupByIntent, groupBySteps, isAt, lastSummary, type Place, place } from "./review";
+
+/** A part of the task's history that the review shows in place of the whole task. */
+export interface Part extends Range {
+  /** `since` is everything after the user's last request. */
+  kind: "turn" | "edits" | "earlier" | "since";
+  /** What the agent was asked, in a turn. */
+  prompt?: string;
+}
 
 /** A task's changes, and what the user has reviewed and commented on so far. */
 export function useReview(task: Task, items: Item[]) {
@@ -11,6 +29,9 @@ export function useReview(task: Task, items: Item[]) {
   const [selected, select] = useState<string>();
   /** Changes to read the review again. */
   const [version, setVersion] = useState(0);
+  const [part, setPart] = useState<Part>();
+  /** The hunks of `part`, once they are read. */
+  const [partHunks, setPartHunks] = useState<Hunk[]>();
   const { id, status } = task;
   const working = status === "running" || status === "approval";
 
@@ -27,15 +48,37 @@ export function useReview(task: Task, items: Item[]) {
     // Reads the changes again when the agent starts or ends a turn.
   }, [id, working, version]);
 
+  useEffect(() => {
+    setPartHunks(undefined);
+    if (!part) return;
+    let current = true;
+    reviewTask(id, { from: part.from, to: part.to }).then(
+      (review) => current && setPartHunks(review.hunks),
+      (e) => {
+        if (!current) return;
+        // The part is of a task that has changed since. The whole task is still right.
+        setPart(undefined);
+        setError(e);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [id, part]);
+
   const hunks = data?.hunks ?? [];
   const summary = lastSummary(items);
-  const changes = summary ? groupByIntent(hunks, summary) : groupBySteps(hunks, items);
+  const whole = summary ? groupByIntent(hunks, summary) : groupBySteps(hunks, items);
+  // The agent described the whole task, so a part of it is grouped by step.
+  const changes = part ? groupBySteps(partHunks ?? [], items) : whole;
   const comments = data?.comments ?? [];
   // The agent changed these lines after the user wrote the comment.
   const outdated = comments.filter(
     (comment) => !hunks.some((hunk) => hunk.lines.some((line) => isAt(comment, place(hunk, line)))),
   );
   const isReviewed = (change: Change) => change.hunks.every((hunk) => data?.reviewed.includes(hunk.id));
+  // A part ends at what is now in the task's files, or at an earlier state of them.
+  const current = !part || part.to === data?.snapshot;
   const shown =
     changes.find((change) => change.id === selected) ?? changes.find((change) => !isReviewed(change)) ?? changes.at(0);
 
@@ -78,6 +121,22 @@ export function useReview(task: Task, items: Item[]) {
 
   return {
     data,
+    /** What is shown in place of the whole task, if anything. Marks and approval are always of the whole task. */
+    part,
+    setPart(part?: Part) {
+      setPart(part);
+      select(undefined);
+    },
+    /** Whether the part is still being read. */
+    loading: part !== undefined && partHunks === undefined,
+    /** The hunks on screen: the part's, or the task's. */
+    shownHunks: part ? (partHunks ?? []) : hunks,
+    /** The last snapshot on screen, which the lines around a hunk are read from. */
+    snapshot: part ? part.to : (data?.snapshot ?? undefined),
+    /** Whether the lines on screen are the ones now in the task's files, so that a comment on them makes sense. */
+    current,
+    /** How many changes of the whole task are left to review. */
+    unreviewed: whole.filter((change) => !isReviewed(change)).length,
     working,
     error,
     setError,

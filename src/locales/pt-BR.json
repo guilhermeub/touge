@@ -235,7 +235,30 @@
       "failed": "Falhou, verificado pelo Touge",
       "stale": "Desatualizado: os arquivos mudaram depois que o Touge rodou os testes.",
       "stopped": "Os testes foram parados antes de terminar."
+    },
+    "tabs": {
+      "evidence": "Evidências",
+      "timeline": "Linha do tempo"
     }
+  },
+  "timeline": {
+    "task": "A tarefa inteira",
+    "since": "Desde o seu último pedido",
+    "history": "Histórico",
+    "edits": "Suas edições",
+    "earlier": "Antes da primeira rodada",
+    "running": "trabalhando",
+    "unchanged": "nada mudou",
+    "empty": "Ainda não aconteceu nada nesta tarefa.",
+    "showing": {
+      "turn": "Mostrando o que o agente mudou em \"{{prompt}}\".",
+      "edits": "Mostrando suas edições entre duas rodadas.",
+      "earlier": "Mostrando o que mudou antes da primeira rodada.",
+      "since": "Mostrando o que mudou desde o seu último pedido."
+    },
+    "wholeOnly": "Marcar como revisada e aprovar valem para a tarefa inteira.",
+    "whole": "Ver a tarefa inteira",
+    "nothing": "Nada mudou aqui."
   },
   "ship": {
     "approve": "Aprovar",

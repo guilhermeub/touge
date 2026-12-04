@@ -74,10 +74,12 @@ interface Props extends CommentActions {
   showFile: boolean;
   /** Shows the lines from before the task next to the ones after it. */
   split: boolean;
+  /** Whether lines can be chosen to comment on them. */
+  canComment: boolean;
   around?: Around;
 }
 
-export default function Diff({ hunk, showFile, split, around, comments, onComment, onDeleteComment }: Props) {
+export default function Diff({ hunk, showFile, split, canComment, around, comments, onComment, onDeleteComment }: Props) {
   const { t } = useTranslation();
   const [all, showAll] = useState(false);
   const [selected, select] = useState<Line>();
@@ -128,22 +130,25 @@ export default function Diff({ hunk, showFile, split, around, comments, onCommen
   /** A line of the hunk, which can be chosen to comment on it. */
   function changedLine(line: Line, side?: "old" | "new") {
     const { name, sign } = kind(line);
+    // A label and radio buttons let the arrow keys move between lines.
+    const Tag = canComment ? "label" : "div";
     return (
-      // Radio buttons let the arrow keys move between lines.
-      <label className={`line ${name}`}>
-        <input
-          type="radio"
-          name={hunk.id}
-          aria-label={t("review.comment", { line: place(hunk, line).line })}
-          checked={line === selected}
-          onChange={() => select(line)}
-          onClick={() => line === selected && select(undefined)}
-        />
+      <Tag className={`line ${name}`}>
+        {canComment && (
+          <input
+            type="radio"
+            name={hunk.id}
+            aria-label={t("review.comment", { line: place(hunk, line).line })}
+            checked={line === selected}
+            onChange={() => select(line)}
+            onClick={() => line === selected && select(undefined)}
+          />
+        )}
         {side !== "new" && <span className="number">{line.old}</span>}
         {side !== "old" && <span className="number">{line.new}</span>}
         <span className="sign">{sign}</span>
         <Code tokens={colors.get(line)!} changed={changes.get(line)} />
-      </label>
+      </Tag>
     );
   }
 
@@ -173,7 +178,7 @@ export default function Diff({ hunk, showFile, split, around, comments, onCommen
           .map((comment) => (
             <CommentNote key={comment.id} comment={comment} onDelete={onDeleteComment} />
           ))}
-        {line === selected && (
+        {canComment && line === selected && (
           <CommentField
             line={at.line}
             onSave={async (text) => (await onComment(at, text)) && select(undefined)}

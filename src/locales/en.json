@@ -235,7 +235,30 @@
       "failed": "Failed, checked by Touge",
       "stale": "Out of date: the files changed after Touge ran the tests.",
       "stopped": "The tests were stopped before they ended."
+    },
+    "tabs": {
+      "evidence": "Evidence",
+      "timeline": "Timeline"
     }
+  },
+  "timeline": {
+    "task": "The whole task",
+    "since": "Since your last request",
+    "history": "History",
+    "edits": "Your edits",
+    "earlier": "Before the first turn",
+    "running": "working",
+    "unchanged": "nothing changed",
+    "empty": "Nothing has happened in this task yet.",
+    "showing": {
+      "turn": "Showing what the agent changed for \"{{prompt}}\".",
+      "edits": "Showing your edits between two turns.",
+      "earlier": "Showing what changed before the first turn.",
+      "since": "Showing what changed since your last request."
+    },
+    "wholeOnly": "Marking as reviewed and approving are for the whole task.",
+    "whole": "Show the whole task",
+    "nothing": "Nothing changed here."
   },
   "ship": {
     "approve": "Approve",

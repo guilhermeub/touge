@@ -1961,3 +1961,64 @@ dialog form {
   align-items: flex-start;
   gap: 12px;
 }
+
+/* The task's history, in the panel next to the evidence. */
+
+.timeline {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 4px;
+}
+
+.timeline h3 {
+  margin: 10px 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.timeline > p,
+.timeline > .error {
+  margin: 4px 8px;
+}
+
+.timeline button.row {
+  width: 100%;
+  min-height: 26px;
+}
+
+/* What changed outside a turn is the user's, and reads lighter than what was asked of the agent. */
+.timeline .edits .name,
+.timeline .earlier .name {
+  color: var(--muted);
+}
+
+.timeline small {
+  font-family: var(--mono);
+}
+
+/* Says that the review shows only a part of the task. */
+.part {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.part > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.part b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.evidence-body[hidden] {
+  display: none;
+}

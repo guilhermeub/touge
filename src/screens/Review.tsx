@@ -12,7 +12,7 @@ import EvidencePanel from "../components/EvidencePanel";
 import TaskBar, { type View } from "../components/TaskBar";
 import Totals from "../components/Totals";
 import type { Item } from "../conversation";
-import { count } from "../review";
+import { brief, count } from "../review";
 import type { ReviewState } from "../useReview";
 
 interface Props {
@@ -27,7 +27,7 @@ interface Props {
 export default function Review({ task, items, review, onView, onOpenFile }: Props) {
   const { t } = useTranslation();
   const [sending, setSending] = useState(false);
-  const { data, working, error, setError, hunks, summary, changes, comments, outdated, isReviewed, shown } = review;
+  const { data, working, error, setError, hunks, summary, changes, comments, outdated, isReviewed, shown, part } = review;
   const { id, status } = task;
 
   const pullRequest = items.findLast((item) => item.kind === "pullRequest")?.url;
@@ -75,8 +75,9 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               task={task}
               review={data}
               message={message}
-              unreviewed={changes.filter((change) => !isReviewed(change)).length}
-              disabled={working || sending}
+              unreviewed={review.unreviewed}
+              // Approving is of the whole task, so not while only a part of it is on screen.
+              disabled={working || sending || part !== undefined}
               hasPullRequest={pullRequest !== undefined}
               onChange={review.refresh}
               onResolving={() => onView("conversation")}
@@ -95,7 +96,8 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
         {changes.length > 0 && (
           <ChangeList
             changes={changes}
-            byIntent={summary !== undefined}
+            byIntent={summary !== undefined && !part}
+            marks={!part}
             shown={shown}
             isReviewed={isReviewed}
             onSelect={review.select}
@@ -112,8 +114,19 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
                 </button>
               </p>
             )}
+            {part && (
+              <p className="part" role="status">
+                <span>
+                  <b>{t(`timeline.showing.${part.kind}`, { prompt: brief(part.prompt) })}</b> {t("timeline.wholeOnly")}
+                </span>
+                <button type="button" className="small" onClick={() => review.setPart(undefined)}>
+                  {t("timeline.whole")}
+                </button>
+              </p>
+            )}
             {working && <p className="muted">{t("review.working")}</p>}
-            {data && changes.length === 0 && (
+            {part && !review.loading && changes.length === 0 && <p className="muted">{t("timeline.nothing")}</p>}
+            {!part && data && changes.length === 0 && (
               <p className="muted">{t(status === "done" ? "review.delivered" : "review.empty")}</p>
             )}
             {outdated.length > 0 && (
@@ -135,11 +148,12 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               key={shown.id}
               change={shown}
               reviewed={isReviewed(shown)}
-              onReviewed={(reviewed) => review.mark(shown, reviewed)}
+              onReviewed={part ? undefined : (reviewed) => review.mark(shown, reviewed)}
+              canComment={review.current}
               onOpenFile={onOpenFile}
-              all={hunks}
+              all={review.shownHunks}
               onContext={
-                data?.snapshot ? (file, from, to) => diffContext(id, data.snapshot!, file, from, to) : undefined
+                review.snapshot ? (file, from, to) => diffContext(id, review.snapshot!, file, from, to) : undefined
               }
               comments={comments}
               onComment={review.comment}
@@ -149,7 +163,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
           {!shown && <div className="spacer" />}
           <BottomPanel task={task} />
         </div>
-        {shown && <EvidencePanel items={items} change={shown} />}
+        {data && (hunks.length > 0 || part) && <EvidencePanel task={task} items={items} change={shown} review={review} />}
       </div>
     </main>
   );

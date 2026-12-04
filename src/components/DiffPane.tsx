@@ -10,7 +10,10 @@ import Totals from "./Totals";
 interface Props extends CommentActions {
   change: Change;
   reviewed: boolean;
-  onReviewed: (reviewed: boolean) => void;
+  /** Absent when the change cannot be marked, because it is a part of the task's history. */
+  onReviewed?: (reviewed: boolean) => void;
+  /** Whether lines can be commented on. */
+  canComment: boolean;
   onOpenFile: (path: string, line?: number) => void;
   /** Every hunk of the task, to know where the ones around a hunk are. */
   all: Hunk[];
@@ -30,6 +33,7 @@ export default function DiffPane({
   reviewed,
   onReviewed,
   onOpenFile,
+  canComment,
   all,
   onContext,
   ...commentActions
@@ -82,9 +86,10 @@ export default function DiffPane({
       id: "mark-reviewed",
       label: t(reviewed ? "review.unmark" : "review.mark"),
       shortcut: "r",
-      run: () => onReviewed(!reviewed),
+      disabled: !onReviewed,
+      run: () => onReviewed?.(!reviewed),
     },
-    { id: "comment", label: t("palette.comment"), shortcut: "c", run: comment },
+    { id: "comment", label: t("palette.comment"), shortcut: "c", disabled: !canComment, run: comment },
     {
       id: "diff-mode",
       label: t(mode === "split" ? "palette.unified" : "palette.split"),
@@ -108,7 +113,7 @@ export default function DiffPane({
         <button type="button" className="small" onClick={openFile}>
           {t("editor.open")}
         </button>
-        <button type="button" className="small" onClick={() => onReviewed(!reviewed)}>
+        <button type="button" className="small" disabled={!onReviewed} onClick={() => onReviewed?.(!reviewed)}>
           {t(reviewed ? "review.unmark" : "review.mark")}
         </button>
       </div>
@@ -125,6 +130,7 @@ export default function DiffPane({
             hunk={hunk}
             showFile={hunks.length > 1 || hunk.from !== null}
             split={split}
+            canComment={canComment}
             around={around(hunk)}
             {...commentActions}
           />

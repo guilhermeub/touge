@@ -1,23 +1,33 @@
 import { Check, ChevronRight, Dot } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { Task } from "../backend";
 import type { Item } from "../conversation";
 import { useTests } from "../evidence";
 import ErrorMessage from "./ErrorMessage";
 import Step from "./Step";
 import Splitter, { usePanel } from "./Splitter";
 import { type Change, findCommand, lastSummary, planOf, toolItems } from "../review";
+import { useStored } from "../stored";
+import type { ReviewState } from "../useReview";
+import Timeline from "./Timeline";
+
+const tabs = ["evidence", "timeline"] as const;
 
 interface Props {
+  task: Task;
   items: Item[];
-  change: Change;
+  /** The change on screen, if there is one. */
+  change?: Change;
+  review: ReviewState;
 }
 
-/** What supports a change: the agent's plan, its steps and its tests. */
-export default function EvidencePanel({ items, change }: Props) {
+/** What supports a change: the agent's plan, its steps and its tests. Next to it, the task's history. */
+export default function EvidencePanel({ task, items, change, review }: Props) {
   const { t } = useTranslation();
-  const plan = planOf(items, change);
+  const [tab, setTab] = useStored<(typeof tabs)[number]>("touge.inspector", "evidence");
+  const plan = change ? planOf(items, change) : [];
   const steps = toolItems(items);
-  const own = steps.filter(({ tool }) => change.hunks.some(({ step }) => step === tool.id));
+  const own = steps.filter(({ tool }) => change?.hunks.some(({ step }) => step === tool.id));
   const summary = lastSummary(items);
   const panel = usePanel("evidence", 280, 200, 560);
   const tests = useTests();
@@ -26,11 +36,18 @@ export default function EvidencePanel({ items, change }: Props) {
   return (
     <>
       <Splitter label={t("resize.evidence")} panel={panel} grows="left" />
-      <aside className="evidence" style={{ width: panel.size }} aria-labelledby="evidence-title">
+      <aside className="evidence" style={{ width: panel.size }} aria-label={t(`evidence.tabs.${tab}`)}>
         <div className="strip">
-          <h2 id="evidence-title">{t("evidence.title")}</h2>
+          <div className="strip-tabs" role="tablist">
+            {tabs.map((name) => (
+              <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>
+                {t(`evidence.tabs.${name}`)}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="evidence-body">
+        {tab === "timeline" && <Timeline task={task} review={review} />}
+        <div className="evidence-body" hidden={tab !== "evidence"}>
           {plan.length > 0 && (
             <section>
               <h3>{t("evidence.plan")}</h3>

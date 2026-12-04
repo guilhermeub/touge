@@ -10,11 +10,13 @@ interface Props {
   byIntent: boolean;
   shown?: Change;
   isReviewed: (change: Change) => boolean;
+  /** Whether changes can be marked as reviewed. Not when they are a part of the task's history. */
+  marks: boolean;
   onSelect: (id: string) => void;
 }
 
 /** The task's changes to pick from, and how many of them are reviewed. */
-export default function ChangeList({ changes, byIntent, shown, isReviewed, onSelect }: Props) {
+export default function ChangeList({ changes, byIntent, shown, isReviewed, marks, onSelect }: Props) {
   const { t } = useTranslation();
   const heading = t(byIntent ? "review.byIntent" : "review.byStep");
   const done = changes.filter(isReviewed).length;
@@ -31,12 +33,14 @@ export default function ChangeList({ changes, byIntent, shown, isReviewed, onSel
       <section className="change-list" style={{ width: panel.size }} aria-label={heading}>
         <div className="panel-head" title={byIntent ? t("review.byRisk") : undefined}>
           <h2>{heading}</h2>
-          <span>{t("review.progress", { done, total: changes.length })}</span>
+          {marks && <span>{t("review.progress", { done, total: changes.length })}</span>}
         </div>
-        <progress value={done} max={changes.length} aria-label={t("review.progress", { done, total: changes.length })} />
+        {marks && (
+          <progress value={done} max={changes.length} aria-label={t("review.progress", { done, total: changes.length })} />
+        )}
         {changes.map((change) => {
           const { files } = count(change.hunks);
-          const reviewed = isReviewed(change);
+          const reviewed = marks && isReviewed(change);
           return (
             <button
               key={change.id}
