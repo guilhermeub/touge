@@ -812,6 +812,53 @@ mod tests {
         assert!(!path.join("after it.txt").exists());
     }
 
+    /// Git for Windows keeps LF in the repository and writes CRLF to the files.
+    #[test]
+    fn takes_back_changes_of_files_with_windows_line_endings() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let repo = worktree::tests::repo(dir.path());
+        git(&repo.path, &["config", "core.autocrlf", "true"]).unwrap();
+        let (path, branch) = worktree::create(&repo, root.path(), "x").unwrap();
+        let text = |changed: &[u32]| {
+            let line = |n: u32| match changed.contains(&n) {
+                true => format!("changed {n}\r\n"),
+                false => format!("{n}\r\n"),
+            };
+            (1..=30).map(line).collect::<String>()
+        };
+        let read = |file: &str| std::fs::read_to_string(path.join(file)).ok();
+        std::fs::write(path.join("long.txt"), text(&[])).unwrap();
+        let s1 = snapshot(&path, &branch).unwrap().unwrap();
+        std::fs::write(path.join("long.txt"), text(&[3, 27])).unwrap();
+        std::fs::write(path.join("new.txt"), "new\r\n").unwrap();
+        let s2 = snapshot(&path, &branch).unwrap().unwrap();
+        // The user changes another part afterwards.
+        std::fs::write(path.join("long.txt"), text(&[3, 15, 27])).unwrap();
+
+        // One hunk, as when a change of the review is discarded.
+        let changes = [Change {
+            tool_call: None,
+            snapshot: s2.clone(),
+        }];
+        let all = hunks(&repo.path, &s1, &changes).unwrap();
+        let long: Vec<String> = all
+            .iter()
+            .filter(|hunk| hunk.file == "long.txt")
+            .map(|hunk| hunk.id.clone())
+            .collect();
+        assert_eq!(long.len(), 2);
+        let first = patch(&repo.path, &s1, &s2, Some(&long[..1])).unwrap();
+        take_back(&path, &first).unwrap();
+        assert_eq!(read("long.txt").unwrap(), text(&[15, 27]));
+
+        // The rest of the turn.
+        std::fs::write(path.join("long.txt"), text(&[3, 15, 27])).unwrap();
+        take_back(&path, &patch(&repo.path, &s1, &s2, None).unwrap()).unwrap();
+        assert_eq!(read("long.txt").unwrap(), text(&[15]));
+        assert_eq!(read("new.txt"), None);
+    }
+
     /// The tree of a commit.
     fn tree(repo: &Path, commit: &str) -> String {
         git(repo, &["rev-parse", &format!("{commit}^{{tree}}")]).unwrap()
