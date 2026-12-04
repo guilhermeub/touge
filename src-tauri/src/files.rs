@@ -233,13 +233,17 @@ mod tests {
         assert!(rename(dir.path(), "lib", "lib2").is_err());
 
         std::fs::create_dir(dir.path().join(".git")).unwrap();
-        let mut paths = vec!["../x", ".git/hooks/pre-commit", ""];
         #[cfg(unix)]
-        {
+        let through_a_link = {
             std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
-            paths.extend(["link/x", "link/new/x"]);
-        }
-        for path in paths {
+            ["link/x", "link/new/x"]
+        };
+        #[cfg(not(unix))]
+        let through_a_link: [&str; 0] = [];
+        for path in ["../x", ".git/hooks/pre-commit", ""]
+            .into_iter()
+            .chain(through_a_link)
+        {
             assert!(
                 matches!(create(dir.path(), path), Err(Error::File(_))),
                 "{path}"
