@@ -296,12 +296,21 @@ mod tests {
         let run = runner.lock().run.take().unwrap();
         assert_eq!((run.status, run.output.as_str()), (Status::Stopped, "up\n"));
         let pid = std::fs::read_to_string(&child).unwrap();
-        let alive = std::process::Command::new("kill")
-            .args(["-0", pid.trim()])
-            .stderr(Stdio::null())
-            .status()
-            .unwrap();
-        assert!(!alive.success());
+        let alive = || {
+            let kill = std::process::Command::new("kill")
+                .args(["-0", pid.trim()])
+                .stderr(Stdio::null())
+                .status();
+            kill.unwrap().success()
+        };
+        // The signal has been sent, and the system takes a moment to end the process.
+        for _ in 0..100 {
+            if !alive() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(!alive());
     }
 
     #[cfg(unix)]
