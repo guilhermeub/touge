@@ -1,7 +1,9 @@
+import { Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { deleteTask, type Task } from "../backend";
 import ErrorMessage from "./ErrorMessage";
+import IconButton from "./IconButton";
 
 /** A button that deletes the task after the user confirms. */
 export default function DeleteTask({ task }: { task: Task }) {
@@ -23,9 +25,9 @@ export default function DeleteTask({ task }: { task: Task }) {
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()}>
-        {t("delete.open")}
-      </button>
+      <IconButton label={t("delete.open")} onClick={() => dialog.current?.showModal()}>
+        <Trash2 aria-hidden="true" size={14} />
+      </IconButton>
       <dialog ref={dialog} aria-labelledby="delete-title">
         <h2 id="delete-title">{t("delete.title")}</h2>
         <p>{t("delete.warning")}</p>

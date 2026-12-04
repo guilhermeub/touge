@@ -55,6 +55,10 @@
     "summaryNeedsYou_other": "{{count}} precisam de você",
     "done": "concluída"
   },
+  "tabs": {
+    "label": "Tarefas abertas",
+    "close": "Fechar {{title}}"
+  },
   "chat": {
     "message": "Mensagem para o agente",
     "send": "Enviar",

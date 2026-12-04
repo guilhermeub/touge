@@ -4,7 +4,7 @@ import { answerTask, cancelTask, promptTask, type Task } from "../backend";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
 import Setup from "../components/Setup";
-import TaskHeader, { type View } from "../components/TaskHeader";
+import TaskBar, { type View } from "../components/TaskBar";
 import ToolCall from "../components/ToolCall";
 import type { Evidence, Item } from "../conversation";
 
@@ -71,7 +71,7 @@ export default function Conversation({ task, items, onView }: Props) {
 
   return (
     <main className="conversation">
-      <TaskHeader task={task} view="conversation" onView={onView} />
+      <TaskBar task={task} view="conversation" onView={onView} />
       <div className="log" ref={log} onScroll={onScroll}>
         {items.map(
           (item, i) =>

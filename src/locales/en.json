@@ -55,6 +55,10 @@
     "summaryNeedsYou_other": "{{count}} need you",
     "done": "done"
   },
+  "tabs": {
+    "label": "Open tasks",
+    "close": "Close {{title}}"
+  },
   "chat": {
     "message": "Message to the agent",
     "send": "Send",

@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type RunState, type RunUpdate, runTask, stopRun, type Task, watchRun } from "../backend";
 import ErrorMessage from "../components/ErrorMessage";
-import TaskHeader, { type View } from "../components/TaskHeader";
+import TaskBar, { type View } from "../components/TaskBar";
 
 interface Props {
   task: Task;
@@ -50,7 +50,7 @@ export default function Run({ task, onView }: Props) {
 
   return (
     <main className="run">
-      <TaskHeader
+      <TaskBar
         task={task}
         view="run"
         onView={onView}

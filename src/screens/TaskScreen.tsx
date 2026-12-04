@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { openTask, type Task } from "../backend";
-import type { View } from "../components/TaskHeader";
+import type { View } from "../components/TaskBar";
 import { addEvents } from "../conversation";
 import Conversation from "./Conversation";
 import Review from "./Review";

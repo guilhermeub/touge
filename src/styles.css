@@ -519,64 +519,104 @@ main.run,
 main.review {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.task-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.task-header > :first-child {
-  flex: 1 1 320px;
+.main {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.task-header h1 {
+.tabs {
+  flex: none;
+  height: 34px;
+  display: flex;
   overflow: hidden;
-  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.tab {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.tab.selected {
+  background: var(--ground);
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--bright);
+}
+
+.tab [role="tab"] {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0 4px 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.facts {
+.tab button.icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 6px;
+  border-radius: 4px;
+}
+
+.taskbar {
+  flex: none;
+  min-height: 40px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
-  font-size: 12.5px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.taskbar code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.taskbar button.icon {
+  width: 26px;
+  height: 26px;
 }
 
 .views {
+  flex: none;
   display: flex;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .views button {
+  min-height: 24px;
+  border: 0;
   border-radius: 0;
   color: var(--muted);
 }
 
-.views button:first-child {
-  border-radius: 8px 0 0 8px;
-}
-
-.views button:last-child {
-  border-radius: 0 8px 8px 0;
-}
-
 .views button + button {
-  margin-left: -1px;
+  border-left: 1px solid var(--border-strong);
 }
 
 .views button[aria-pressed="true"] {
-  background: var(--raised);
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  background: var(--selected);
+  color: var(--bright);
+  font-weight: 500;
 }
 
 /* The evidence goes below the changes when they do not fit side by side. */

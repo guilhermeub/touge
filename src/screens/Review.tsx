@@ -16,7 +16,7 @@ import ChangeCard from "../components/ChangeCard";
 import CommentNote from "../components/CommentNote";
 import ErrorMessage from "../components/ErrorMessage";
 import EvidencePanel from "../components/EvidencePanel";
-import TaskHeader, { type View } from "../components/TaskHeader";
+import TaskBar, { type View } from "../components/TaskBar";
 import Totals from "../components/Totals";
 import type { Item } from "../conversation";
 import { type Change, count, groupByIntent, groupBySteps, isAt, lastSummary, type Place, place } from "../review";
@@ -124,7 +124,7 @@ export default function Review({ task, items, onView }: Props) {
 
   return (
     <main className="review">
-      <TaskHeader
+      <TaskBar
         task={task}
         view="review"
         onView={onView}
@@ -146,12 +146,13 @@ export default function Review({ task, items, onView }: Props) {
           </>
         }
       >
+        {data?.target && <code className="muted">→ {data.target}</code>}
         {hunks.length > 0 && (
           <span>
-            <Totals hunks={hunks} /> {t("review.inFiles", { count: count(hunks).files })}
+            <Totals hunks={hunks} /> <span className="muted">{t("review.inFiles", { count: count(hunks).files })}</span>
           </span>
         )}
-      </TaskHeader>
+      </TaskBar>
       <div className="review-body">
         <div className="changes">
           {error !== undefined && <ErrorMessage error={error} />}
