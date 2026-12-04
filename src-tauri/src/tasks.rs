@@ -337,6 +337,16 @@ impl Tasks {
                         reason: StopReason::EndTurn
                     }
                 );
+                // These belong to the review, not to the conversation.
+                let event = match event {
+                    Event::Replies { replies, last } => {
+                        if let Err(e) = tasks.lock().answer_comments(id, &replies, last) {
+                            eprintln!("task {id}: {e:?}");
+                        }
+                        return;
+                    }
+                    event => event,
+                };
                 // The task may have been deleted in the meantime.
                 if let Err(e) = tasks.lock().record(id, event) {
                     eprintln!("task {id}: {e:?}");
@@ -621,17 +631,29 @@ impl Tasks {
         }
         let review = self.review(id, None).await;
         let mut inner = self.lock();
+        // The comments that the agent was sent in this turn. It is asked once
+        // what it did about each, whether it answers or not.
+        let comments = inner.store.waiting_comments(id).unwrap_or_default();
+        for comment in &comments {
+            let _ = inner.store.ask_comment(comment.id);
+        }
         let Some(live) = inner.live.get_mut(&id) else {
             return;
         };
-        let hunks = review.map(|review| review.hunks).unwrap_or_default();
+        let mut hunks = review.map(|review| review.hunks).unwrap_or_default();
         let ids: Vec<_> = hunks.iter().map(|hunk| hunk.id.clone()).collect();
-        if ids.is_empty() || ids == live.summarized {
+        // What it described already is not asked again.
+        if ids == live.summarized {
+            hunks.clear();
+        }
+        if hunks.is_empty() && comments.is_empty() {
             live.summarizing = false;
             let _ = inner.show_list();
         } else {
-            live.summarized = ids;
-            live.agent.send(Command::Summarize { hunks });
+            if !hunks.is_empty() {
+                live.summarized = ids;
+            }
+            live.agent.send(Command::Summarize { hunks, comments });
         }
     }
 
@@ -644,6 +666,22 @@ impl Tasks {
 
     pub fn add_comment(&self, id: i64, comment: &Comment) -> Result<i64> {
         self.lock().store.add_comment(id, comment)
+    }
+
+    /// Records that the agent was sent these comments with the last request.
+    pub fn send_comments(&self, comments: &[i64]) -> Result<()> {
+        let store = &self.lock().store;
+        comments.iter().try_for_each(|id| store.send_comment(*id))
+    }
+
+    /// Adds what the user says under a comment, to send with the next request.
+    /// Returns its id.
+    pub fn reply_to_comment(&self, comment: i64, text: &str) -> Result<i64> {
+        self.lock().store.add_reply(comment, false, text)
+    }
+
+    pub fn resolve_comment(&self, comment: i64, resolved: bool) -> Result<()> {
+        self.lock().store.resolve_comment(comment, resolved)
     }
 
     pub fn delete_comments(&self, comments: &[i64]) -> Result<()> {
@@ -712,6 +750,18 @@ fn undone_note(undone: &[String]) -> String {
 }
 
 impl Inner {
+    /// Keeps what the agent says that it did about comments of the review.
+    /// With `last`, nothing else is expected from the agent after the turn.
+    fn answer_comments(&mut self, id: i64, replies: &[(i64, String)], last: bool) -> Result<()> {
+        for (comment, text) in replies {
+            self.store.add_reply(*comment, true, text)?;
+        }
+        if last && let Some(live) = self.live.get_mut(&id) {
+            live.summarizing = false;
+        }
+        self.show_list()
+    }
+
     fn is_working(&self, task: &Task) -> bool {
         matches!(task.status, Status::Running | Status::Approval)
             || self.live.get(&task.id).is_some_and(|live| live.summarizing)
@@ -860,6 +910,8 @@ impl Inner {
                     live.summarizing = false;
                 }
             }
+            // Kept with the comments before it gets here.
+            Event::Replies { .. } => {}
             Event::Merged { .. } | Event::PullRequest { .. } => task.status = Status::Done,
             Event::TurnEnded { reason } => {
                 if let Some(live) = self.live.get_mut(&task.id) {

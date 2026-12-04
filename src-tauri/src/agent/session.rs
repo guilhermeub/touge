@@ -15,7 +15,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::events::Event;
 use crate::error;
-use crate::review::Hunk;
+use crate::review::{Comment, Hunk};
 use crate::summary;
 
 pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
@@ -27,8 +27,10 @@ pub enum Command {
         text: String,
     },
     /// Asks for a summary of these changes, outside the conversation.
+    /// Also asks what the agent did about these comments. Either may be empty.
     Summarize {
         hunks: Vec<Hunk>,
+        comments: Vec<Comment>,
     },
     Cancel,
     Answer {
@@ -177,18 +179,27 @@ pub async fn run(
                                 Ok(())
                             })?;
                     }
-                    Command::Summarize { hunks } => {
+                    Command::Summarize { hunks, comments } => {
                         permissions.lock().unwrap().cancelled = true;
                         *summary.lock().unwrap() = Some(String::new());
-                        let request =
-                            ContentBlock::Text(TextContent::new(summary::request(&hunks)));
+                        let request = ContentBlock::Text(TextContent::new(summary::request(
+                            &hunks, &comments,
+                        )));
                         let emit = emit.clone();
                         let summary = summary.clone();
                         cx.prepare_request(PromptRequest::new(session.clone(), vec![request]))
                             .on_receiving_result(async move |_| {
                                 let reply = summary.lock().unwrap().take().unwrap_or_default();
-                                let summary = summary::parse(&reply, &hunks);
-                                emit(Event::Summary { summary });
+                                if !comments.is_empty() {
+                                    let replies = summary::parse_replies(&reply, &comments);
+                                    let last = hunks.is_empty();
+                                    emit(Event::Replies { replies, last });
+                                }
+                                // A summary of nothing would replace the last one.
+                                if !hunks.is_empty() || comments.is_empty() {
+                                    let summary = summary::parse(&reply, &hunks);
+                                    emit(Event::Summary { summary });
+                                }
                                 Ok(())
                             })?;
                     }
@@ -363,7 +374,10 @@ mod tests {
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
 
         let hunks = Vec::new();
-        commands.send(Command::Summarize { hunks }).unwrap();
+        let comments = Vec::new();
+        commands
+            .send(Command::Summarize { hunks, comments })
+            .unwrap();
 
         let summary = None;
         assert_eq!(events.recv().await, Some(Event::Summary { summary }));

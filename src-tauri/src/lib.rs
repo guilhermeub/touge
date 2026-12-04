@@ -192,6 +192,24 @@ async fn add_comment(tasks: State<'_, Tasks>, id: i64, comment: Comment) -> Resu
     tasks.add_comment(id, &comment)
 }
 
+/// Records that the agent was sent these comments.
+#[tauri::command]
+async fn send_comments(tasks: State<'_, Tasks>, comments: Vec<i64>) -> Result<()> {
+    tasks.send_comments(&comments)
+}
+
+/// Adds what the user says under a comment and returns its id.
+#[tauri::command]
+async fn reply_to_comment(tasks: State<'_, Tasks>, comment: i64, text: String) -> Result<i64> {
+    tasks.reply_to_comment(comment, &text)
+}
+
+/// Says whether the user is done with a comment.
+#[tauri::command]
+async fn resolve_comment(tasks: State<'_, Tasks>, comment: i64, resolved: bool) -> Result<()> {
+    tasks.resolve_comment(comment, resolved)
+}
+
 #[tauri::command]
 async fn delete_comments(tasks: State<'_, Tasks>, comments: Vec<i64>) -> Result<()> {
     tasks.delete_comments(&comments)
@@ -538,6 +556,9 @@ pub fn run() {
             set_reviewed,
             add_comment,
             delete_comments,
+            send_comments,
+            reply_to_comment,
+            resolve_comment,
             approve_task,
             resolve_task,
             open_pull_request,

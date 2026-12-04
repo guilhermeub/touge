@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::agent::events::Event;
 use crate::commands::Commands;
 use crate::error::Result;
-use crate::review::{Change, Comment, Turn};
+use crate::review::{Change, Comment, Reply, Turn};
 use crate::tasks::{Status, Task};
 use crate::tester::Test;
 
@@ -76,6 +76,14 @@ const SCHEMA: &str = "
         code TEXT NOT NULL,
         text TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS replies (
+        id INTEGER PRIMARY KEY,
+        comment INTEGER NOT NULL REFERENCES comments ON DELETE CASCADE,
+        agent INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        sent INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS replies_by_comment ON replies (comment);
     CREATE TABLE IF NOT EXISTS tests (
         task INTEGER PRIMARY KEY REFERENCES tasks ON DELETE CASCADE,
         test TEXT NOT NULL
@@ -98,6 +106,18 @@ impl Store {
             .exists([])?;
         if !has_kind {
             db.execute_batch("ALTER TABLE tasks ADD COLUMN kind TEXT")?;
+        }
+        // Comments used to be deleted when they were sent. `waiting` is set
+        // from then until the agent is asked what it did about the comment.
+        for column in ["sent", "resolved", "waiting"] {
+            let has = db
+                .prepare("SELECT 1 FROM pragma_table_info('comments') WHERE name = ?")?
+                .exists([column])?;
+            if !has {
+                db.execute_batch(&format!(
+                    "ALTER TABLE comments ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0"
+                ))?;
+            }
         }
         Ok(Self(db))
     }
@@ -369,11 +389,20 @@ impl Store {
         Ok(())
     }
 
-    /// The task's comments, oldest first.
+    /// The task's comments, oldest first, with what was said under each.
     pub fn comments(&self, task: i64) -> Result<Vec<Comment>> {
-        let mut query = self
-            .0
-            .prepare_cached("SELECT * FROM comments WHERE task = ? ORDER BY id")?;
+        self.comments_where(task, "")
+    }
+
+    /// The comments that the agent was sent and not yet asked about.
+    pub fn waiting_comments(&self, task: i64) -> Result<Vec<Comment>> {
+        self.comments_where(task, "AND waiting AND NOT resolved")
+    }
+
+    fn comments_where(&self, task: i64, condition: &str) -> Result<Vec<Comment>> {
+        let mut query = self.0.prepare_cached(&format!(
+            "SELECT * FROM comments WHERE task = ? {condition} ORDER BY id"
+        ))?;
         let comments = query.query_map([task], |row| {
             Ok(Comment {
                 id: row.get("id")?,
@@ -382,9 +411,68 @@ impl Store {
                 removed: row.get("removed")?,
                 code: row.get("code")?,
                 text: row.get("text")?,
+                sent: row.get("sent")?,
+                resolved: row.get("resolved")?,
+                replies: Vec::new(),
             })
         })?;
-        Ok(comments.collect::<rusqlite::Result<_>>()?)
+        let mut comments: Vec<Comment> = comments.collect::<rusqlite::Result<_>>()?;
+        let mut query = self.0.prepare_cached(
+            "SELECT id, agent, text, sent FROM replies WHERE comment = ? ORDER BY id",
+        )?;
+        for comment in &mut comments {
+            let replies = query.query_map([comment.id], |row| {
+                Ok(Reply {
+                    id: row.get(0)?,
+                    agent: row.get(1)?,
+                    text: row.get(2)?,
+                    sent: row.get(3)?,
+                })
+            })?;
+            comment.replies = replies.collect::<rusqlite::Result<_>>()?;
+        }
+        Ok(comments)
+    }
+
+    /// Records that the agent was sent a comment and what the user said under it.
+    pub fn send_comment(&self, id: i64) -> Result<()> {
+        self.0.execute(
+            "UPDATE comments SET sent = 1, waiting = 1 WHERE id = ?",
+            [id],
+        )?;
+        self.0
+            .execute("UPDATE replies SET sent = 1 WHERE comment = ?", [id])?;
+        Ok(())
+    }
+
+    /// Records that the agent was asked what it did about a comment, whether
+    /// it answered or not.
+    pub fn ask_comment(&self, id: i64) -> Result<()> {
+        self.0
+            .execute("UPDATE comments SET waiting = 0 WHERE id = ?", [id])?;
+        Ok(())
+    }
+
+    /// Adds what the agent or the user said under a comment, and returns its
+    /// id. When the user goes on, the comment is not resolved anymore.
+    pub fn add_reply(&self, comment: i64, agent: bool, text: &str) -> Result<i64> {
+        self.0.execute(
+            "INSERT INTO replies (comment, agent, text, sent) VALUES (?1, ?2, ?3, ?2)",
+            params![comment, agent, text],
+        )?;
+        let id = self.0.last_insert_rowid();
+        if !agent {
+            self.resolve_comment(comment, false)?;
+        }
+        Ok(id)
+    }
+
+    pub fn resolve_comment(&self, id: i64, resolved: bool) -> Result<()> {
+        self.0.execute(
+            "UPDATE comments SET resolved = ? WHERE id = ?",
+            params![resolved, id],
+        )?;
+        Ok(())
     }
 
     /// Returns the comment's id.
@@ -494,6 +582,70 @@ mod tests {
         store.delete_task(task).unwrap();
         assert_eq!(store.test(task).unwrap(), None);
         assert!(store.set_test(task, &test).is_err());
+    }
+
+    #[test]
+    fn keeps_comments_after_they_are_sent_with_what_was_said_under_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).unwrap();
+        store.remember_repo(Path::new("/a")).unwrap();
+        let task = store
+            .add_task(Path::new("/a"), "t", "task/t", Path::new("/w"), None)
+            .unwrap();
+        let comment = Comment {
+            id: 0,
+            file: "a.rs".into(),
+            line: 3,
+            removed: false,
+            code: "x".into(),
+            text: "Rename it".into(),
+            sent: false,
+            resolved: false,
+            replies: Vec::new(),
+        };
+        let first = store.add_comment(task, &comment).unwrap();
+        let second = store.add_comment(task, &comment).unwrap();
+        assert!(store.waiting_comments(task).unwrap().is_empty());
+
+        store.send_comment(first).unwrap();
+        let waiting = store.waiting_comments(task).unwrap();
+        assert_eq!((waiting.len(), waiting[0].id), (1, first));
+        store.ask_comment(first).unwrap();
+        assert!(store.waiting_comments(task).unwrap().is_empty());
+        store.add_reply(first, true, "Done.").unwrap();
+        store.resolve_comment(first, true).unwrap();
+        // Going on with a comment opens it again.
+        store.add_reply(first, false, "Not quite").unwrap();
+
+        let state = |comments: &[Comment]| -> Vec<_> {
+            comments
+                .iter()
+                .map(|c| {
+                    let replies: Vec<_> = c.replies.iter().map(|r| (r.agent, r.sent)).collect();
+                    (c.id, c.sent, c.resolved, replies)
+                })
+                .collect()
+        };
+        assert_eq!(
+            state(&store.comments(task).unwrap()),
+            [
+                (first, true, false, vec![(true, true), (false, false)]),
+                (second, false, false, vec![]),
+            ]
+        );
+        store.send_comment(first).unwrap();
+        let waiting = store.waiting_comments(task).unwrap();
+        assert_eq!(state(&waiting)[0].3, [(true, true), (false, true)]);
+        store.resolve_comment(first, true).unwrap();
+        assert!(store.waiting_comments(task).unwrap().is_empty());
+
+        store.delete_comment(first).unwrap();
+        assert_eq!(store.comments(task).unwrap().len(), 1);
+        let left: i64 = store
+            .0
+            .query_row("SELECT count(*) FROM replies", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(left, 0);
     }
 
     #[test]
