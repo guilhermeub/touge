@@ -94,6 +94,15 @@ dialog label {
   font-size: 13px;
 }
 
+dialog input[type="text"] {
+  font-family: var(--mono);
+}
+
+dialog small {
+  font-size: 12px;
+}
+
+dialog input[type="text"],
 dialog textarea {
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
@@ -327,6 +336,7 @@ h1 {
 }
 
 .conversation,
+main.run,
 main.review {
   flex: 1;
   min-width: 0;
@@ -368,13 +378,20 @@ main.review {
 }
 
 .views button {
-  border-radius: 8px 0 0 8px;
+  border-radius: 0;
   color: var(--muted);
+}
+
+.views button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.views button:last-child {
+  border-radius: 0 8px 8px 0;
 }
 
 .views button + button {
   margin-left: -1px;
-  border-radius: 0 8px 8px 0;
 }
 
 .views button[aria-pressed="true"] {
@@ -861,4 +878,36 @@ main.review {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.run-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+}
+
+.run-body p {
+  margin: 0;
+}
+
+.run-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.run-body pre {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--ground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

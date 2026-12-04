@@ -12,6 +12,16 @@ export interface Repo {
   branch: string | null;
 }
 
+/** What the user set for a repository. */
+export interface Commands {
+  /** Runs in each new worktree, before the agent starts. */
+  setup: string;
+  /** Starts the app from a task's worktree, for the user to try it. */
+  run: string;
+  /** Given to the agent and to every command of the repository's tasks. */
+  env: Record<string, string>;
+}
+
 /** A tool call. Absent fields keep their previous value. */
 export interface Tool {
   id: string;
@@ -49,6 +59,8 @@ export interface Summary {
 /** What happens in a task's conversation. */
 export type TaskEvent =
   | { type: "ready"; agent: string | null; forgot: boolean }
+  | { type: "preparing"; command: string }
+  | { type: "prepared"; ok: boolean; output: string }
   | { type: "prompt"; text: string }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "tool"; tool: Tool }
@@ -131,6 +143,12 @@ export const pickRepository = () => invoke<Repo | null>("pick_repository");
 /** Opens the repository of the previous launch, if it is still there. */
 export const reopenRepository = () => invoke<Repo | null>("reopen_repository");
 
+/** The commands of the open repository. */
+export const repositoryCommands = () => invoke<Commands>("repository_commands");
+
+export const setRepositoryCommands = (commands: Commands) =>
+  invoke<void>("set_repository_commands", { commands });
+
 /** Sends the open repository's tasks now and whenever one of them changes. */
 export const watchTasks = (onChange: (tasks: Task[]) => void) =>
   invoke<void>("watch_tasks", { list: new Channel(onChange) });
@@ -179,4 +197,22 @@ export const resolveTask = (id: number, prompt: string) =>
   invoke<void>("resolve_task", { id, prompt });
 
 /** Deletes a task with its worktree and branch. */
+/** What the run command is doing. Without a task, nothing has run. */
+export interface RunState {
+  task: number | null;
+  command: string;
+  status: "running" | "ended" | "failed" | "stopped";
+  output: string;
+}
+
+export type RunUpdate = ({ type: "state" } & RunState) | { type: "output"; text: string };
+
+export const watchRun = (onUpdate: (update: RunUpdate) => void) =>
+  invoke<void>("watch_run", { events: new Channel(onUpdate) });
+
+/** Stops the app that is running, if any, and starts this task's. */
+export const runTask = (id: number) => invoke<void>("run_task", { id });
+
+export const stopRun = () => invoke<void>("stop_run");
+
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -12,6 +12,7 @@ use tokio::task::JoinSet;
 
 use crate::agent::events::Event;
 use crate::agent::{Agent, Command};
+use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
@@ -59,6 +60,8 @@ struct Inner {
     store: Store,
     repo: Option<Repo>,
     live: HashMap<i64, Live>,
+    /// Tasks whose setup command is running. Their agent has not started.
+    preparing: HashSet<i64>,
     /// Receives the repository's tasks whenever one of them changes.
     list: Option<Channel<Vec<Task>>>,
     /// The task on screen. Receives its whole conversation, then each new event.
@@ -94,6 +97,7 @@ impl Tasks {
             store,
             repo: None,
             live: HashMap::new(),
+            preparing: HashSet::new(),
             list: None,
             open: None,
         };
@@ -119,6 +123,30 @@ impl Tasks {
         Ok(path.and_then(|path| Repo::open(&path).ok()))
     }
 
+    /// The commands of the open repository.
+    pub fn commands(&self) -> Result<Commands> {
+        let inner = self.lock();
+        let repo = inner.repo.as_ref().ok_or(Error::NotARepository)?;
+        inner.store.commands(&repo.path)
+    }
+
+    pub fn set_commands(&self, commands: &Commands) -> Result<()> {
+        let inner = self.lock();
+        let repo = inner.repo.as_ref().ok_or(Error::NotARepository)?;
+        inner.store.set_commands(&repo.path, commands)
+    }
+
+    /// Where and how to run a task's app.
+    pub fn run_command(&self, id: i64) -> Result<(PathBuf, Commands)> {
+        let inner = self.lock();
+        let task = inner.store.task(id)?;
+        let commands = inner.store.commands(task.repo.as_ref())?;
+        if commands.run.trim().is_empty() {
+            return Err(Error::NoRunCommand);
+        }
+        Ok((task.worktree.into(), commands))
+    }
+
     pub fn watch(&self, list: Channel<Vec<Task>>) -> Result<()> {
         let mut inner = self.lock();
         inner.list = Some(list);
@@ -141,16 +169,51 @@ impl Tasks {
             .lock()
             .store
             .add_task(&repo.path, title, &branch, &path)?;
-        self.prompt(id, prompt, config)?;
+        let Commands { setup, env, .. } = self.lock().store.commands(&repo.path)?;
+        if setup.trim().is_empty() {
+            self.prompt(id, prompt, config)?;
+            return Ok(id);
+        }
+        let preparing = Event::Preparing {
+            command: setup.clone(),
+        };
+        {
+            let mut inner = self.lock();
+            inner.preparing.insert(id);
+            inner.record(id, preparing)?;
+        }
+        let tasks = self.clone();
+        tokio::spawn(async move {
+            let run = tokio::task::spawn_blocking(move || commands::run(&setup, &path, &env));
+            let (ok, output) = run.await.unwrap_or_else(|e| (false, e.to_string()));
+            // A failed setup is shown, and the agent starts anyway: it can
+            // often tell what is missing, and the user's message is not lost.
+            let recorded = {
+                let mut inner = tasks.lock();
+                inner.preparing.remove(&id);
+                inner.record(id, Event::Prepared { ok, output })
+            };
+            let started = recorded.and_then(|()| tasks.prompt(id, prompt, config));
+            // The task may have been deleted in the meantime.
+            if let Err(e) = started {
+                eprintln!("task {id}: {e:?}");
+            }
+        });
         Ok(id)
     }
 
     /// Sends a message to the task's agent, which is started if needed.
-    pub fn prompt(&self, id: i64, text: String, config: AgentConfig) -> Result<()> {
+    pub fn prompt(&self, id: i64, text: String, mut config: AgentConfig) -> Result<()> {
         let mut inner = self.lock();
+        if inner.preparing.contains(&id) {
+            return Err(Error::Outdated);
+        }
         let prompt = Event::Prompt { text: text.clone() };
         if !inner.live.contains_key(&id) {
             let task = inner.store.task(id)?;
+            config
+                .env
+                .extend(inner.store.commands(task.repo.as_ref())?.env);
             let snapshots = self.take_snapshots(&task);
             let tasks = self.clone();
             let emit = Arc::new(move |event| {
@@ -486,6 +549,11 @@ impl Inner {
                 task.agent = agent;
                 task.session = Some(session);
             }
+            Event::Preparing { command } => {
+                task.status = Status::Running;
+                task.activity = Some(command);
+            }
+            Event::Prepared { .. } => {}
             Event::Prompt { .. } => {
                 task.status = Status::Running;
                 task.activity = None;

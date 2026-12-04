@@ -1,8 +1,10 @@
 mod agent;
+mod commands;
 mod config;
 mod error;
 mod repo;
 mod review;
+mod runner;
 mod shell_path;
 mod ship;
 mod store;
@@ -16,10 +18,12 @@ use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
+use commands::Commands;
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
 use review::{Comment, Review};
+use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
@@ -50,6 +54,17 @@ async fn reopen_repository(tasks: State<'_, Tasks>) -> Result<Option<Repo>> {
     Ok(repo)
 }
 
+/// The commands of the open repository.
+#[tauri::command]
+async fn repository_commands(tasks: State<'_, Tasks>) -> Result<Commands> {
+    tasks.commands()
+}
+
+#[tauri::command]
+async fn set_repository_commands(tasks: State<'_, Tasks>, commands: Commands) -> Result<()> {
+    tasks.set_commands(&commands)
+}
+
 /// Sends the open repository's tasks now and whenever one of them changes.
 #[tauri::command]
 async fn watch_tasks(tasks: State<'_, Tasks>, list: Channel<Vec<Task>>) -> Result<()> {
@@ -69,7 +84,7 @@ async fn create_task(app: AppHandle, tasks: State<'_, Tasks>, prompt: String) ->
         .path()
         .home_dir()
         .map_err(|e| Error::Config(e.to_string()))?;
-    tasks.create(&home.join(".touge/worktrees"), prompt, config)
+    tasks.create(&home.join(WORKTREES), prompt, config)
 }
 
 #[tauri::command]
@@ -155,8 +170,34 @@ async fn resolve_task(
     tasks.resolve(id, prompt, agent_config(&app).await?)
 }
 
+/// Sends what the run command is doing, now and whenever it changes.
 #[tauri::command]
-async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+async fn watch_run(runner: State<'_, Runner>, events: Channel<RunUpdate>) -> Result<()> {
+    runner.watch(events);
+    Ok(())
+}
+
+/// Starts the repository's run command in a task's worktree. Stops the one that
+/// is running, because apps in development tend to use a fixed port.
+#[tauri::command]
+async fn run_task(tasks: State<'_, Tasks>, runner: State<'_, Runner>, id: i64) -> Result<()> {
+    let (worktree, commands) = tasks.run_command(id)?;
+    runner
+        .start(id, commands.run, &worktree, &commands.env)
+        .await
+}
+
+#[tauri::command]
+async fn stop_run(runner: State<'_, Runner>) -> Result<()> {
+    runner.stop().await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn delete_task(tasks: State<'_, Tasks>, runner: State<'_, Runner>, id: i64) -> Result<()> {
+    if runner.running() == Some(id) {
+        runner.stop().await;
+    }
     tasks.delete(id).await
 }
 
@@ -175,8 +216,28 @@ async fn agent_config(app: &AppHandle) -> Result<AgentConfig> {
     Ok(config)
 }
 
+/// Where the worktrees go, inside the home folder.
+const WORKTREES: &str = if cfg!(debug_assertions) {
+    ".touge/dev-worktrees"
+} else {
+    ".touge/worktrees"
+};
+
+/// Keeps a development build away from the data of the installed app, so that
+/// Touge can be used to work on Touge.
+fn separate_development(config: &mut tauri::Config) {
+    config.identifier.push_str(".dev");
+    for window in &mut config.app.windows {
+        window.title.push_str(" (dev)");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        separate_development(context.config_mut());
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -184,11 +245,14 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
             app.manage(tasks.map_err(|e| format!("{e:?}"))?);
+            app.manage(Runner::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             pick_repository,
             reopen_repository,
+            repository_commands,
+            set_repository_commands,
             watch_tasks,
             open_task,
             create_task,
@@ -203,12 +267,16 @@ pub fn run() {
             resolve_task,
             open_pull_request,
             show_pull_request,
+            watch_run,
+            run_task,
+            stop_run,
             delete_task
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                tauri::async_runtime::block_on(app.state::<Runner>().stop());
                 tauri::async_runtime::block_on(app.state::<Tasks>().stop_all());
             }
         });

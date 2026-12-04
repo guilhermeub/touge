@@ -56,7 +56,8 @@
   },
   "views": {
     "review": "Revisão",
-    "conversation": "Conversa"
+    "conversation": "Conversa",
+    "run": "Execução"
   },
   "review": {
     "byStep": "Mudanças por passo",
@@ -133,6 +134,33 @@
     "cancel": "Manter tarefa",
     "confirm": "Excluir tarefa"
   },
+  "commands": {
+    "open": "Comandos",
+    "title": "Comandos deste repositório",
+    "local": "O Touge guarda estes comandos neste computador. Ele nunca lê comandos do repositório.",
+    "setup": "Comando de preparo",
+    "setupHint": "Roda na pasta de cada tarefa nova antes de o agente começar, por exemplo para instalar dependências.",
+    "run": "Comando de execução",
+    "runHint": "Inicia o app a partir da pasta de uma tarefa, para você experimentar a mudança.",
+    "env": "Variáveis de ambiente",
+    "envHint": "Uma NOME=valor por linha. O agente e os comandos das tarefas deste repositório as recebem.",
+    "cancel": "Cancelar",
+    "save": "Salvar",
+    "preparing": "Preparando a pasta da tarefa",
+    "setupFailed": "O comando de preparo falhou. O agente começou mesmo assim."
+  },
+  "run": {
+    "start": "Executar",
+    "stop": "Parar",
+    "empty": "Execute o app desta tarefa para experimentar a mudança antes de aprovar. A saída aparece aqui.",
+    "other": "O app de outra tarefa está em execução. Executar este vai pará-lo.",
+    "status": {
+      "running": "Em execução",
+      "ended": "Terminou",
+      "failed": "Falhou",
+      "stopped": "Parado"
+    }
+  },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",
@@ -141,6 +169,8 @@
     "ghMissing": "Abrir um pull request exige a CLI do GitHub (gh), e o Touge não a encontrou.",
     "gitHub": "A CLI do GitHub informou um problema.",
     "noRemote": "Este repositório não tem um remoto para onde enviar a branch.",
+    "noRunCommand": "Este repositório não tem comando de execução. Defina um em Comandos.",
+    "run": "O comando de execução não pôde iniciar.",
     "config": "Não foi possível ler a configuração do agente.",
     "agent": "O agente parou.",
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import DeleteTask from "./DeleteTask";
 
-export const views = ["review", "conversation"] as const;
+export const views = ["review", "conversation", "run"] as const;
 export type View = (typeof views)[number];
 
 interface Props {

@@ -5,6 +5,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use serde_json::Value;
 
 use crate::agent::events::Event;
+use crate::commands::Commands;
 use crate::error::Result;
 use crate::review::{Change, Comment};
 use crate::tasks::{Status, Task};
@@ -13,6 +14,10 @@ const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS repos (
         path TEXT PRIMARY KEY,
         opened_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS commands (
+        repo TEXT PRIMARY KEY REFERENCES repos,
+        commands TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS tasks (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,6 +91,31 @@ impl Store {
             )
             .optional()?;
         Ok(path.map(PathBuf::from))
+    }
+
+    /// The commands that the user set for the repository, if any.
+    pub fn commands(&self, repo: &Path) -> Result<Commands> {
+        let saved = self
+            .0
+            .query_row(
+                "SELECT commands FROM commands WHERE repo = ?",
+                [repo.to_string_lossy()],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
+        Ok(match saved {
+            Some(json) => serde_json::from_str(&json)?,
+            None => Commands::default(),
+        })
+    }
+
+    pub fn set_commands(&self, repo: &Path, commands: &Commands) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO commands VALUES (?1, ?2)
+             ON CONFLICT DO UPDATE SET commands = excluded.commands",
+            params![repo.to_string_lossy(), serde_json::to_string(commands)?],
+        )?;
+        Ok(())
     }
 
     pub fn add_task(&self, repo: &Path, title: &str, branch: &str, worktree: &Path) -> Result<i64> {

@@ -40,7 +40,7 @@ Touge starts from that problem.
 | UI | React + TypeScript |
 | Diff | Plain HTML |
 | Editor | CodeMirror 6 |
-| Terminal | xterm.js with a PTY in Rust |
+| Terminal | xterm.js with a PTY in Rust (planned; a task's run command shows plain output for now) |
 | Agents | ACP over stdio, one process per worktree |
 | Storage | Local SQLite: tasks, steps, changes, evidence |
 
@@ -82,6 +82,10 @@ To use another ACP agent, create `config.json` in the app's configuration folder
 Each task has its own branch, named `task/...`, and its own git worktree in `~/.touge/worktrees`, where its agent runs. A new worktree starts from your current commit. It does not include uncommitted changes or files ignored by git, such as `.env` and `node_modules`. Deleting a task deletes its worktree and branch.
 
 Approving a task merges its branch into the branch that is checked out in your repository, or opens a pull request. Pull requests need the [GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
+
+A repository can have a setup command, a run command and environment variables, set under "Commands". The setup command runs in each new worktree before the agent starts, for example `pnpm install`. The run command starts the app from a task's worktree, so that you can try a change before you approve it. Touge keeps them on your computer and never reads commands from the repository.
+
+A development build keeps its own data: its folder ends in `.dev`, its worktrees go to `~/.touge/dev-worktrees` and its window says "Touge (dev)". This way an installed Touge can be used to work on Touge.
 
 ## Building in public
 

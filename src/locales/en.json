@@ -56,7 +56,8 @@
   },
   "views": {
     "review": "Review",
-    "conversation": "Conversation"
+    "conversation": "Conversation",
+    "run": "Run"
   },
   "review": {
     "byStep": "Changes by step",
@@ -133,6 +134,33 @@
     "cancel": "Keep task",
     "confirm": "Delete task"
   },
+  "commands": {
+    "open": "Commands",
+    "title": "Commands for this repository",
+    "local": "Touge keeps these on this computer. It never reads commands from the repository.",
+    "setup": "Setup command",
+    "setupHint": "Runs in each new task's folder before the agent starts, for example to install dependencies.",
+    "run": "Run command",
+    "runHint": "Starts the app from a task's folder, so that you can try the change.",
+    "env": "Environment variables",
+    "envHint": "One NAME=value per line. The agent and the commands of this repository's tasks get them.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "preparing": "Preparing the task's folder",
+    "setupFailed": "The setup command failed. The agent started anyway."
+  },
+  "run": {
+    "start": "Run",
+    "stop": "Stop",
+    "empty": "Run this task's app to try the change before you approve it. Its output appears here.",
+    "other": "Another task's app is running. Running this one stops it.",
+    "status": {
+      "running": "Running",
+      "ended": "Ended",
+      "failed": "Failed",
+      "stopped": "Stopped"
+    }
+  },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",
@@ -141,6 +169,8 @@
     "ghMissing": "Opening a pull request needs the GitHub CLI (gh), and Touge could not find it.",
     "gitHub": "The GitHub CLI reported a problem.",
     "noRemote": "This repository has no remote to push the branch to.",
+    "noRunCommand": "This repository has no run command. Set one in Commands.",
+    "run": "The run command could not start.",
     "config": "The agent configuration could not be read.",
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
