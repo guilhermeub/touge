@@ -2,6 +2,26 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
+## 0.1.1 (not released yet)
+
+Touge on Windows and Linux. Nobody has used it there yet: this version fixes what the code and the tests could show.
+
+### Fixed
+
+- **Windows:** agents start. Their command, `npx`, is a `.cmd` file there, and Touge only found `.exe` files.
+- **Windows:** stopping an agent, a run command, the tests or the check also stops what they started.
+- **Windows:** a repository's command with quotes in it reaches `cmd` as it was written.
+- **Windows:** no console window opens for git, the agents and the commands.
+- **Windows:** the terminal notices when its shell ends.
+
+### Added
+
+- When git or Node.js is not found, Touge says which one, what it is for and where to get it, instead of the system's error.
+
+### Tests
+
+- The tests of commands, runs, tests and the terminal run on Windows too, and undo is tested with Windows line endings.
+
 ## 0.1.0 (2026-12-04)
 
 The first version with installers. It is a pre-release: Touge works from end to end, and it has been used on few repositories and with few agents.
@@ -45,4 +65,3 @@ The first version with installers. It is a pre-release: Touge works from end to 
 
 - The installers are not signed, so macOS and Windows warn before the first run. The README says how to open the app.
 - Touge has been built and used on macOS. On Windows and Linux it is built and tested by CI only.
-- On Windows, stopping an agent or a run command stops that process, and what it started may keep running.

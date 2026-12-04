@@ -15,6 +15,7 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 
 ## Workspace layout
 
+- **Missing programs:** when git or Node.js is not found, a line under the title bar says which, what for and where it comes from, in the color of what needs the user.
 - **Title bar (40px):** logo, wordmark, the search field in the center, which opens the command palette, how many agents run, and a button that lists what waits for the user in every task. On macOS it leaves 84px for the window buttons.
 - **Activity bar (46px):** what the sidebar shows, tasks, search or branches, then the settings at the bottom.
 - **Sidebar (262px):** tasks grouped by state, in this order: needs you, ready for review, running, done. Below them, the files that the open task changed. In its place, the search in the open task's files: the field with its options, then the lines that match under their files. Or the branches: the repository's current branch, where approved tasks go, and each task's branch under it, with how far it is behind and ahead, its conflicts and its pull request. A task that is behind is updated from there, and the folder and branch of a delivered task are deleted from there.
