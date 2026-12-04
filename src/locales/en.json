@@ -18,7 +18,8 @@
     "stop": "Stop the task's app",
     "next": "Next change",
     "previous": "Previous change",
-    "comment": "Comment on a line"
+    "comment": "Comment on a line",
+    "terminal": "Show the terminal"
   },
   "hints": {
     "move": "next, previous",
@@ -227,7 +228,13 @@
   "panel": {
     "output": "Output",
     "hide": "Hide the panel",
-    "show": "Show the panel"
+    "show": "Show the panel",
+    "label": "Panel",
+    "terminal": "Terminal"
+  },
+  "terminal": {
+    "ended": "The shell ended.",
+    "restart": "Start again"
   },
   "resize": {
     "tasks": "Resize the tasks",

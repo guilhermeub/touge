@@ -18,7 +18,8 @@
     "stop": "Parar o app da tarefa",
     "next": "Próxima mudança",
     "previous": "Mudança anterior",
-    "comment": "Comentar uma linha"
+    "comment": "Comentar uma linha",
+    "terminal": "Mostrar o terminal"
   },
   "hints": {
     "move": "próxima, anterior",
@@ -227,7 +228,13 @@
   "panel": {
     "output": "Saída",
     "hide": "Ocultar o painel",
-    "show": "Mostrar o painel"
+    "show": "Mostrar o painel",
+    "label": "Painel",
+    "terminal": "Terminal"
+  },
+  "terminal": {
+    "ended": "O shell terminou.",
+    "restart": "Iniciar de novo"
   },
   "resize": {
     "tasks": "Redimensionar as tarefas",

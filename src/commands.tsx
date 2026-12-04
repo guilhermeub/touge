@@ -62,6 +62,8 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
         event.preventDefault();
         return showPalette(true);
       }
+      // Outside macOS the shortcuts use Ctrl, which in a terminal belongs to the shell.
+      if (!isMac() && event.target instanceof Element && event.target.closest(".xterm")) return;
       const typing = takesText(event.target);
       const command = [...lists.values()].flat().find(({ shortcut }) => {
         if (!shortcut || !matches(event, shortcut)) return false;
