@@ -65,8 +65,9 @@ export function CommandsProvider({ children }: { children: ReactNode }) {
       const typing = takesText(event.target);
       const command = [...lists.values()].flat().find(({ shortcut }) => {
         if (!shortcut || !matches(event, shortcut)) return false;
-        // A letter alone is a shortcut only where it cannot be text.
-        return shortcut.includes("mod") || (!typing && !event.shiftKey);
+        // A letter alone is a shortcut only where it cannot be text, and so is Enter.
+        if (typing && (!shortcut.includes("mod") || shortcut.endsWith("enter"))) return false;
+        return shortcut.includes("mod") || !event.shiftKey;
       });
       if (!command) return;
       event.preventDefault();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { promptTask, showPullRequest, type Task } from "../backend";
+import { useCommands } from "../commands";
 import Approve from "../components/Approve";
 import BottomPanel from "../components/BottomPanel";
 import ChangeList from "../components/ChangeList";
@@ -47,6 +48,16 @@ export default function Review({ task, items, review, onView }: Props) {
     }
   }
 
+  const canRequest = !working && !sending && comments.length > 0;
+  useCommands([
+    {
+      id: "request-changes",
+      label: t("review.requestChanges", { count: comments.length }),
+      disabled: !canRequest,
+      run: requestChanges,
+    },
+  ]);
+
   return (
     <main className="review">
       <TaskBar
@@ -55,7 +66,7 @@ export default function Review({ task, items, review, onView }: Props) {
         onView={onView}
         actions={
           <>
-            <button type="button" disabled={working || sending || comments.length === 0} onClick={requestChanges}>
+            <button type="button" disabled={!canRequest} onClick={requestChanges}>
               {t("review.requestChanges", { count: comments.length })}
             </button>
             <Approve
