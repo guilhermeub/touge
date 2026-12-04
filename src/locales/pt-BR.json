@@ -3,6 +3,9 @@
   "welcome": {
     "tagline": "Revise o que seus agentes de código escreveram."
   },
+  "titlebar": {
+    "search": "Buscar tarefas, arquivos e comandos"
+  },
   "repository": {
     "open": "Abrir repositório"
   },

@@ -13,10 +13,13 @@
     "windows": [
       {
         "title": "Touge",
-        "width": 1200,
-        "height": 800,
-        "minWidth": 560,
-        "minHeight": 400
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1000,
+        "minHeight": 600,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 16, "y": 24 }
       }
     ],
     "security": {

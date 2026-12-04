@@ -3,6 +3,9 @@
   "welcome": {
     "tagline": "Review what your coding agents wrote."
   },
+  "titlebar": {
+    "search": "Search tasks, files and commands"
+  },
   "repository": {
     "open": "Open repository"
   },
