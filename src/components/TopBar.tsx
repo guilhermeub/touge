@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { chooseLanguage, languages } from "../i18n";
+import Agents from "./Agents";
 
 interface Props {
   /** Shown next to the logo. */
@@ -37,6 +38,7 @@ export default function TopBar({ children, actions }: Props) {
             ))}
           </select>
         </div>
+        <Agents />
         {actions}
       </div>
     </header>

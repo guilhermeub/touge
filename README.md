@@ -61,13 +61,9 @@ pnpm install
 pnpm tauri dev
 ```
 
-Touge starts Claude Code by default, through its [ACP adapter](https://github.com/agentclientprotocol/claude-agent-acp), and uses your existing login. If you are not logged in, run:
+Each new task picks its agent: Claude, Codex (with a ChatGPT subscription) or Gemini CLI. They come from the [ACP registry](https://agentclientprotocol.com/get-started/registry) at fixed versions, and `npx` downloads one the first time it is used. "Agents" shows whether each one is connected and starts its login. Every agent uses your own account, and Touge keeps no credentials.
 
-```sh
-npx -y @agentclientprotocol/claude-agent-acp --cli auth login --claudeai
-```
-
-To use another ACP agent, create `config.json` in the app's configuration folder (on macOS, `~/Library/Application Support/io.github.guilhermeub.touge`):
+To add another ACP agent, or one that needs an API key in its environment, create `config.json` in the app's configuration folder (on macOS, `~/Library/Application Support/io.github.guilhermeub.touge`):
 
 ```json
 {
