@@ -6,16 +6,23 @@ import { useStored } from "../stored";
 import ErrorMessage from "./ErrorMessage";
 import IconButton from "./IconButton";
 import Output from "./Output";
+import Splitter, { usePanel } from "./Splitter";
 
 /** The panel below a task's view. Shows what the task's app prints. */
 export default function BottomPanel({ task }: { task: Task }) {
   const { t } = useTranslation();
   const { run, mine, running, busy, error, start, stop } = useRun(task);
   const [open, setOpen] = useStored("touge.panel.open", true);
+  const panel = usePanel("bottom", 168, 80, 600);
   const Toggle = open ? ChevronDown : ChevronUp;
 
   return (
-    <section className={open ? "bottom" : "bottom closed"} aria-labelledby="bottom-title">
+    <section
+      className={open ? "bottom" : "bottom closed"}
+      style={{ height: open ? panel.size : undefined }}
+      aria-labelledby="bottom-title"
+    >
+      {open && <Splitter label={t("resize.panel")} panel={panel} grows="up" />}
       <div className="strip">
         <h2 id="bottom-title">{t("panel.output")}</h2>
         {mine && <code className="muted">{run.command}</code>}

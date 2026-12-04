@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
+import Splitter, { usePanel } from "./Splitter";
 import TaskList from "./TaskList";
 
 interface Props {
@@ -14,18 +15,22 @@ interface Props {
 
 export default function Sidebar({ tasks, selected, onSelect, onNew, filesRef }: Props) {
   const { t } = useTranslation();
+  const panel = usePanel("sidebar", 262, 180, 480);
 
   return (
-    <aside className="sidebar" aria-label={t("tasks.label")}>
-      <div className="panel-head">
-        <h2>{t("tasks.label")}</h2>
-        <button type="button" className="small" aria-label={t("tasks.new")} onClick={onNew}>
-          <Plus aria-hidden="true" size={12} />
-          {t("tasks.newShort")}
-        </button>
-      </div>
-      <TaskList tasks={tasks} selected={selected} onSelect={onSelect} />
-      <div ref={filesRef} />
-    </aside>
+    <>
+      <aside className="sidebar" style={{ width: panel.size }} aria-label={t("tasks.label")}>
+        <div className="panel-head">
+          <h2>{t("tasks.label")}</h2>
+          <button type="button" className="small" aria-label={t("tasks.new")} onClick={onNew}>
+            <Plus aria-hidden="true" size={12} />
+            {t("tasks.newShort")}
+          </button>
+        </div>
+        <TaskList tasks={tasks} selected={selected} onSelect={onSelect} />
+        <div ref={filesRef} />
+      </aside>
+      <Splitter label={t("resize.tasks")} panel={panel} grows="right" />
+    </>
   );
 }

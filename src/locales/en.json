@@ -199,6 +199,12 @@
     "hide": "Hide the panel",
     "show": "Show the panel"
   },
+  "resize": {
+    "tasks": "Resize the tasks",
+    "changes": "Resize the changes",
+    "evidence": "Resize the evidence",
+    "panel": "Resize the panel"
+  },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",

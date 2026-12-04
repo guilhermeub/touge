@@ -199,6 +199,12 @@
     "hide": "Ocultar o painel",
     "show": "Mostrar o painel"
   },
+  "resize": {
+    "tasks": "Redimensionar as tarefas",
+    "changes": "Redimensionar as mudanças",
+    "evidence": "Redimensionar as evidências",
+    "panel": "Redimensionar o painel"
+  },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",
