@@ -6,6 +6,7 @@ mod config;
 mod error;
 mod files;
 mod problems;
+mod program;
 mod repo;
 mod review;
 mod runner;
@@ -470,6 +471,13 @@ async fn clean_task(
     tasks.clean(id).await
 }
 
+/// The programs that Touge needs and did not find on this computer.
+#[tauri::command]
+async fn missing_tools() -> Result<Vec<&'static str>> {
+    shell_path::load().await;
+    Ok(program::missing())
+}
+
 /// Shows a task's folder in the system's file manager.
 #[tauri::command]
 async fn reveal_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
@@ -675,6 +683,7 @@ pub fn run() {
             update_task,
             clean_task,
             reveal_task,
+            missing_tools,
             open_terminal,
             write_terminal,
             resize_terminal,

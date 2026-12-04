@@ -66,6 +66,7 @@ Touge starts from that problem.
 - [x] **M18: Problems.** A check command of the repository, a type checker or a linter, whose output becomes a list of problems by file and line, shown in a tab and in the diff.
 - [x] **M19: Branches.** How each task's branch stands next to the branch it goes to, an update of a task that is behind, and the cleanup of delivered tasks.
 - [x] **M20: Release.** Checks on every pull request on macOS, Linux and Windows, installers built when a version tag is pushed, and the version in the app.
+- [x] **M21: Other systems.** Windows and Linux: starting and stopping agents and commands the way Windows does, the tests on the three systems, and a message when git or Node.js is missing.
 
 ## Installing
 

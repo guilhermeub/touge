@@ -119,7 +119,7 @@ impl Tester {
         inner.show(task);
     }
 
-    #[cfg(all(test, unix))]
+    #[cfg(test)]
     pub fn running(&self, task: i64) -> bool {
         self.lock()
             .runs
@@ -303,12 +303,13 @@ fn tail(text: &mut String, max: usize) {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::Duration;
 
     use super::*;
+    use crate::program::line;
 
     async fn run(tester: &Tester, task: i64, line: &str, dir: &Path) -> Receiver<Test> {
         let (tx, rx) = channel();
@@ -335,8 +336,20 @@ mod tests {
         tester.watch(1, None, move |update| drop(tx.send(update)));
         assert_eq!(updates.try_recv(), Ok(TestUpdate::State { test: None }));
 
-        let passed = run(&tester, 1, "echo one; echo two >&2", dir.path()).await;
-        let failed = run(&tester, 2, "echo no; exit 1", dir.path()).await;
+        let passed = run(
+            &tester,
+            1,
+            line("echo one; echo two >&2", "echo one& echo two>&2"),
+            dir.path(),
+        )
+        .await;
+        let failed = run(
+            &tester,
+            2,
+            line("echo no; exit 1", "echo no& exit 1"),
+            dir.path(),
+        )
+        .await;
         wait(&tester, 1).await;
         wait(&tester, 2).await;
 
@@ -370,7 +383,8 @@ mod tests {
     async fn a_stopped_run_is_not_a_result() {
         let dir = tempfile::tempdir().unwrap();
         let tester = Tester::default();
-        let ended = run(&tester, 1, "echo up; sleep 30", dir.path()).await;
+        let sleeps = line("echo up; sleep 30", "echo up& ping -n 30 127.0.0.1 >nul");
+        let ended = run(&tester, 1, sleeps, dir.path()).await;
         assert!(tester.running(1));
         tester.stop(1).await;
         assert!(!tester.running(1));
@@ -405,7 +419,10 @@ mod tests {
     async fn a_check_reads_the_problems_in_its_output() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.ts"), "").unwrap();
-        let line = "echo 'a.ts(2,1): error TS1: no'; exit 2";
+        let line = line(
+            "echo 'a.ts(2,1): error TS1: no'; exit 2",
+            "echo a.ts(2,1): error TS1: no& exit 2",
+        );
         let found = |test: Test| {
             let places = test.problems.iter().map(|p| (p.file.clone(), p.line));
             (test.status, places.collect::<Vec<_>>())

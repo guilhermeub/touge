@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -11,6 +12,7 @@ use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
+use crate::program;
 
 const STDERR_LINES: usize = 20;
 // Only Unix has a group of processes to wait for.
@@ -25,7 +27,19 @@ pub struct AgentProcess {
 
 impl AgentProcess {
     pub fn spawn(config: &AgentConfig, cwd: &Path) -> Result<(Self, impl ConnectTo<Client>)> {
-        let mut command = Command::new(&config.command);
+        // On Windows a command such as `npx` is a file with another name.
+        let program = if cfg!(windows) {
+            program::resolve(&config.command)
+        } else {
+            None
+        };
+        let mut command = std::process::Command::new(
+            program
+                .as_deref()
+                .unwrap_or_else(|| Path::new(&config.command)),
+        );
+        program::hide(&mut command);
+        let mut command = Command::from(command);
         command
             .args(&config.args)
             .envs(&config.env)
@@ -39,9 +53,10 @@ impl AgentProcess {
         #[cfg(unix)]
         command.process_group(0);
 
-        let mut child = command
-            .spawn()
-            .map_err(|e| Error::Agent(format!("{}: {e}", config.command)))?;
+        let mut child = command.spawn().map_err(|e| match e.kind() {
+            ErrorKind::NotFound if config.command == "npx" => Error::NodeMissing,
+            _ => Error::Agent(format!("{}: {e}", config.command)),
+        })?;
         let stdin = child.stdin.take().expect("stdin is piped");
         let stdout = child.stdout.take().expect("stdout is piped");
         let mut lines = BufReader::new(child.stderr.take().expect("stderr is piped")).lines();
@@ -87,6 +102,10 @@ impl AgentProcess {
             let _ = kill_process_group(group, Signal::TERM);
             let _ = tokio::time::timeout(SHUTDOWN_GRACE, self.child.wait()).await;
             let _ = kill_process_group(group, Signal::KILL);
+        }
+        #[cfg(windows)]
+        if let Some(id) = self.child.id() {
+            program::kill_tree(id).await;
         }
         let _ = self.child.kill().await;
     }

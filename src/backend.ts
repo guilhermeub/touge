@@ -493,6 +493,11 @@ export const cleanTask = (id: number) => invoke<void>("clean_task", { id });
 /** Shows a task's folder in the system's file manager. */
 export const revealTask = (id: number) => invoke<void>("reveal_task", { id });
 
+export type Program = "git" | "node";
+
+/** The programs that Touge needs and did not find on this computer. */
+export const missingTools = () => invoke<Program[]>("missing_tools");
+
 /** Something worth interrupting the user for. `open` is a click on a task's notification. */
 export interface Notice {
   task: number;

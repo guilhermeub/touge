@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import ActivityBar from "../components/ActivityBar";
+import MissingTools from "../components/MissingTools";
 import ErrorMessage from "../components/ErrorMessage";
 import StatusBar from "../components/StatusBar";
 import TitleBar from "../components/TitleBar";
@@ -10,6 +11,7 @@ export default function Welcome({ onOpen, error }: { onOpen: () => void; error?:
   return (
     <div className="screen">
       <TitleBar />
+      <MissingTools />
       <div className="workspace">
         <ActivityBar onOpen={onOpen} />
         <main className="welcome">
