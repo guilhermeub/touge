@@ -69,11 +69,11 @@ pub enum Event {
 /// A tool call. Absent fields keep their previous value.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Tool {
-    id: String,
+    pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    status: Option<ToolCallStatus>,
+    pub status: Option<ToolCallStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     paths: Option<Vec<PathBuf>>,
     #[serde(skip_serializing_if = "Option::is_none")]

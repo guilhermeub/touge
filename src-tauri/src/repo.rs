@@ -33,6 +33,11 @@ impl Repo {
 }
 
 pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
+    git_with(dir, args, &[])
+}
+
+/// Runs git with extra environment variables.
+pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -40,6 +45,7 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
         .env("LC_ALL", "C")
         // Hooks and filters such as git-lfs need it.
         .envs(shell_path::loaded().map(|path| ("PATH", path)))
+        .envs(env.iter().copied())
         .output()
         .map_err(|e| Error::Git(e.to_string()))?;
     if output.status.success() {

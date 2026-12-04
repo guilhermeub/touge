@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use crate::error::Result;
-use crate::repo::{Repo, git};
+use crate::error::{Error, Result};
+use crate::repo::{Repo, git, git_with};
 
 const MAX_NAME: usize = 40;
 
@@ -25,7 +25,43 @@ pub fn create(repo: &Repo, root: &Path, title: &str) -> Result<(PathBuf, String)
         &repo.path,
         &["worktree", "add", "-b", &branch, &folder, "HEAD"],
     )?;
+    git(&path, &["update-ref", &snapshots(&branch), "HEAD"])?;
     Ok((path, branch))
+}
+
+/// Where a task's snapshots are kept, so that git does not discard them.
+fn snapshots(branch: &str) -> String {
+    format!("refs/touge/{branch}")
+}
+
+/// Records the current files as a commit outside the branch, and returns it if
+/// anything changed since the last one. Leaves the branch and index untouched.
+pub fn snapshot(worktree: &Path, branch: &str) -> Result<Option<String>> {
+    let io = |e: std::io::Error| Error::Git(e.to_string());
+    let temp = tempfile::tempdir().map_err(io)?;
+    let index = temp.path().join("index");
+    let original = git(worktree, &["rev-parse", "--absolute-git-dir"])?;
+    // Starting from the real index spares git from reading unchanged files.
+    std::fs::copy(Path::new(&original).join("index"), &index).map_err(io)?;
+    let index = index.to_string_lossy();
+    let env = [
+        ("GIT_INDEX_FILE", index.as_ref()),
+        ("GIT_AUTHOR_NAME", "Touge"),
+        ("GIT_AUTHOR_EMAIL", "touge@localhost"),
+        ("GIT_COMMITTER_NAME", "Touge"),
+        ("GIT_COMMITTER_EMAIL", "touge@localhost"),
+    ];
+    let git = |args: &[&str]| git_with(worktree, args, &env);
+
+    git(&["add", "--all"])?;
+    let tree = git(&["write-tree"])?;
+    let name = snapshots(branch);
+    if tree == git(&["rev-parse", &format!("{name}^{{tree}}")])? {
+        return Ok(None);
+    }
+    let commit = git(&["commit-tree", &tree, "-p", &name, "-m", "Touge snapshot"])?;
+    git(&["update-ref", &name, &commit])?;
+    Ok(Some(commit))
 }
 
 /// Turns a title into a short ASCII name that is safe in paths and branches.
@@ -106,5 +142,26 @@ pub mod tests {
             std::fs::read_to_string(dir.path().join("a.txt")).unwrap(),
             "a\n"
         );
+    }
+
+    #[test]
+    fn snapshots_changes_without_touching_the_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let (path, branch) = create(&repo(dir.path()), root.path(), "x").unwrap();
+        assert_eq!(snapshot(&path, &branch).unwrap(), None);
+
+        std::fs::write(path.join("a.txt"), "b\n").unwrap();
+        std::fs::write(path.join("new.txt"), "").unwrap();
+        let commit = snapshot(&path, &branch).unwrap().unwrap();
+
+        let diff = git(
+            &path,
+            &["diff", "--name-only", &format!("{commit}~"), &commit],
+        );
+        assert_eq!(diff.unwrap(), "a.txt\nnew.txt");
+        let status = git(&path, &["status", "--porcelain"]).unwrap();
+        assert_eq!(status, " M a.txt\n?? new.txt");
+        assert_eq!(snapshot(&path, &branch).unwrap(), None);
     }
 }

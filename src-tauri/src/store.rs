@@ -134,6 +134,16 @@ impl Store {
         Ok(event)
     }
 
+    /// Links a snapshot to the tool call that led to it. `None` means that the
+    /// change came from something else, such as an edit by the user.
+    pub fn add_change(&self, task: i64, tool_call: Option<&str>, snapshot: &str) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO changes (task, tool_call, snapshot) VALUES (?, ?, ?)",
+            params![task, tool_call, snapshot],
+        )?;
+        Ok(())
+    }
+
     /// Everything that happened in a task, in order.
     pub fn events(&self, task: i64) -> Result<Vec<Value>> {
         let mut query = self

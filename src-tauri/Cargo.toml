@@ -25,6 +25,7 @@ serde_json = "1"
 tauri-plugin-dialog = "2"
 tokio = { version = "1.54.1", features = ["io-util", "macros", "process", "rt", "sync", "time"] }
 agent-client-protocol = "5"
+tempfile = "3.27.0"
 tokio-util = { version = "0.7.20", features = ["compat"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 
@@ -36,9 +37,6 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
-
-[dev-dependencies]
-tempfile = "3.27.0"
 
 [target."cfg(unix)".dependencies]
 rustix = { version = "1", features = ["process"] }

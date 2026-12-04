@@ -1,8 +1,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use agent_client_protocol::v1::schema::StopReason;
+use agent_client_protocol::v1::schema::{StopReason, ToolCallStatus};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -62,6 +63,8 @@ struct Live {
     agent: Agent,
     /// Permission requests without an answer.
     waiting: HashSet<String>,
+    /// Asks for a snapshot and says which tool call just ended, if any.
+    snapshots: Sender<Option<String>>,
 }
 
 impl Tasks {
@@ -125,9 +128,10 @@ impl Tasks {
     /// Sends a message to the task's agent, which is started if needed.
     pub fn prompt(&self, id: i64, text: String, config: AgentConfig) -> Result<()> {
         let mut inner = self.lock();
-        inner.record(id, Event::Prompt { text: text.clone() })?;
+        let prompt = Event::Prompt { text: text.clone() };
         if !inner.live.contains_key(&id) {
             let task = inner.store.task(id)?;
+            let snapshots = self.take_snapshots(&task);
             let tasks = self.clone();
             let emit = Arc::new(move |event| {
                 // The task may have been deleted in the meantime.
@@ -137,14 +141,48 @@ impl Tasks {
             });
             match Agent::start(config, task.worktree.as_ref(), task.session, emit) {
                 Ok(agent) => {
-                    let waiting = HashSet::new();
-                    inner.live.insert(id, Live { agent, waiting });
+                    let live = Live {
+                        agent,
+                        waiting: HashSet::new(),
+                        snapshots,
+                    };
+                    inner.live.insert(id, live);
                 }
-                Err(error) => return inner.record(id, Event::Stopped { error }),
+                Err(error) => {
+                    inner.record(id, prompt)?;
+                    return inner.record(id, Event::Stopped { error });
+                }
             }
         }
+        inner.record(id, prompt)?;
         inner.live[&id].agent.send(Command::Prompt { text });
         Ok(())
+    }
+
+    /// Starts a thread that takes the task's snapshots, because git can be slow.
+    /// It ends when the sender is dropped.
+    fn take_snapshots(&self, task: &Task) -> Sender<Option<String>> {
+        let (sender, requests) = channel::<Option<String>>();
+        let tasks = self.clone();
+        let task = task.clone();
+        std::thread::spawn(move || {
+            for tool_call in requests {
+                let saved =
+                    worktree::snapshot(task.worktree.as_ref(), &task.branch).and_then(|snapshot| {
+                        match snapshot {
+                            Some(commit) => {
+                                let store = &tasks.lock().store;
+                                store.add_change(task.id, tool_call.as_deref(), &commit)
+                            }
+                            None => Ok(()),
+                        }
+                    });
+                if let Err(e) = saved {
+                    eprintln!("snapshot of task {}: {e:?}", task.id);
+                }
+            }
+        });
+        sender
     }
 
     pub fn cancel(&self, id: i64) -> Result<()> {
@@ -195,6 +233,28 @@ impl Inner {
             && *open == id
         {
             let _ = events.send(vec![saved]);
+        }
+
+        if let Some(live) = self.live.get(&id) {
+            // Fails only if the thread has panicked.
+            match &event {
+                Event::Tool { tool }
+                    if matches!(
+                        tool.status,
+                        Some(ToolCallStatus::Completed | ToolCallStatus::Failed)
+                    ) =>
+                {
+                    let _ = live.snapshots.send(Some(tool.id.clone()));
+                }
+                // Catches what the user or a late process changed.
+                Event::Prompt { .. }
+                | Event::TurnEnded { .. }
+                | Event::TurnFailed { .. }
+                | Event::Stopped { .. } => {
+                    let _ = live.snapshots.send(None);
+                }
+                _ => {}
+            }
         }
 
         let before = self.store.task(id)?;
