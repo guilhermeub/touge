@@ -111,7 +111,13 @@ export function stateOf(comment: Comment) {
   return comment.replies.at(-1)?.agent ? "answered" : "sent";
 }
 
-export const isAt = (comment: Comment, at: Place) =>
+/** A line of a file as it is now, which the diff may not have. */
+export const lineOf = (file: string, line: number, code: string): Place => ({ file, line, removed: false, code });
+
+/** The whole file, for a comment that is about no line of it. */
+export const wholeOf = (file: string) => lineOf(file, 0, "");
+
+export const isAt = (comment: Place, at: Place) =>
   comment.file === at.file &&
   comment.line === at.line &&
   comment.removed === at.removed &&

@@ -1,9 +1,9 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Comment, Context, Hunk, Line } from "../backend";
 import { highlight, type Token } from "../highlight";
 import { changedIn, mark, type Range, rows } from "../lines";
-import { isAt, type Place, place } from "../review";
+import { isAt, lineOf, type Place, place, wholeOf } from "../review";
 import CommentField from "./CommentField";
 import CommentNote, { type ThreadActions } from "./CommentNote";
 import ErrorMessage from "./ErrorMessage";
@@ -73,15 +73,18 @@ interface Props extends CommentActions {
   showFile: boolean;
   /** Shows the lines from before the task next to the ones after it. */
   split: boolean;
-  /** Whether lines can be chosen to comment on them. */
-  canComment: boolean;
+  /** Whether lines can be chosen to comment on them: all of them, or only the ones that the file has now. */
+  canComment: boolean | "new";
+  /** Whether no hunk before this one on screen is of the same file, so that the file's own comments go here. */
+  first: boolean;
   around?: Around;
 }
 
-export default function Diff({ hunk, showFile, split, canComment, around, comments, onComment, ...commentActions }: Props) {
+export default function Diff({ hunk, showFile, split, canComment, first: leads, around, comments, onComment, ...commentActions }: Props) {
   const { t } = useTranslation();
   const [all, showAll] = useState(false);
-  const [selected, select] = useState<Line>();
+  const [selected, select] = useState<Place>();
+  const loading = useRef(false);
   // Lines of the file that the hunk does not have, in the order of the file.
   const [above, setAbove] = useState<string[]>([]);
   const [below, setBelow] = useState<string[]>([]);
@@ -110,7 +113,9 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
     around && trailing >= AROUND && lines.length === hunk.lines.length && !ended && down < (around.before ?? Infinity);
 
   async function more(where: "above" | "below") {
-    if (!around) return;
+    // One at a time, because each starts where the lines on screen end.
+    if (!around || loading.current) return;
+    loading.current = true;
     setError(undefined);
     try {
       if (where === "above") {
@@ -123,26 +128,32 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
       }
     } catch (e) {
       setError(e);
+    } finally {
+      loading.current = false;
     }
   }
+
+  // Comments on lines of the file that the hunk does not have. The lines up to them are shown without asking.
+  // What is below the file's last hunk is this hunk's, and the rest belongs to the hunk after it.
+  const apart = comments.filter((comment) => comment.file === hunk.file && !comment.removed).map(({ line }) => line);
+  const wantsUp = canGoUp && apart.some((line) => line > around.after && line <= up);
+  const wantsDown = canGoDown && around.before === undefined && apart.some((line) => line >= down);
+  useEffect(() => {
+    if (error !== undefined) return;
+    if (wantsUp) more("above");
+    else if (wantsDown) more("below");
+  }, [wantsUp, wantsDown, up, down]);
 
   /** A line of the hunk, which can be chosen to comment on it. */
   function changedLine(line: Line, side?: "old" | "new") {
     const { name, sign } = kind(line);
+    const at = place(hunk, line);
+    const can = canComment === true || (canComment === "new" && line.new !== null);
     // A label and radio buttons let the arrow keys move between lines.
-    const Tag = canComment ? "label" : "div";
+    const Tag = can ? "label" : "div";
     return (
       <Tag className={`line ${name}`}>
-        {canComment && (
-          <input
-            type="radio"
-            name={hunk.id}
-            aria-label={t("review.comment", { line: place(hunk, line).line })}
-            checked={line === selected}
-            onChange={() => select(line)}
-            onClick={() => line === selected && select(undefined)}
-          />
-        )}
+        {can && choice(at)}
         {side !== "new" && <span className="number">{line.old}</span>}
         {side !== "old" && <span className="number">{line.new}</span>}
         <span className="sign">{sign}</span>
@@ -151,10 +162,31 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
     );
   }
 
-  /** A line that is only shown: one side of a line that stayed, or a line from around the hunk. */
-  function plainLine(tokens: Token[], numbers: (number | null | undefined)[]) {
+  const chosen = (at: Place) => selected !== undefined && isAt(selected, at);
+
+  /** What chooses a line to comment on it. */
+  function choice(at: Place) {
     return (
-      <div className="line">
+      <input
+        type="radio"
+        name={hunk.id}
+        aria-label={t("review.comment", { line: at.line })}
+        checked={chosen(at)}
+        onChange={() => select(at)}
+        onClick={() => chosen(at) && select(undefined)}
+      />
+    );
+  }
+
+  /**
+   * One side of a line that stayed, or a line from around the hunk. With `at`, which is where the line is
+   * in the file now, it can be chosen to comment on it.
+   */
+  function plainLine(tokens: Token[], numbers: (number | null | undefined)[], at?: Place) {
+    const Tag = at && canComment ? "label" : "div";
+    return (
+      <Tag className="line">
+        {at && canComment && choice(at)}
         {numbers.map((number, i) => (
           <span key={i} className="number">
             {number}
@@ -162,14 +194,13 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
         ))}
         <span className="sign" />
         <Code tokens={tokens} />
-      </div>
+      </Tag>
     );
   }
 
   /** The comments on a line, and the field for a new one if the line is chosen. */
-  function notes(line?: Line) {
-    if (!line) return null;
-    const at = place(hunk, line);
+  function notes(at?: Place) {
+    if (!at) return null;
     return (
       <>
         {comments
@@ -177,7 +208,7 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
           .map((comment) => (
             <CommentNote key={comment.id} comment={comment} {...commentActions} />
           ))}
-        {canComment && line === selected && (
+        {chosen(at) && (
           <CommentField
             line={at.line}
             onSave={async (text) => (await onComment(at, text)) && select(undefined)}
@@ -189,29 +220,51 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
   }
 
   /** Lines from around the hunk. `start` is the first one's number after the task. */
-  function contextLines(tokens: Token[][], start: number, edge: { old?: number | null; new?: number | null }) {
+  function contextLines(
+    texts: string[],
+    tokens: Token[][],
+    start: number,
+    edge: { old?: number | null; new?: number | null },
+  ) {
     // The lines before the task are as far from the hunk's edge as the ones after it.
     const before = (now: number) => (edge.old && edge.new ? now - edge.new + edge.old : undefined);
     return tokens.map((line, i) => {
       const now = start + i;
-      if (!split) return <Fragment key={now}>{plainLine(line, [before(now), now])}</Fragment>;
+      const at = lineOf(hunk.file, now, texts[i]);
       return (
-        <div key={now} className="row">
-          {plainLine(line, [before(now)])}
-          {plainLine(line, [now])}
-        </div>
+        <Fragment key={now}>
+          {split ? (
+            <div className="row">
+              {plainLine(line, [before(now)])}
+              {plainLine(line, [now], at)}
+            </div>
+          ) : (
+            plainLine(line, [before(now), now], at)
+          )}
+          {notes(at)}
+        </Fragment>
       );
     });
   }
 
+  const whole = wholeOf(hunk.file);
+
   return (
     <div className="diff">
-      {showFile && (
+      {(showFile || (leads && canComment)) && (
         <div className="file">
-          {hunk.from && `${hunk.from} → `}
-          {hunk.file}
+          <span>
+            {showFile && hunk.from && `${hunk.from} → `}
+            {showFile && hunk.file}
+          </span>
+          {leads && canComment && (
+            <button type="button" className="small" onClick={() => select(chosen(whole) ? undefined : whole)}>
+              {t("review.commentFile")}
+            </button>
+          )}
         </div>
       )}
+      {leads && notes(whole)}
       {lines.length === 0 && <p className="muted">{t("review.noLines")}</p>}
       {error !== undefined && <ErrorMessage error={error} />}
       {canGoUp && (
@@ -220,7 +273,7 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
         </button>
       )}
       <div className={split ? "lines split" : "lines"}>
-        {contextLines(context.above, up + 1, first)}
+        {contextLines(above, context.above, up + 1, first)}
         {split
           ? rows(lines).map((row, i) => (
               <Fragment key={i}>
@@ -229,17 +282,17 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
                   {row.old !== row.new && (row.old ? changedLine(row.old, "old") : <div className="line none" />)}
                   {row.new ? changedLine(row.new, "new") : <div className="line none" />}
                 </div>
-                {row.old !== row.new && notes(row.old)}
-                {notes(row.new)}
+                {row.old !== row.new && row.old && notes(place(hunk, row.old))}
+                {row.new && notes(place(hunk, row.new))}
               </Fragment>
             ))
           : lines.map((line, i) => (
               <Fragment key={i}>
                 {changedLine(line)}
-                {notes(line)}
+                {notes(place(hunk, line))}
               </Fragment>
             ))}
-        {contextLines(context.below, (last.new ?? 0) + 1, last)}
+        {contextLines(below, context.below, (last.new ?? 0) + 1, last)}
       </div>
       {canGoDown && (
         <button type="button" className="small" onClick={() => more("below")}>

@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { openTask, type Task } from "../backend";
@@ -33,6 +33,12 @@ export default function TaskScreen({ task, sidebar, search, status }: Props) {
   const [view, setView] = useState<View>(task.status === "review" ? "review" : "conversation");
   const review = useReview(task, items);
   const editor = useEditor(task, review.refresh);
+  const opened = useRef(false);
+  useEffect(() => {
+    // The files may have changed while another view was open. The first time, the review is being read already.
+    if (opened.current && view === "review") review.refresh();
+    opened.current = true;
+  }, [view]);
   const { id } = task;
   const changed = [...new Set(review.hunks.map(({ file }) => file))];
   // The files are others after each turn and each save, and so is the snapshot.

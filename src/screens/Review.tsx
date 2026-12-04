@@ -28,7 +28,7 @@ interface Props {
 export default function Review({ task, items, review, onView, onOpenFile }: Props) {
   const { t } = useTranslation();
   const [sending, setSending] = useState(false);
-  const { data, working, error, setError, hunks, summary, changes, comments, outdated, isReviewed, shown, part } = review;
+  const { data, working, error, setError, hunks, summary, changes, outdated, isReviewed, shown, part } = review;
   const { id, status } = task;
   const { toSend } = review;
   const commentActions = {
@@ -43,10 +43,10 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
 
   async function requestChanges() {
     const instructions = toSend.map(({ file, line, removed, code, text, replies }) => {
-      const where = `${file}:${line}${removed ? ` (${t("review.removedLine")})` : ""}`;
+      const where = line === 0 ? file : `${file}:${line}${removed ? ` (${t("review.removedLine")})` : ""}`;
       // What the user said after the agent's answer goes with the comment that it is about.
       const more = replies.filter((reply) => !reply.agent && !reply.sent).map((reply) => reply.text);
-      return [where, `> ${code}`, text, ...more].join("\n");
+      return [where, ...(line === 0 ? [] : [`> ${code}`]), text, ...more].join("\n");
     });
     setSending(true);
     try {
@@ -146,7 +146,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
                 {outdated.map((comment) => (
                   <div key={comment.id}>
                     <code>
-                      {comment.file}:{comment.line} {comment.code.trim()}
+                      {comment.line === 0 ? comment.file : `${comment.file}:${comment.line} ${comment.code.trim()}`}
                     </code>
                     <CommentNote comment={comment} {...commentActions} />
                   </div>
@@ -160,7 +160,8 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               change={shown}
               reviewed={isReviewed(shown)}
               onReviewed={part ? undefined : (reviewed) => review.mark(shown, reviewed)}
-              canComment={review.current}
+              // A part's removed lines are numbered as they were before it, not before the task.
+              canComment={review.current && (part ? "new" : true)}
               onDiscard={
                 part || working || sending || !data?.snapshot
                   ? undefined
@@ -178,7 +179,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               onContext={
                 review.snapshot ? (file, from, to) => diffContext(id, review.snapshot!, file, from, to) : undefined
               }
-              comments={comments}
+              comments={part ? review.placed.filter((comment) => !comment.removed) : review.placed}
               onComment={review.comment}
               {...commentActions}
             />

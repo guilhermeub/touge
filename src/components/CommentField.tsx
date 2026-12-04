@@ -10,7 +10,8 @@ interface Props {
 export default function CommentField({ line, onSave, onCancel }: Props) {
   const { t } = useTranslation();
   const [text, setText] = useState("");
-  const label = t("review.comment", { line });
+  // Line 0 is the whole file.
+  const label = line === 0 ? t("review.commentFile") : t("review.comment", { line });
 
   function onSubmit(event: SubmitEvent) {
     event.preventDefault();

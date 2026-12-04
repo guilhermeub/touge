@@ -62,6 +62,7 @@ Touge starts from that problem.
 - [x] **M14: Undo.** Take a turn back from the task's files, or discard one change of the review, without asking the agent.
 - [x] **M15: Comments.** A review comment stays after it is sent, with the agent's answer under it, until the user resolves it.
 - [x] **M16: Context.** What the agent read, searched and ran before it made a change, and the files it changed with no recorded read.
+- [x] **M17: Review.** Comments on lines that the task left alone and on whole files, and a review that reads the files again when the user comes back to it.
 
 ## Running from source
 

@@ -14,8 +14,8 @@ interface Props extends CommentActions {
   onReviewed?: (reviewed: boolean) => void;
   /** Takes the change back from the files. Absent when that cannot be done now. */
   onDiscard?: () => void;
-  /** Whether lines can be commented on. */
-  canComment: boolean;
+  /** Whether lines can be commented on: all of them, or only the ones that the file has now. */
+  canComment: boolean | "new";
   onOpenFile: (path: string, line?: number) => void;
   /** Every hunk of the task, to know where the ones around a hunk are. */
   all: Hunk[];
@@ -92,7 +92,7 @@ export default function DiffPane({
       disabled: !onReviewed,
       run: () => onReviewed?.(!reviewed),
     },
-    { id: "comment", label: t("palette.comment"), shortcut: "c", disabled: !canComment, run: comment },
+    { id: "comment", label: t("palette.comment"), shortcut: "c", disabled: canComment === false, run: comment },
     { id: "discard-change", label: t("palette.discard"), disabled: !onDiscard, run: () => onDiscard?.() },
     {
       id: "diff-mode",
@@ -131,10 +131,11 @@ export default function DiffPane({
         </p>
       )}
       <div className="diff-scroll">
-        {hunks.map((hunk) => (
+        {hunks.map((hunk, i) => (
           <Diff
             key={hunk.id}
             hunk={hunk}
+            first={hunks.findIndex(({ file }) => file === hunk.file) === i}
             showFile={hunks.length > 1 || hunk.from !== null}
             split={split}
             canComment={canComment}
