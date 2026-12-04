@@ -87,6 +87,20 @@
     },
     "why": "Why: {{reason}}"
   },
+  "evidence": {
+    "title": "Evidence",
+    "plan": "Agent plan",
+    "steps": "What the agent did",
+    "noSteps": "No recorded step made this change.",
+    "allSteps_one": "All {{count}} step",
+    "allSteps_other": "All {{count}} steps",
+    "tests": "Tests",
+    "noTests": "The agent did not report any tests.",
+    "passed": "Passed, says the agent",
+    "failed": "Failed, says the agent",
+    "noRecord": "Touge has no record of this command.",
+    "notCovered": "Not covered"
+  },
   "delete": {
     "open": "Delete",
     "title": "Delete this task?",

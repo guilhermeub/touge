@@ -13,6 +13,7 @@ import {
 import ChangeCard from "../components/ChangeCard";
 import CommentNote from "../components/CommentNote";
 import ErrorMessage from "../components/ErrorMessage";
+import EvidencePanel from "../components/EvidencePanel";
 import TaskHeader, { type View } from "../components/TaskHeader";
 import Totals from "../components/Totals";
 import type { Item } from "../conversation";
@@ -57,6 +58,8 @@ export default function Review({ task, items, onView }: Props) {
   );
   const isReviewed = (change: Change) => change.hunks.every((hunk) => data?.reviewed.includes(hunk.id));
   const open = selected === undefined ? changes.find((change) => !isReviewed(change))?.id : selected;
+
+  const shown = changes.find((change) => change.id === open);
 
   async function mark(change: Change, reviewed: boolean) {
     const ids = change.hunks.map((hunk) => hunk.id);
@@ -135,48 +138,51 @@ export default function Review({ task, items, onView }: Props) {
           </span>
         )}
       </TaskHeader>
-      <div className="changes">
-        {error !== undefined && <ErrorMessage error={error} />}
-        {working && <p className="muted">{t("review.working")}</p>}
-        {data && changes.length === 0 && <p className="muted">{t("review.empty")}</p>}
-        {outdated.length > 0 && (
-          <section className="outdated">
-            <p>{t("review.outdated")}</p>
-            {outdated.map((comment) => (
-              <div key={comment.id}>
-                <code>
-                  {comment.file}:{comment.line} {comment.code.trim()}
-                </code>
-                <CommentNote comment={comment} onDelete={() => removeComments([comment])} />
-              </div>
-            ))}
-          </section>
-        )}
-        {changes.length > 0 && (
-          <h2>
-            {t(summary ? "review.byIntent" : "review.byStep")}{" "}
-            <span>
-              {summary && `${t("review.byRisk")} · `}
-              {t("review.progress", {
-                done: changes.filter(isReviewed).length,
-                total: changes.length,
-              })}
-            </span>
-          </h2>
-        )}
-        {changes.map((change) => (
-          <ChangeCard
-            key={change.id}
-            change={change}
-            reviewed={isReviewed(change)}
-            open={change.id === open}
-            onToggle={() => select(change.id === open ? null : change.id)}
-            onReviewed={(reviewed) => mark(change, reviewed)}
-            comments={comments}
-            onComment={comment}
-            onDeleteComment={(comment) => removeComments([comment])}
-          />
-        ))}
+      <div className="review-body">
+        <div className="changes">
+          {error !== undefined && <ErrorMessage error={error} />}
+          {working && <p className="muted">{t("review.working")}</p>}
+          {data && changes.length === 0 && <p className="muted">{t("review.empty")}</p>}
+          {outdated.length > 0 && (
+            <section className="outdated">
+              <p>{t("review.outdated")}</p>
+              {outdated.map((comment) => (
+                <div key={comment.id}>
+                  <code>
+                    {comment.file}:{comment.line} {comment.code.trim()}
+                  </code>
+                  <CommentNote comment={comment} onDelete={() => removeComments([comment])} />
+                </div>
+              ))}
+            </section>
+          )}
+          {changes.length > 0 && (
+            <h2>
+              {t(summary ? "review.byIntent" : "review.byStep")}{" "}
+              <span>
+                {summary && `${t("review.byRisk")} · `}
+                {t("review.progress", {
+                  done: changes.filter(isReviewed).length,
+                  total: changes.length,
+                })}
+              </span>
+            </h2>
+          )}
+          {changes.map((change) => (
+            <ChangeCard
+              key={change.id}
+              change={change}
+              reviewed={isReviewed(change)}
+              open={change.id === open}
+              onToggle={() => select(change.id === open ? null : change.id)}
+              onReviewed={(reviewed) => mark(change, reviewed)}
+              comments={comments}
+              onComment={comment}
+              onDeleteComment={(comment) => removeComments([comment])}
+            />
+          ))}
+        </div>
+        {shown && <EvidencePanel items={items} change={shown} />}
       </div>
     </main>
   );

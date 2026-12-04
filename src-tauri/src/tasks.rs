@@ -390,7 +390,7 @@ impl Inner {
                 task.status = Status::Running;
                 task.activity = None;
             }
-            Event::Text { .. } => {}
+            Event::Text { .. } | Event::Plan { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
             Event::Permission { id, tool, .. } => {
                 task.status = Status::Approval;

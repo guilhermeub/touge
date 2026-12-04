@@ -87,6 +87,20 @@
     },
     "why": "Por quê: {{reason}}"
   },
+  "evidence": {
+    "title": "Evidências",
+    "plan": "Plano do agente",
+    "steps": "O que o agente fez",
+    "noSteps": "Nenhum passo registrado fez esta mudança.",
+    "allSteps_one": "Todos os passos ({{count}})",
+    "allSteps_other": "Todos os passos ({{count}})",
+    "tests": "Testes",
+    "noTests": "O agente não informou nenhum teste.",
+    "passed": "Passou, segundo o agente",
+    "failed": "Falhou, segundo o agente",
+    "noRecord": "O Touge não tem registro deste comando.",
+    "notCovered": "Não coberto"
+  },
   "delete": {
     "open": "Excluir",
     "title": "Excluir esta tarefa?",

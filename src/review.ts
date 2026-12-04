@@ -1,4 +1,4 @@
-import type { Comment, Hunk, Line, Summary } from "./backend";
+import type { Comment, Hunk, Line, PlanStep, Summary } from "./backend";
 import type { Item, ToolItem } from "./conversation";
 
 /** Hunks that are reviewed together. */
@@ -22,6 +22,32 @@ export function describe({ tool }: ToolItem) {
 export function lastSummary(items: Item[]) {
   const item = items.findLast((item) => item.kind === "summary");
   return item?.summary ?? undefined;
+}
+
+/** The agent's last plan. Marks the steps it was at when it made `change`. */
+export function planOf(items: Item[], change: Change) {
+  const at = new Set<string>();
+  let plan: PlanStep[] = [];
+  for (const item of items) {
+    if (item.kind === "plan") plan = item.steps;
+    if (item.kind === "tool" && change.hunks.some(({ step }) => step === item.tool.id)) {
+      plan.filter(({ status }) => status === "in_progress").forEach(({ text }) => at.add(text));
+    }
+  }
+  return plan.map(({ text }) => ({ text, current: at.has(text) }));
+}
+
+/** The last tool call that ran `command`, maybe with others. */
+export const findCommand = (items: Item[], command: string) =>
+  toolItems(items).findLast(({ tool }) => {
+    const { command: ran } = (tool.input ?? {}) as { command?: unknown };
+    return command !== "" && typeof ran === "string" && ran.includes(command);
+  });
+
+/** The text that a tool call returned. */
+export function output({ tool }: ToolItem) {
+  const parts = (tool.content ?? []) as { content?: { text?: string } }[];
+  return parts.map((part) => part.content?.text ?? "").join("\n").trim();
 }
 
 /** Groups hunks by what the agent was trying to do, riskiest first. */

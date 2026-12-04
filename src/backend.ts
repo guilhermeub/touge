@@ -28,6 +28,11 @@ export interface Choice {
   kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
 }
 
+export interface PlanStep {
+  text: string;
+  status: "pending" | "in_progress" | "completed";
+}
+
 /** What the agent says about its own changes. */
 export interface Summary {
   changes: {
@@ -47,6 +52,7 @@ export type TaskEvent =
   | { type: "prompt"; text: string }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "tool"; tool: Tool }
+  | { type: "plan"; steps: PlanStep[] }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
   | { type: "answered"; id: string }
   | { type: "cancelled" }

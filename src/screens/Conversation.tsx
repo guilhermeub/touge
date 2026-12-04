@@ -5,7 +5,7 @@ import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
 import TaskHeader, { type View } from "../components/TaskHeader";
 import ToolCall from "../components/ToolCall";
-import type { Item } from "../conversation";
+import type { Evidence, Item } from "../conversation";
 
 interface Props {
   task: Task;
@@ -40,7 +40,7 @@ export default function Conversation({ task, items, onView }: Props) {
     if (last) send(last.text);
   }
 
-  function content(item: Exclude<Item, { kind: "summary" }>, isLast: boolean) {
+  function content(item: Exclude<Item, Evidence>, isLast: boolean) {
     switch (item.kind) {
       case "tool":
         return <ToolCall item={item} onAnswer={(request, option) => answerTask(id, request, option)} />;
@@ -68,7 +68,8 @@ export default function Conversation({ task, items, onView }: Props) {
       <div className="log" ref={log} onScroll={onScroll}>
         {items.map(
           (item, i) =>
-            item.kind !== "summary" && (
+            item.kind !== "summary" &&
+            item.kind !== "plan" && (
               <div key={i} className={`item ${item.kind}`}>
                 {content(item, i === items.length - 1)}
               </div>

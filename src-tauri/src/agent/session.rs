@@ -212,7 +212,7 @@ pub async fn run(
         .await?
 }
 
-/// Returns `None` for updates that M1 does not show.
+/// Returns `None` for updates that Touge does not show.
 fn translate(update: SessionUpdate) -> Option<Event> {
     match update {
         SessionUpdate::AgentMessageChunk(chunk) => match chunk.content {
@@ -227,6 +227,9 @@ fn translate(update: SessionUpdate) -> Option<Event> {
         }),
         SessionUpdate::ToolCallUpdate(update) => Some(Event::Tool {
             tool: update.into(),
+        }),
+        SessionUpdate::Plan(plan) => Some(Event::Plan {
+            steps: plan.entries.into_iter().map(Into::into).collect(),
         }),
         _ => None,
     }
