@@ -77,7 +77,7 @@ export default function Files({ task, review, editor, status, onView }: Props) {
               key={`${open.path}:${open.read}`}
               path={open.path}
               text={open.file.text}
-              line={open.line}
+              spot={open.spot}
               label={open.path}
               onChange={editor.change}
               onCursor={setCursor}

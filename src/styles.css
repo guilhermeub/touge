@@ -1768,3 +1768,110 @@ dialog.agents {
   gap: 6px;
   font-size: 12.5px;
 }
+
+/* The search in the task's files, in the sidebar. */
+
+.sidebar .hint {
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.find {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px 8px;
+}
+
+.find-field {
+  display: flex;
+  align-items: center;
+  margin: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--ground);
+}
+
+.find-field:focus-within {
+  border-color: var(--muted);
+}
+
+.find-field input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.find-field button.icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+}
+
+.find-field button.icon[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--bright);
+}
+
+.find label.check,
+.find > p,
+.find > .error {
+  margin: 0 8px;
+  font-size: 12px;
+}
+
+.find label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.find .folder {
+  font: 11.5px/1.4 var(--mono);
+}
+
+.find .folder-name {
+  flex: none;
+  gap: 8px;
+  color: var(--text);
+}
+
+.find .folder-name .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find .folder-name span:last-child {
+  color: var(--muted);
+}
+
+.find button.row {
+  min-height: 22px;
+  color: var(--secondary);
+}
+
+.find .row .number {
+  flex: none;
+  min-width: 24px;
+  color: var(--faint);
+  text-align: right;
+}
+
+.find .row .name {
+  white-space: pre;
+}
+
+.find mark {
+  border-radius: 2px;
+  background: var(--selected);
+  color: var(--bright);
+}

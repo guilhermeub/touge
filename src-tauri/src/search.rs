@@ -31,7 +31,8 @@ pub struct Query {
 pub struct Match {
     pub file: String,
     pub line: u32,
-    /// Where the first match of the line starts, in characters from 1.
+    /// Where the first match of the line starts, from 1, in the UTF-16 units
+    /// that the editor counts.
     pub column: u32,
     /// The line. A long one is cut after `MAX_LINE` characters.
     pub text: String,
@@ -111,7 +112,7 @@ fn parse(line: &str) -> Option<Match> {
     Some(Match {
         file: file.to_owned(),
         line: number.parse().ok()?,
-        column: before.chars().count() as u32 + 1,
+        column: before.encode_utf16().count() as u32 + 1,
         text: text.chars().take(MAX_LINE).collect(),
     })
 }
