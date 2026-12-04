@@ -1,6 +1,7 @@
 import { Bot } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCommands } from "../commands";
 import { type Agent, type AgentStatus, agents, checkAgent } from "../backend";
 import ErrorMessage from "./ErrorMessage";
 import IconButton from "./IconButton";
@@ -38,6 +39,8 @@ export default function Agents() {
       setError(e);
     }
   }
+
+  useCommands([{ id: "agents", label: t("agents.title"), run: open }]);
 
   function state(id: string) {
     const answer = id in answers ? answers[id] : undefined;

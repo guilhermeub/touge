@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Repo, type Task, watchTasks } from "../backend";
+import { type Command, useCommands } from "../commands";
 import ActivityBar from "../components/ActivityBar";
 import ErrorMessage from "../components/ErrorMessage";
 import Sidebar from "../components/Sidebar";
@@ -53,6 +54,14 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
     const next = rest[Math.min(tabs.findIndex((tab) => tab.id === id), rest.length - 1)];
     if (id === front) setFront(next?.id ?? null);
   }
+
+  const closeTab: Command[] = task
+    ? [{ id: "close-tab", label: t("tabs.close", { title: task.title }), run: () => close(task.id) }]
+    : [];
+  useCommands([
+    { id: "new-task", label: t("tasks.new"), shortcut: "mod+n", run: () => setFront(null) },
+    ...closeTab,
+  ]);
 
   return (
     <div className="screen">

@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, Play, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
+import { useCommands } from "../commands";
 import { useRun } from "../run";
 import { useStored } from "../stored";
 import ErrorMessage from "./ErrorMessage";
@@ -14,6 +15,7 @@ export default function BottomPanel({ task }: { task: Task }) {
   const { run, mine, running, busy, error, start, stop } = useRun(task);
   const [open, setOpen] = useStored("touge.panel.open", true);
   const panel = usePanel("bottom", 168, 80, 600);
+  useCommands([{ id: "panel", label: t("palette.togglePanel"), shortcut: "mod+j", run: () => setOpen(!open) }]);
   const Toggle = open ? ChevronDown : ChevronUp;
 
   return (

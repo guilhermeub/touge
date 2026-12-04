@@ -1,6 +1,7 @@
 import { SquareTerminal } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useCommands } from "../commands";
 import { repositoryCommands, setRepositoryCommands } from "../backend";
 import ErrorMessage from "./ErrorMessage";
 import IconButton from "./IconButton";
@@ -41,6 +42,8 @@ export default function RepositoryCommands() {
     }
     dialog.current?.showModal();
   }
+
+  useCommands([{ id: "repository-commands", label: t("commands.title"), run: open }]);
 
   async function save() {
     setError(undefined);

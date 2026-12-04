@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CommandsProvider } from "./commands";
 import { pickRepository, type Repo, reopenRepository } from "./backend";
 import Welcome from "./screens/Welcome";
 import Workspace from "./screens/Workspace";
@@ -22,9 +23,13 @@ export default function App() {
   }
 
   const pick = () => open(pickRepository);
-  return repo ? (
-    <Workspace key={repo.path} repo={repo} onOpen={pick} openError={error} />
-  ) : (
-    <Welcome onOpen={pick} error={error} />
+  return (
+    <CommandsProvider>
+      {repo ? (
+        <Workspace key={repo.path} repo={repo} onOpen={pick} openError={error} />
+      ) : (
+        <Welcome onOpen={pick} error={error} />
+      )}
+    </CommandsProvider>
   );
 }

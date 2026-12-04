@@ -6,6 +6,17 @@
   "titlebar": {
     "search": "Buscar tarefas, arquivos e comandos"
   },
+  "palette": {
+    "title": "Paleta de comandos",
+    "commands": "Comandos",
+    "empty": "Nada encontrado.",
+    "view": "Visão: {{view}}",
+    "language": "Idioma: {{language}}",
+    "toggleTasks": "Mostrar ou ocultar as tarefas",
+    "togglePanel": "Mostrar ou ocultar o painel de saída",
+    "run": "Executar o app da tarefa",
+    "stop": "Parar o app da tarefa"
+  },
   "shell": {
     "activity": "Barra de atividades",
     "status": "Barra de status"
