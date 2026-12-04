@@ -58,6 +58,7 @@ Touge starts from that problem.
 - [x] **M10: Attention.** Notifications, one list of what waits for the user in every task, and marks on tasks that changed unseen.
 - [x] **M11: Search.** Search in the open task's files, and create, rename and delete files from the file tree.
 - [x] **M12: Diff.** Unified and side-by-side diffs, the words that changed inside a line, and more of the file around a change.
+- [x] **M13: Timeline.** The turns of a task and the edits between them, and a review of only one of them or of what changed since the last request.
 
 ## Running from source
 
