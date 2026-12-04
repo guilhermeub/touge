@@ -45,3 +45,4 @@ The first version with installers. It is a pre-release: Touge works from end to 
 
 - The installers are not signed, so macOS and Windows warn before the first run. The README says how to open the app.
 - Touge has been built and used on macOS. On Windows and Linux it is built and tested by CI only.
+- On Windows, stopping an agent or a run command stops that process, and what it started may keep running.

@@ -18,6 +18,8 @@ use crate::error::{Error, Result};
 
 /// Kept in memory only. The end of a long output is what the user needs.
 const MAX_OUTPUT: usize = 200_000;
+// Only Unix has a group of processes to wait for.
+#[cfg_attr(not(unix), allow(dead_code))]
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(3);
 
 /// What the screen shows about the run.

@@ -13,6 +13,8 @@ use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 
 const STDERR_LINES: usize = 20;
+// Only Unix has a group of processes to wait for.
+#[cfg_attr(not(unix), allow(dead_code))]
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
 
 /// A running agent. The SDK's own `AcpAgent` cannot set a working directory.
