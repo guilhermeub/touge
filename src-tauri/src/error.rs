@@ -27,6 +27,10 @@ pub enum Error {
     /// A file of a task could not be read or saved. Holds its path and the reason.
     File(String),
     FileTooLarge,
+    /// A file with that name is already there.
+    FileExists,
+    /// The search pattern is not a regular expression. Holds git's message.
+    Pattern(String),
     /// The file is not text.
     FileBinary,
     /// The file changed after the editor read it.

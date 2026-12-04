@@ -5,6 +5,7 @@ import { keymap } from "@codemirror/view";
 import { basicSetup, EditorView } from "codemirror";
 import { useEffect, useRef } from "react";
 import { kinds, languageOf } from "../highlight";
+import type { Spot } from "../useEditor";
 
 const theme = EditorView.theme(
   {
@@ -39,15 +40,15 @@ interface Props {
   path: string;
   /** The text to start with. Later values are ignored: give a new `key` to start over. */
   text: string;
-  /** Goes to this line when it is set or changes. */
-  line?: number;
+  /** Goes there when it is set or changes. */
+  spot?: Spot;
   label: string;
   onChange: (text: string) => void;
   onCursor: (cursor: Cursor) => void;
 }
 
 /** A code editor for one file. */
-export default function Editor({ path, text, line, label, onChange, onCursor }: Props) {
+export default function Editor({ path, text, spot, label, onChange, onCursor }: Props) {
   const parent = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(undefined);
   const handlers = useRef({ onChange, onCursor });
@@ -84,11 +85,13 @@ export default function Editor({ path, text, line, label, onChange, onCursor }: 
 
   useEffect(() => {
     const editor = view.current;
-    if (!editor || line === undefined) return;
-    const at = editor.state.doc.line(Math.min(Math.max(line, 1), editor.state.doc.lines));
-    editor.dispatch({ selection: { anchor: at.from }, effects: EditorView.scrollIntoView(at.from, { y: "center" }) });
+    if (!editor || !spot) return;
+    const line = editor.state.doc.line(Math.min(Math.max(spot.line, 1), editor.state.doc.lines));
+    const anchor = Math.min(line.from + (spot.column ?? 1) - 1, line.to);
+    const head = Math.min(anchor + (spot.length ?? 0), line.to);
+    editor.dispatch({ selection: { anchor, head }, effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
     editor.focus();
-  }, [line]);
+  }, [spot]);
 
   return <div className="editor" ref={parent} />;
 }

@@ -1,10 +1,28 @@
 import { useEffect, useState } from "react";
-import { listFiles, type OpenFile, readFile, type Task, writeFile } from "./backend";
+import {
+  createFile,
+  deleteFile,
+  listFiles,
+  type OpenFile,
+  readFile,
+  renameFile,
+  type Task,
+  writeFile,
+} from "./backend";
+
+/** A place in a file's text: a line and, on it, what to select. */
+export interface Spot {
+  line: number;
+  /** Where the selection starts, from 1. Without it, the line's start. */
+  column?: number;
+  /** How many characters to select. */
+  length?: number;
+}
 
 /** Where to go in a file. */
 interface Place {
   path: string;
-  line?: number;
+  spot?: Spot;
 }
 
 interface Open extends Place {
@@ -33,12 +51,18 @@ export function useEditor(task: Task, onSaved: () => void) {
     listFiles(id).then(setFiles, setError);
   }, [id, working, saves]);
 
-  async function load({ path, line }: Place) {
+  /** Reads the files again, here and in the review, after the user changed them. */
+  function changed() {
+    setSaves((saves) => saves + 1);
+    onSaved();
+  }
+
+  async function load({ path, spot }: Place) {
     const read = (open?.read ?? 0) + 1;
     const isThis = (now?: Open) => now?.path === path && now.read === read;
     setDraft(undefined);
     setError(undefined);
-    setOpen({ path, line, read });
+    setOpen({ path, spot, read });
     try {
       const file = await readFile(id, path);
       setOpen((now) => (isThis(now) ? { ...now!, file } : now));
@@ -47,9 +71,9 @@ export function useEditor(task: Task, onSaved: () => void) {
     }
   }
 
-  /** Opens a file, at a line if one is given. Asks first if that loses changes. */
+  /** Opens a file, at a spot if one is given. Asks first if that loses changes. */
   function show(place: Place) {
-    if (place.path === open?.path && open.file) setOpen({ ...open, line: place.line });
+    if (place.path === open?.path && open.file) setOpen({ ...open, spot: place.spot && { ...place.spot } });
     else if (draft !== undefined) ask(place);
     else load(place);
   }
@@ -58,24 +82,51 @@ export function useEditor(task: Task, onSaved: () => void) {
     if (!open?.file || draft === undefined) return;
     try {
       const version = await writeFile(id, open.path, draft, open.file.version);
-      setOpen({ ...open, line: undefined, file: { text: draft, version } });
+      setOpen({ ...open, spot: undefined, file: { text: draft, version } });
       setDraft(undefined);
       setError(undefined);
-      setSaves((saves) => saves + 1);
-      onSaved();
+      changed();
     } catch (e) {
       setError(e);
     }
   }
 
+  /** Creates an empty file and opens it. */
+  async function create(path: string) {
+    await createFile(id, path);
+    changed();
+    show({ path });
+  }
+
+  /** Renames a file. If it is the open one, what the user typed into it stays. */
+  async function rename(from: string, to: string) {
+    await renameFile(id, from, to);
+    changed();
+    if (open?.path === from) setOpen({ ...open, path: to, spot: undefined });
+  }
+
+  async function remove(path: string) {
+    await deleteFile(id, path);
+    changed();
+    if (open?.path !== path) return;
+    setOpen(undefined);
+    setDraft(undefined);
+    setError(undefined);
+  }
+
   return {
     files,
     open,
+    /** What the editor starts with: the open file's text, or what the user typed over it. */
+    text: draft ?? open?.file?.text,
     dirty: draft !== undefined,
     error,
     asking,
     show,
     save,
+    create,
+    rename,
+    remove,
     change: (text: string) => setDraft(text === open?.file?.text ? undefined : text),
     /** Reads the open file again and drops what was typed. */
     reload: () => open && load({ path: open.path }),

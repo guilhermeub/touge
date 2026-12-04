@@ -4,12 +4,14 @@ import { useTranslation } from "react-i18next";
 import { openTask, type Task } from "../backend";
 import { useCommands } from "../commands";
 import ChangedFiles from "../components/ChangedFiles";
+import SearchPanel from "../components/SearchPanel";
 import { type View, views } from "../components/TaskBar";
 import { addEvents } from "../conversation";
 import { EvidenceProvider } from "../evidence";
 import { useRun } from "../run";
-import { useEditor } from "../useEditor";
+import { type Spot, useEditor } from "../useEditor";
 import { useReview } from "../useReview";
+import { useSearch } from "../useSearch";
 import Conversation from "./Conversation";
 import Files from "./Files";
 import Review from "./Review";
@@ -19,17 +21,22 @@ interface Props {
   task: Task;
   /** Where the sidebar shows the task's files. */
   sidebar: HTMLElement | null;
+  /** Where the sidebar shows the search in the task's files, and how often the user asked for it. */
+  search: { slot: HTMLElement | null; asked: number };
   /** Where the status bar shows what the view adds to it. */
   status: HTMLElement | null;
 }
 
 /** Shows one task. Needs a `key`, because it loads the task only once. */
-export default function TaskScreen({ task, sidebar, status }: Props) {
+export default function TaskScreen({ task, sidebar, search, status }: Props) {
   const [items, show] = useReducer(addEvents, []);
   const [view, setView] = useState<View>(task.status === "review" ? "review" : "conversation");
   const review = useReview(task, items);
   const editor = useEditor(task, review.refresh);
   const { id } = task;
+  const changed = [...new Set(review.hunks.map(({ file }) => file))];
+  // The files are others after each turn and each save, and so is the snapshot.
+  const found = useSearch(id, changed, review.data?.snapshot);
   const { t } = useTranslation();
   const run = useRun(task);
 
@@ -64,15 +71,15 @@ export default function TaskScreen({ task, sidebar, status }: Props) {
   }
 
   /** Shows a file in the editor. */
-  function openFile(path: string, line?: number) {
-    editor.show({ path, line });
+  function openFile(path: string, spot?: Spot) {
+    editor.show({ path, spot });
     setView("files");
   }
 
   function screen() {
     switch (view) {
       case "review":
-        return <Review task={task} items={items} review={review} onView={setView} onOpenFile={openFile} />;
+        return <Review task={task} items={items} review={review} onView={setView} onOpenFile={(path, line) => openFile(path, line === undefined ? undefined : { line })} />;
       case "conversation":
         return <Conversation task={task} items={items} onView={setView} />;
       case "files":
@@ -94,6 +101,7 @@ export default function TaskScreen({ task, sidebar, status }: Props) {
           />,
           sidebar,
         )}
+      {search.slot && createPortal(<SearchPanel search={found} asked={search.asked} onOpen={openFile} />, search.slot)}
       <EvidenceProvider task={task} items={items} snapshot={review.data?.snapshot} onTested={review.refresh}>
         {screen()}
       </EvidenceProvider>

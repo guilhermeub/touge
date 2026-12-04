@@ -4,7 +4,7 @@ import type { Hunk } from "../backend";
 import Totals from "./Totals";
 
 /** Groups `items` by `key`, in the order that the keys first appear. */
-function group<T>(items: T[], key: (item: T) => string) {
+export function group<T>(items: T[], key: (item: T) => string) {
   const groups = new Map<string, T[]>();
   for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
   return groups;

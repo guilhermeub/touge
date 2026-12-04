@@ -62,12 +62,12 @@ fn resolve(worktree: &Path, path: &str) -> Result<PathBuf> {
     }
     let root = worktree.canonicalize().map_err(|e| failed(path, e))?;
     let full = root.join(relative);
-    // The file may not exist yet, but its folder has to.
-    let target = if full.exists() {
-        &full
-    } else {
-        full.parent().ok_or_else(outside)?
-    };
+    // The file and its folders may not exist yet. What does exist says where
+    // the rest would be. `symlink_metadata`, so that a broken link counts.
+    let mut target = full.as_path();
+    while target.symlink_metadata().is_err() {
+        target = target.parent().ok_or_else(outside)?;
+    }
     let real = target.canonicalize().map_err(|e| failed(path, e))?;
     if !real.starts_with(&root) {
         return Err(outside());
@@ -98,6 +98,61 @@ pub fn write(worktree: &Path, path: &str, text: &str, read: &str) -> Result<Stri
     }
     std::fs::write(&full, text).map_err(|e| failed(path, e))?;
     Ok(version(text.as_bytes()))
+}
+
+/// Creates an empty file, and the folders it is in.
+pub fn create(worktree: &Path, path: &str) -> Result<()> {
+    let full = resolve(worktree, path)?;
+    if full.symlink_metadata().is_ok() {
+        return Err(Error::FileExists);
+    }
+    let folder = full.parent().expect("inside the worktree");
+    std::fs::create_dir_all(folder).map_err(|e| failed(path, e))?;
+    let created = std::fs::File::create_new(&full);
+    created.map(drop).map_err(|e| failed(path, e))
+}
+
+/// Gives a file another name, which can be in another folder.
+pub fn rename(worktree: &Path, from: &str, to: &str) -> Result<()> {
+    let old = resolve(worktree, from)?;
+    let new = resolve(worktree, to)?;
+    if !old.is_file() {
+        return Err(failed(from, "not a file"));
+    }
+    if new.symlink_metadata().is_ok() {
+        return Err(Error::FileExists);
+    }
+    let folder = new.parent().expect("inside the worktree");
+    std::fs::create_dir_all(folder).map_err(|e| failed(to, e))?;
+    std::fs::rename(&old, &new).map_err(|e| failed(from, e))?;
+    remove_empty_folders(worktree, &old);
+    Ok(())
+}
+
+/// Deletes a file. It does not go to the system's trash.
+pub fn delete(worktree: &Path, path: &str) -> Result<()> {
+    let full = resolve(worktree, path)?;
+    if !full.is_file() {
+        return Err(failed(path, "not a file"));
+    }
+    std::fs::remove_file(&full).map_err(|e| failed(path, e))?;
+    remove_empty_folders(worktree, &full);
+    Ok(())
+}
+
+/// Removes the folders that the file left empty. Git does not know folders.
+fn remove_empty_folders(worktree: &Path, file: &Path) {
+    let Ok(root) = worktree.canonicalize() else {
+        return;
+    };
+    let mut folder = file.parent();
+    // `remove_dir` fails on a folder with something in it.
+    while let Some(empty) = folder.filter(|folder| *folder != root && folder.starts_with(&root)) {
+        if std::fs::remove_dir(empty).is_err() {
+            break;
+        }
+        folder = empty.parent();
+    }
 }
 
 #[cfg(test)]
@@ -152,6 +207,55 @@ mod tests {
             );
         }
         assert_eq!(read(dir.path(), "a.txt").unwrap().text, "a");
+    }
+
+    #[test]
+    fn creates_renames_and_deletes_without_overwriting_or_leaving() {
+        let outside = tempfile::tempdir().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let exists = |path: &str| dir.path().join(path).exists();
+
+        create(dir.path(), "src/deep/new.rs").unwrap();
+        assert_eq!(read(dir.path(), "src/deep/new.rs").unwrap().text, "");
+        assert_eq!(
+            create(dir.path(), "src/deep/new.rs"),
+            Err(Error::FileExists)
+        );
+        // A folder is in the way.
+        assert_eq!(create(dir.path(), "src/deep"), Err(Error::FileExists));
+
+        create(dir.path(), "other.rs").unwrap();
+        rename(dir.path(), "src/deep/new.rs", "lib/moved.rs").unwrap();
+        assert!(exists("lib/moved.rs") && !exists("src"));
+        let taken = rename(dir.path(), "lib/moved.rs", "other.rs");
+        assert_eq!(taken, Err(Error::FileExists));
+        assert!(rename(dir.path(), "gone.rs", "x.rs").is_err());
+        assert!(rename(dir.path(), "lib", "lib2").is_err());
+
+        std::fs::create_dir(dir.path().join(".git")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
+        for path in ["../x", ".git/hooks/pre-commit", "link/x", "link/new/x", ""] {
+            assert!(
+                matches!(create(dir.path(), path), Err(Error::File(_))),
+                "{path}"
+            );
+            assert!(
+                matches!(rename(dir.path(), "other.rs", path), Err(Error::File(_))),
+                "{path}"
+            );
+            assert!(
+                matches!(delete(dir.path(), path), Err(Error::File(_))),
+                "{path}"
+            );
+        }
+        assert!(std::fs::read_dir(outside.path()).unwrap().next().is_none());
+        assert!(exists("other.rs"));
+
+        assert!(delete(dir.path(), "lib").is_err());
+        delete(dir.path(), "lib/moved.rs").unwrap();
+        assert!(!exists("lib") && dir.path().exists());
+        assert!(delete(dir.path(), "lib/moved.rs").is_err());
     }
 
     #[test]

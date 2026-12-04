@@ -280,6 +280,43 @@ export const readFile = (id: number, path: string) => invoke<OpenFile>("read_fil
 export const writeFile = (id: number, path: string, text: string, version: string) =>
   invoke<string>("write_file", { id, path, text, version });
 
+/** What to look for in a task's files. */
+export interface Query {
+  text: string;
+  matchCase: boolean;
+  wholeWord: boolean;
+  /** Whether `text` is a regular expression. */
+  regex: boolean;
+  /** Searches only these files, if given. */
+  files?: string[];
+}
+
+/** A line that matches. */
+export interface Match {
+  file: string;
+  line: number;
+  /** Where the line's first match starts, from 1. */
+  column: number;
+  /** The line. A long one comes cut. */
+  text: string;
+}
+
+export interface Found {
+  matches: Match[];
+  /** Whether there may be more matches than these. */
+  more: boolean;
+}
+
+/** Searches the files of a task that git tracks or would track. */
+export const searchFiles = (id: number, query: Query) => invoke<Found>("search_files", { id, query });
+
+/** Creates an empty file, and the folders on the way to it. */
+export const createFile = (id: number, path: string) => invoke<void>("create_file", { id, path });
+
+export const renameFile = (id: number, from: string, to: string) => invoke<void>("rename_file", { id, from, to });
+
+export const deleteFile = (id: number, path: string) => invoke<void>("delete_file", { id, path });
+
 /** What a task's terminal tells the screen. */
 export type TerminalEvent = { type: "output"; text: string } | { type: "exited" };
 

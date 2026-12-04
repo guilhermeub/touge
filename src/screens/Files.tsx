@@ -6,6 +6,7 @@ import { printShortcut, useCommands } from "../commands";
 import BottomPanel from "../components/BottomPanel";
 import Editor, { type Cursor } from "../components/Editor";
 import ErrorMessage from "../components/ErrorMessage";
+import FileAction, { type Action } from "../components/FileAction";
 import FileTree from "../components/FileTree";
 import TaskBar, { type View } from "../components/TaskBar";
 import { languageOf } from "../highlight";
@@ -26,6 +27,7 @@ export default function Files({ task, review, editor, status, onView }: Props) {
   const { t } = useTranslation();
   const confirm = useRef<HTMLDialogElement>(null);
   const [cursor, setCursor] = useState<Cursor>();
+  const [action, setAction] = useState<Action>();
   const { open, dirty, asking } = editor;
 
   useCommands([{ id: "save", label: t("editor.save"), shortcut: "mod+s", disabled: !dirty, run: editor.save }]);
@@ -54,6 +56,10 @@ export default function Files({ task, review, editor, status, onView }: Props) {
           hunks={review.hunks}
           selected={open?.path}
           onSelect={(path) => editor.show({ path })}
+          // A new file starts in the folder of the open one.
+          onCreate={() => setAction({ kind: "create", folder: open?.path.slice(0, open.path.lastIndexOf("/") + 1) ?? "" })}
+          onRename={(path) => setAction({ kind: "rename", path })}
+          onDelete={(path) => setAction({ kind: "delete", path })}
         />
         <div className="center">
           {open && (
@@ -76,8 +82,8 @@ export default function Files({ task, review, editor, status, onView }: Props) {
             <Editor
               key={`${open.path}:${open.read}`}
               path={open.path}
-              text={open.file.text}
-              line={open.line}
+              text={editor.text ?? open.file.text}
+              spot={open.spot}
               label={open.path}
               onChange={editor.change}
               onCursor={setCursor}
@@ -104,6 +110,9 @@ export default function Files({ task, review, editor, status, onView }: Props) {
           </>,
           status,
         )}
+      {action && (
+        <FileAction key={JSON.stringify(action)} action={action} editor={editor} onClose={() => setAction(undefined)} />
+      )}
       <dialog ref={confirm} aria-labelledby="discard-title" onClose={editor.keep}>
         <h2 id="discard-title">{t("editor.discardTitle")}</h2>
         <p>{t("editor.discardText", { file: open?.path })}</p>

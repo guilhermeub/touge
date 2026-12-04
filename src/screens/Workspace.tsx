@@ -6,7 +6,7 @@ import { useAttention } from "../attention";
 import ActivityBar from "../components/ActivityBar";
 import Attention from "../components/Attention";
 import ErrorMessage from "../components/ErrorMessage";
-import Sidebar from "../components/Sidebar";
+import Sidebar, { type Panel } from "../components/Sidebar";
 import StatusBar from "../components/StatusBar";
 import { inGroup, useDoing } from "../components/TaskList";
 import TaskTabs from "../components/TaskTabs";
@@ -33,7 +33,11 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const [error, setError] = useState<unknown>();
   const [files, setFiles] = useState<HTMLElement | null>(null);
   const [status, setStatus] = useState<HTMLElement | null>(null);
+  const [search, setSearch] = useState<HTMLElement | null>(null);
   const [sidebar, showSidebar] = useStored("touge.sidebar", true);
+  const [panel, setPanel] = useStored<Panel>("touge.sidebar.panel", "tasks");
+  /** Counts the times that the user asked to search. */
+  const [asked, setAsked] = useState(0);
   // A stored tab may be of a task that was deleted since.
   const tabs = opened.flatMap((id) => tasks.find((task) => task.id === id) ?? []);
   const task = tabs.find(({ id }) => id === front);
@@ -56,6 +60,13 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
     // The tab that takes the closed one's place comes to the front.
     const next = rest[Math.min(tabs.findIndex((tab) => tab.id === id), rest.length - 1)];
     if (id === front) setFront(next?.id ?? null);
+  }
+
+  /** Shows a panel in the sidebar, or hides the sidebar when there is none. */
+  function showPanel(next?: Panel) {
+    showSidebar(next !== undefined);
+    if (next) setPanel(next);
+    if (next === "search") setAsked(asked + 1);
   }
 
   const attention = useAttention(repo.path, tasks, selected, select);
@@ -99,21 +110,26 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
         </div>
       )}
       <div className="workspace">
-        <ActivityBar tasks={{ shown: sidebar, onToggle: () => showSidebar(!sidebar) }} onOpen={onOpen} />
+        <ActivityBar
+          sidebar={{ shown: sidebar ? panel : undefined, onShow: showPanel, onToggle: () => showSidebar(!sidebar) }}
+          onOpen={onOpen}
+        />
         {sidebar && (
           <Sidebar
+            panel={panel}
             tasks={tasks}
             unseen={attention.unseen}
             selected={selected}
             onSelect={select}
             onNew={() => setFront(null)}
             filesRef={setFiles}
+            searchRef={setSearch}
           />
         )}
         <div className="main">
           <TaskTabs tasks={tabs} unseen={attention.unseen} selected={selected} onSelect={setFront} onClose={close} />
           <RunProvider>
-            {task ? <TaskScreen key={task.id} task={task} sidebar={files} status={status} /> : <NewTask onCreated={select} />}
+            {task ? <TaskScreen key={task.id} task={task} sidebar={files} search={{ slot: search, asked }} status={status} /> : <NewTask onCreated={select} />}
           </RunProvider>
         </div>
       </div>

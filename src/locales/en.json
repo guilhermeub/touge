@@ -12,7 +12,6 @@
     "empty": "Nothing found.",
     "view": "View: {{view}}",
     "language": "Language: {{language}}",
-    "toggleTasks": "Show or hide the tasks",
     "togglePanel": "Show or hide the output panel",
     "run": "Run the task's app",
     "stop": "Stop the task's app",
@@ -21,7 +20,9 @@
     "comment": "Comment on a line",
     "terminal": "Show the terminal",
     "tests": "Run the task's tests",
-    "stopTests": "Stop the task's tests"
+    "stopTests": "Stop the task's tests",
+    "toggleSidebar": "Show or hide the sidebar",
+    "search": "Search the task's files"
   },
   "hints": {
     "move": "next, previous",
@@ -131,7 +132,33 @@
     "run": "Run"
   },
   "files": {
-    "changed": "Changed files"
+    "changed": "Changed files",
+    "new": "New file",
+    "createTitle": "New file",
+    "createConfirm": "Create file",
+    "path": "Path, from the task's folder",
+    "cancel": "Cancel",
+    "rename": "Rename {{file}}",
+    "renameTitle": "Rename or move this file",
+    "renameConfirm": "Rename",
+    "delete": "Delete {{file}}",
+    "deleteTitle": "Delete this file?",
+    "deleteWarning": "It is deleted from the task's folder and does not go to the trash. What was not committed is lost.",
+    "keep": "Keep file",
+    "deleteConfirm": "Delete file"
+  },
+  "search": {
+    "label": "Search",
+    "placeholder": "Search the task's files",
+    "matchCase": "Match case",
+    "wholeWord": "Match whole word",
+    "regex": "Use a regular expression",
+    "changed": "Only what the task changed",
+    "lines_one": "{{count}} line",
+    "lines_other": "{{count}} lines",
+    "empty": "Nothing found.",
+    "more": "There may be more: narrow the search to see them.",
+    "noTask": "Open a task to search its files."
   },
   "editor": {
     "save": "Save",
@@ -296,11 +323,11 @@
     "restart": "Start again"
   },
   "resize": {
-    "tasks": "Resize the tasks",
     "changes": "Resize the changes",
     "evidence": "Resize the evidence",
     "panel": "Resize the panel",
-    "files": "Resize the files"
+    "files": "Resize the files",
+    "sidebar": "Resize the sidebar"
   },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
@@ -325,6 +352,8 @@
     "terminal": "The terminal did not work.",
     "noTerminal": "This task has no terminal open.",
     "noTestCommand": "This repository has no test command. Set one in Commands.",
-    "notification": "The system refused the notification."
+    "notification": "The system refused the notification.",
+    "fileExists": "There already is a file with this name.",
+    "pattern": "This regular expression is not valid."
   }
 }

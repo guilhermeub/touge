@@ -12,7 +12,6 @@
     "empty": "Nada encontrado.",
     "view": "Visão: {{view}}",
     "language": "Idioma: {{language}}",
-    "toggleTasks": "Mostrar ou ocultar as tarefas",
     "togglePanel": "Mostrar ou ocultar o painel de saída",
     "run": "Executar o app da tarefa",
     "stop": "Parar o app da tarefa",
@@ -21,7 +20,9 @@
     "comment": "Comentar uma linha",
     "terminal": "Mostrar o terminal",
     "tests": "Rodar os testes da tarefa",
-    "stopTests": "Parar os testes da tarefa"
+    "stopTests": "Parar os testes da tarefa",
+    "toggleSidebar": "Mostrar ou esconder a barra lateral",
+    "search": "Buscar nos arquivos da tarefa"
   },
   "hints": {
     "move": "próxima, anterior",
@@ -131,7 +132,33 @@
     "run": "Execução"
   },
   "files": {
-    "changed": "Arquivos alterados"
+    "changed": "Arquivos alterados",
+    "new": "Novo arquivo",
+    "createTitle": "Novo arquivo",
+    "createConfirm": "Criar arquivo",
+    "path": "Caminho, a partir da pasta da tarefa",
+    "cancel": "Cancelar",
+    "rename": "Renomear {{file}}",
+    "renameTitle": "Renomear ou mover este arquivo",
+    "renameConfirm": "Renomear",
+    "delete": "Excluir {{file}}",
+    "deleteTitle": "Excluir este arquivo?",
+    "deleteWarning": "Ele é excluído da pasta da tarefa e não vai para a lixeira. O que não foi commitado se perde.",
+    "keep": "Manter arquivo",
+    "deleteConfirm": "Excluir arquivo"
+  },
+  "search": {
+    "label": "Busca",
+    "placeholder": "Buscar nos arquivos da tarefa",
+    "matchCase": "Diferenciar maiúsculas de minúsculas",
+    "wholeWord": "Só a palavra inteira",
+    "regex": "Usar expressão regular",
+    "changed": "Só o que a tarefa mudou",
+    "lines_one": "{{count}} linha",
+    "lines_other": "{{count}} linhas",
+    "empty": "Nada encontrado.",
+    "more": "Pode haver mais: refine a busca para ver.",
+    "noTask": "Abra uma tarefa para buscar nos arquivos dela."
   },
   "editor": {
     "save": "Salvar",
@@ -296,11 +323,11 @@
     "restart": "Iniciar de novo"
   },
   "resize": {
-    "tasks": "Redimensionar as tarefas",
     "changes": "Redimensionar as mudanças",
     "evidence": "Redimensionar as evidências",
     "panel": "Redimensionar o painel",
-    "files": "Redimensionar os arquivos"
+    "files": "Redimensionar os arquivos",
+    "sidebar": "Redimensionar a barra lateral"
   },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
@@ -325,6 +352,8 @@
     "terminal": "O terminal não funcionou.",
     "noTerminal": "Esta tarefa não tem um terminal aberto.",
     "noTestCommand": "Este repositório não tem comando de teste. Defina um em Comandos.",
-    "notification": "O sistema recusou a notificação."
+    "notification": "O sistema recusou a notificação.",
+    "fileExists": "Já existe um arquivo com esse nome.",
+    "pattern": "Essa expressão regular não é válida."
   }
 }
