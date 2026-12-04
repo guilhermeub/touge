@@ -2,7 +2,7 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
-## 0.1.0 (not released yet)
+## 0.1.0 (2026-12-04)
 
 The first version with installers. It is a pre-release: Touge works from end to end, and it has been used on few repositories and with few agents.
 
