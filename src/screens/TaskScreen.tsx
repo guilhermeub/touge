@@ -94,7 +94,7 @@ export default function TaskScreen({ task, sidebar, status }: Props) {
           />,
           sidebar,
         )}
-      <EvidenceProvider task={task} items={items} snapshot={review.data?.snapshot}>
+      <EvidenceProvider task={task} items={items} snapshot={review.data?.snapshot} onTested={review.refresh}>
         {screen()}
       </EvidenceProvider>
     </>

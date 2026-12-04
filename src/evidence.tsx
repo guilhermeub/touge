@@ -28,11 +28,13 @@ interface Props {
   items: Item[];
   /** The task's files now, as the review knows them. Absent until it does. */
   snapshot: string | null | undefined;
+  /** Called when the tests end. They may have tested files that the review has not seen. */
+  onTested: () => void;
   children: ReactNode;
 }
 
 /** Watches the task's tests, for every view that shows them, and holds what the agent did. */
-export function EvidenceProvider({ task, items, snapshot, children }: Props) {
+export function EvidenceProvider({ task, items, snapshot, onTested, children }: Props) {
   const [test, show] = useReducer(update, null);
   const [problem, setProblem] = useState<unknown>();
   const { id } = task;
@@ -44,6 +46,12 @@ export function EvidenceProvider({ task, items, snapshot, children }: Props) {
       current = false;
     };
   }, [id]);
+
+  const endedAt = test?.endedAt;
+  useEffect(() => {
+    if (endedAt) onTested();
+    // Only when a run ends.
+  }, [endedAt]);
 
   let verdict: Verdict = test?.status ?? "none";
   const decided = verdict === "passed" || verdict === "failed";

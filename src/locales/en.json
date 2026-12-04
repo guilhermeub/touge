@@ -171,7 +171,16 @@
     "passed": "Passed, says the agent",
     "failed": "Failed, says the agent",
     "noRecord": "Touge has no record of this command.",
-    "notCovered": "Not covered"
+    "notCovered": "Not covered",
+    "output": "Output",
+    "checked": {
+      "none": "Touge has not run the tests.",
+      "running": "Touge is running the tests.",
+      "passed": "Passed, checked by Touge",
+      "failed": "Failed, checked by Touge",
+      "stale": "Out of date: the files changed after Touge ran the tests.",
+      "stopped": "The tests were stopped before they ended."
+    }
   },
   "ship": {
     "approve": "Approve",
@@ -191,7 +200,12 @@
     "pushed": "Pull request: Touge commits the same way and pushes {{branch}}, which updates the open pull request.",
     "openPullRequest": "Open pull request",
     "updatePullRequest": "Update pull request",
-    "show": "Open in browser"
+    "show": "Open in browser",
+    "tests": {
+      "failed": "The tests failed when Touge ran them.",
+      "stale": "The files changed after Touge ran the tests.",
+      "running": "The tests are still running."
+    }
   },
   "delete": {
     "open": "Delete",
@@ -241,7 +255,11 @@
       "failed": "Failed",
       "stale": "Out of date",
       "stopped": "Stopped"
-    }
+    },
+    "again": "Run again"
+  },
+  "log": {
+    "empty": "The agent has not used any tool yet."
   },
   "panel": {
     "output": "Output",
@@ -249,7 +267,8 @@
     "show": "Show the panel",
     "label": "Panel",
     "terminal": "Terminal",
-    "tests": "Tests"
+    "tests": "Tests",
+    "log": "Agent log"
   },
   "terminal": {
     "ended": "The shell ended.",

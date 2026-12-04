@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { printShortcut, useCommands } from "../commands";
+import { useTests } from "../evidence";
 import { type Approval, approveTask, openPullRequest, resolveTask, type Review, type Task } from "../backend";
 import ErrorMessage from "./ErrorMessage";
 
@@ -28,6 +29,8 @@ export default function Approve(props: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const { verdict } = useTests();
+  const doubt = verdict === "failed" || verdict === "stale" || verdict === "running";
   const { snapshot, target, conflicts = [] } = review ?? {};
   const ready = !disabled && !!snapshot && !!target && review!.hunks.length > 0;
 
@@ -101,6 +104,7 @@ export default function Approve(props: Props) {
             <p>{t("ship.merge", { branch: task.branch, target })}</p>
             <p>{t(hasPullRequest ? "ship.pushed" : "ship.pullRequest", { branch: task.branch, target })}</p>
             {unreviewed > 0 && <p className="warning">{t("ship.unreviewed", { count: unreviewed })}</p>}
+            {doubt && <p className="warning">{t(`ship.tests.${verdict}`)}</p>}
             <label>
               {t("ship.message")}
               <textarea rows={5} value={text} onChange={(event) => setText(event.target.value)} />

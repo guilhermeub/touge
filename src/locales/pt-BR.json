@@ -171,7 +171,16 @@
     "passed": "Passou, segundo o agente",
     "failed": "Falhou, segundo o agente",
     "noRecord": "O Touge não tem registro deste comando.",
-    "notCovered": "Não coberto"
+    "notCovered": "Não coberto",
+    "output": "Saída",
+    "checked": {
+      "none": "O Touge ainda não rodou os testes.",
+      "running": "O Touge está rodando os testes.",
+      "passed": "Passou, verificado pelo Touge",
+      "failed": "Falhou, verificado pelo Touge",
+      "stale": "Desatualizado: os arquivos mudaram depois que o Touge rodou os testes.",
+      "stopped": "Os testes foram parados antes de terminar."
+    }
   },
   "ship": {
     "approve": "Aprovar",
@@ -191,7 +200,12 @@
     "pushed": "Pull request: o Touge faz o mesmo commit e envia {{branch}}, o que atualiza o pull request aberto.",
     "openPullRequest": "Abrir pull request",
     "updatePullRequest": "Atualizar pull request",
-    "show": "Abrir no navegador"
+    "show": "Abrir no navegador",
+    "tests": {
+      "failed": "Os testes falharam quando o Touge os rodou.",
+      "stale": "Os arquivos mudaram depois que o Touge rodou os testes.",
+      "running": "Os testes ainda estão rodando."
+    }
   },
   "delete": {
     "open": "Excluir",
@@ -241,7 +255,11 @@
       "failed": "Falhou",
       "stale": "Desatualizado",
       "stopped": "Parado"
-    }
+    },
+    "again": "Rodar de novo"
+  },
+  "log": {
+    "empty": "O agente ainda não usou nenhuma ferramenta."
   },
   "panel": {
     "output": "Saída",
@@ -249,7 +267,8 @@
     "show": "Mostrar o painel",
     "label": "Painel",
     "terminal": "Terminal",
-    "tests": "Testes"
+    "tests": "Testes",
+    "log": "Log do agente"
   },
   "terminal": {
     "ended": "O shell terminou.",

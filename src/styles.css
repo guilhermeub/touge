@@ -1408,6 +1408,25 @@ button.change[aria-current="true"] {
   color: var(--added);
 }
 
+.test.none > b,
+.test.running > b,
+.test.stopped > b {
+  color: var(--muted);
+}
+
+.test.stale > b {
+  color: var(--attention);
+}
+
+.test > button {
+  align-self: flex-start;
+}
+
+.agent-log {
+  overflow-y: auto;
+  gap: 2px;
+}
+
 .log {
   flex: 1;
   overflow-y: auto;
