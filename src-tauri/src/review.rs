@@ -5,8 +5,11 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::repo::git;
+use crate::error::{Error, Result};
+use crate::repo::{git, try_git};
+
+/// The most lines of a file that are read at once to show around a hunk.
+const MAX_CONTEXT: u32 = 200;
 
 /// A snapshot of the task's files and the tool call that led to it, if any.
 pub struct Change {
@@ -65,6 +68,33 @@ pub struct Line {
     pub old: Option<u32>,
     pub new: Option<u32>,
     pub text: String,
+}
+
+/// Some lines of a file, as a snapshot has them.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Context {
+    pub lines: Vec<String>,
+    /// Whether the file goes on after these lines.
+    pub more: bool,
+}
+
+/// The lines `from` to `to` of a file in a snapshot, counted from 1. This is
+/// what the diff leaves out around a hunk.
+pub fn context(repo: &Path, snapshot: &str, file: &str, from: u32, to: u32) -> Result<Context> {
+    let to = to.min(from.saturating_add(MAX_CONTEXT - 1));
+    let output = try_git(repo, &["cat-file", "blob", &format!("{snapshot}:{file}")])?;
+    if !output.status.success() {
+        let message = String::from_utf8_lossy(&output.stderr);
+        return Err(Error::Git(message.trim().to_owned()));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut rest = text.lines().skip(from.saturating_sub(1) as usize);
+    let count = (to + 1).saturating_sub(from.max(1)) as usize;
+    let lines = rest.by_ref().take(count).map(str::to_owned).collect();
+    Ok(Context {
+        lines,
+        more: rest.next().is_some(),
+    })
 }
 
 /// Where the task's branch left the repository's current branch. This moves when
@@ -347,6 +377,20 @@ mod tests {
             ]
         );
         assert_eq!(hunks[5].from.as_deref(), Some("old é.txt"));
+
+        let last = &changes.last().unwrap().snapshot;
+        let read = |from, to| context(&repo.path, last, "n.txt", from, to).unwrap();
+        assert_eq!(
+            (read(1, 3).lines, read(1, 3).more),
+            (vec!["1".to_owned(), "TWO".into(), "3".into()], true)
+        );
+        assert_eq!(
+            (read(38, 60).lines, read(38, 60).more),
+            (vec!["38".to_owned(), "39".into()], false)
+        );
+        assert_eq!(read(1, 1000).lines.len(), 39);
+        assert!(read(50, 60).lines.is_empty());
+        assert!(context(&repo.path, last, "gone.txt", 1, 3).is_err());
         let line = |old, new, text: &str| Line {
             old,
             new,

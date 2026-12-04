@@ -151,6 +151,19 @@ async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Review> {
     tasks.review(id).await
 }
 
+/// Returns lines of a file that the diff does not show, around one of its hunks.
+#[tauri::command]
+async fn diff_context(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    snapshot: String,
+    file: String,
+    from: u32,
+    to: u32,
+) -> Result<review::Context> {
+    tasks.context(id, &snapshot, &file, from, to).await
+}
+
 #[tauri::command]
 async fn set_reviewed(
     tasks: State<'_, Tasks>,
@@ -500,6 +513,7 @@ pub fn run() {
             cancel_task,
             answer_task,
             review_task,
+            diff_context,
             list_files,
             read_file,
             write_file,
