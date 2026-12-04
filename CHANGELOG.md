@@ -2,7 +2,7 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
-## 0.1.1 (not released yet)
+## 0.1.1 (2026-12-04)
 
 Touge on Windows and Linux. Nobody has used it there yet: this version fixes what the code and the tests could show.
 
