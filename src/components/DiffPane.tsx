@@ -1,8 +1,10 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { Context, Hunk } from "../backend";
 import { useCommands } from "../commands";
 import { type Change, count } from "../review";
-import Diff, { type CommentActions } from "./Diff";
+import { useStored } from "../stored";
+import Diff, { type Around, type CommentActions } from "./Diff";
 import Totals from "./Totals";
 
 interface Props extends CommentActions {
@@ -10,14 +12,54 @@ interface Props extends CommentActions {
   reviewed: boolean;
   onReviewed: (reviewed: boolean) => void;
   onOpenFile: (path: string, line?: number) => void;
+  /** Every hunk of the task, to know where the ones around a hunk are. */
+  all: Hunk[];
+  /** Reads lines of a file as it is after the task. Absent when that cannot be done. */
+  onContext?: (file: string, from: number, to: number) => Promise<Context>;
 }
 
+/** Narrower than this, two columns of code are too short to read. */
+const SPLIT_WIDTH = 560;
+
+const firstLine = (hunk: Hunk) => hunk.lines.find((line) => line.new !== null)?.new ?? 0;
+const lastLine = (hunk: Hunk) => hunk.lines.findLast((line) => line.new !== null)?.new ?? 0;
+
 /** One change: why the agent made it, and its lines. */
-export default function DiffPane({ change, reviewed, onReviewed, onOpenFile, ...commentActions }: Props) {
+export default function DiffPane({
+  change,
+  reviewed,
+  onReviewed,
+  onOpenFile,
+  all,
+  onContext,
+  ...commentActions
+}: Props) {
   const { t } = useTranslation();
   const { hunks } = change;
   const { files } = count(hunks);
   const pane = useRef<HTMLElement>(null);
+  const [mode, setMode] = useStored<"unified" | "split">("touge.diff", "unified");
+  const [wide, setWide] = useState(true);
+  const split = mode === "split" && wide;
+
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= SPLIT_WIDTH));
+    observer.observe(pane.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  /** Where the file's other hunks end and start around this one. */
+  function around(hunk: Hunk): Around | undefined {
+    if (!onContext) return undefined;
+    const others = all.filter((other) => other.file === hunk.file && other.id !== hunk.id && firstLine(other) > 0);
+    const before = others.filter((other) => firstLine(other) > lastLine(hunk)).map(firstLine);
+    const after = others.filter((other) => lastLine(other) < firstLine(hunk)).map(lastLine);
+    return {
+      after: Math.max(0, ...after),
+      before: before.length > 0 ? Math.min(...before) : undefined,
+      load: (from, to) => onContext(hunk.file, from, to),
+    };
+  }
   const field = () => pane.current?.querySelector<HTMLInputElement>("form.comment input");
 
   /** Goes to the comment of the chosen line. Without one, the first line is chosen. */
@@ -43,6 +85,11 @@ export default function DiffPane({ change, reviewed, onReviewed, onOpenFile, ...
       run: () => onReviewed(!reviewed),
     },
     { id: "comment", label: t("palette.comment"), shortcut: "c", run: comment },
+    {
+      id: "diff-mode",
+      label: t(mode === "split" ? "palette.unified" : "palette.split"),
+      run: () => setMode(mode === "split" ? "unified" : "split"),
+    },
   ]);
 
   return (
@@ -51,6 +98,13 @@ export default function DiffPane({ change, reviewed, onReviewed, onOpenFile, ...
         <code>{files === 1 ? hunks[0].file : t("review.files", { count: files })}</code>
         <Totals hunks={hunks} />
         <div className="spacer" />
+        <div className="views" title={wide ? undefined : t("review.narrow")}>
+          {(["unified", "split"] as const).map((name) => (
+            <button key={name} type="button" aria-pressed={name === mode} onClick={() => setMode(name)}>
+              {t(`review.${name}`)}
+            </button>
+          ))}
+        </div>
         <button type="button" className="small" onClick={openFile}>
           {t("editor.open")}
         </button>
@@ -66,7 +120,14 @@ export default function DiffPane({ change, reviewed, onReviewed, onOpenFile, ...
       )}
       <div className="diff-scroll">
         {hunks.map((hunk) => (
-          <Diff key={hunk.id} hunk={hunk} showFile={hunks.length > 1 || hunk.from !== null} {...commentActions} />
+          <Diff
+            key={hunk.id}
+            hunk={hunk}
+            showFile={hunks.length > 1 || hunk.from !== null}
+            split={split}
+            around={around(hunk)}
+            {...commentActions}
+          />
         ))}
       </div>
     </section>

@@ -13,10 +13,13 @@ export type Range = [from: number, to: number];
 const MAX_WORDS = 200;
 /** Two lines with less in common than this are not the same line changed, but two lines. */
 const ALIKE = 0.4;
+/** With more removed lines times added lines than this, they pair up in order without being compared. */
+const MAX_PAIRS = 400;
 
 /**
  * Puts the lines of a hunk side by side. A line that stayed is on both sides.
- * Removed lines pair up, in order, with the added lines that follow them.
+ * A removed line is next to the added line that looks like it changed into,
+ * and the lines between such pairs are next to each other in order.
  */
 export function rows(lines: Line[]): Row[] {
   const rows: Row[] = [];
@@ -28,13 +31,27 @@ export function rows(lines: Line[]): Row[] {
       at += 1;
       continue;
     }
-    const removed = [];
+    const removed: Line[] = [];
     for (; lines[at]?.new === null; at += 1) removed.push(lines[at]);
-    const added = [];
+    const added: Line[] = [];
     for (; lines[at]?.old === null; at += 1) added.push(lines[at]);
-    for (let i = 0; i < Math.max(removed.length, added.length); i += 1) {
-      rows.push({ old: removed[i], new: added[i] });
+    // Where the last pair of alike lines was.
+    let [r, a] = [0, 0];
+    const zip = (toR: number, toA: number) => {
+      for (let i = 0; i < Math.max(toR - r, toA - a); i += 1) {
+        rows.push({ old: r + i < toR ? removed[r + i] : undefined, new: a + i < toA ? added[a + i] : undefined });
+      }
+      [r, a] = [toR, toA];
+    };
+    if (removed.length * added.length <= MAX_PAIRS) {
+      for (let i = 0; i < removed.length; i += 1) {
+        const j = added.findIndex((line, j) => j >= a && changed(removed[i].text, line.text));
+        if (j < 0) continue;
+        zip(i, j);
+        zip(i + 1, j + 1);
+      }
     }
+    zip(removed.length, added.length);
   }
   return rows;
 }
@@ -81,7 +98,19 @@ export function changed(before: string, after: string): { old: Range[]; new: Ran
     }
   }
   const size = (text: string) => text.replace(/\s/g, "").length;
-  return kept >= ALIKE * Math.max(size(before), size(after)) ? result : undefined;
+  if (kept < ALIKE * Math.max(size(before), size(after))) return undefined;
+  return { old: join(result.old, before), new: join(result.new, after) };
+}
+
+/** Makes one range of two that only have spaces between them, which reads better than many small ones. */
+function join(ranges: Range[], text: string) {
+  const joined: Range[] = [];
+  for (const range of ranges) {
+    const last = joined.at(-1);
+    if (last && !text.slice(last[1], range[0]).trim()) last[1] = range[1];
+    else joined.push([...range]);
+  }
+  return joined;
 }
 
 /** What changed inside each line of a hunk that took the place of another, or was replaced. */

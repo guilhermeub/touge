@@ -218,6 +218,17 @@ export const answerTask = (id: number, request: string, option: string) =>
 /** Returns what a task has changed until now. */
 export const reviewTask = (id: number) => invoke<Review>("review_task", { id });
 
+/** Some lines of a file, as a snapshot has them. */
+export interface Context {
+  lines: string[];
+  /** Whether the file goes on after these lines. */
+  more: boolean;
+}
+
+/** Reads lines of a file that the diff leaves out, counted from 1, as the reviewed snapshot has them. */
+export const diffContext = (id: number, snapshot: string, file: string, from: number, to: number) =>
+  invoke<Context>("diff_context", { id, snapshot, file, from, to });
+
 export const setReviewed = (id: number, hunks: string[], reviewed: boolean) =>
   invoke<void>("set_reviewed", { id, hunks, reviewed });
 

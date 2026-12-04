@@ -18,11 +18,32 @@ test("pairs removed lines with the added lines that follow them", () => {
   ]);
 });
 
+test("puts a removed line next to the added line that it changed into", () => {
+  const lines = [
+    removed(1, "if (amount > charge.amount) {"),
+    removed(2, "throw new RefundError('exceeds_charge');"),
+    added(1, "const refunded = sum(charge.refunds);"),
+    added(2, "if (amount > remaining) {"),
+    added(3, "throw new RefundError('exceeds_remaining');"),
+  ];
+  const numbers = rows(lines).map((row) => [row.old?.old, row.new?.new]);
+  assert.deepEqual(numbers, [
+    [undefined, 1],
+    [1, 2],
+    [2, 3],
+  ]);
+});
+
 test("finds the words that changed in a line", () => {
   const found = changed("  if (amount > charge.amount) {", "  if (amount > remaining) {");
   const cut = (text: string, ranges: [number, number][]) => ranges.map(([from, to]) => text.slice(from, to));
   assert.deepEqual(cut("  if (amount > charge.amount) {", found!.old), ["charge.amount"]);
   assert.deepEqual(cut("  if (amount > remaining) {", found!.new), ["remaining"]);
+});
+
+test("joins changes that only have spaces between them", () => {
+  const found = changed("if (amount > total) {", "if (amount <= 0 || amount > total) {");
+  assert.deepEqual(found, { old: [], new: [[11, 26]] });
 });
 
 test("says nothing about lines that are the same or have little in common", () => {

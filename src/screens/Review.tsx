@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { promptTask, showPullRequest, type Task } from "../backend";
+import { diffContext, promptTask, showPullRequest, type Task } from "../backend";
 import { useCommands } from "../commands";
 import Approve from "../components/Approve";
 import BottomPanel from "../components/BottomPanel";
@@ -137,6 +137,10 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               reviewed={isReviewed(shown)}
               onReviewed={(reviewed) => review.mark(shown, reviewed)}
               onOpenFile={onOpenFile}
+              all={hunks}
+              onContext={
+                data?.snapshot ? (file, from, to) => diffContext(id, data.snapshot!, file, from, to) : undefined
+              }
               comments={comments}
               onComment={review.comment}
               onDeleteComment={review.deleteComment}
