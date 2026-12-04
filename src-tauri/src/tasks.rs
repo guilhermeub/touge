@@ -144,6 +144,11 @@ impl Tasks {
         Ok(self.lock().store.task(id)?.kind)
     }
 
+    /// The folder with the task's files.
+    pub fn worktree(&self, id: i64) -> Result<PathBuf> {
+        Ok(self.lock().store.task(id)?.worktree.into())
+    }
+
     /// Where and how to run a task's app.
     pub fn run_command(&self, id: i64) -> Result<(PathBuf, Commands)> {
         let inner = self.lock();

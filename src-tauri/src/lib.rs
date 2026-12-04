@@ -2,6 +2,7 @@ mod agent;
 mod commands;
 mod config;
 mod error;
+mod files;
 mod repo;
 mod review;
 mod runner;
@@ -24,6 +25,7 @@ use agent::connect::{self, Status};
 use commands::Commands;
 use config::{AgentConfig, Kind};
 use error::{Error, Result};
+use files::File;
 use repo::Repo;
 use review::{Comment, Review};
 use runner::{RunUpdate, Runner};
@@ -195,6 +197,28 @@ async fn resolve_task(
 
 /// Sends what the run command is doing, now and whenever it changes.
 #[tauri::command]
+async fn list_files(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<String>> {
+    files::list(&tasks.worktree(id)?)
+}
+
+#[tauri::command]
+async fn read_file(tasks: State<'_, Tasks>, id: i64, path: String) -> Result<File> {
+    files::read(&tasks.worktree(id)?, &path)
+}
+
+/// Saves a file of a task. `version` is the one that was read.
+#[tauri::command]
+async fn write_file(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    path: String,
+    text: String,
+    version: String,
+) -> Result<String> {
+    files::write(&tasks.worktree(id)?, &path, &text, &version)
+}
+
+#[tauri::command]
 async fn watch_run(runner: State<'_, Runner>, events: Channel<RunUpdate>) -> Result<()> {
     runner.watch(events);
     Ok(())
@@ -288,6 +312,9 @@ pub fn run() {
             cancel_task,
             answer_task,
             review_task,
+            list_files,
+            read_file,
+            write_file,
             set_reviewed,
             add_comment,
             delete_comments,
