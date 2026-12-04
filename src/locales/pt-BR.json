@@ -253,8 +253,21 @@
     },
     "tabs": {
       "evidence": "Evidências",
-      "timeline": "Linha do tempo"
+      "timeline": "Linha do tempo",
+      "context": "Contexto"
     }
+  },
+  "context": {
+    "none": "Escolha uma mudança para ver o que o agente olhou.",
+    "noSteps": "Nenhum passo registrado fez esta mudança, então não há o que dizer sobre ela.",
+    "unrecorded": "Os passos deste agente não dizem o que fazem, então o Touge não sabe o que ele leu.",
+    "requests": "O que você pediu",
+    "read": "Lidos e não alterados",
+    "noRead": "Nenhum passo leu outro arquivo.",
+    "searches": "Buscas",
+    "commands": "Comandos",
+    "unread": "Alterados sem leitura registrada",
+    "unreadNote": "Nenhum passo leu estes arquivos antes de alterá-los. O agente pode ter lido de um jeito que não informou."
   },
   "timeline": {
     "task": "A tarefa inteira",

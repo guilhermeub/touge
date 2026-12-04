@@ -471,6 +471,7 @@ impl Tasks {
             snapshot,
             target: repo.branch,
             conflicts,
+            root: task.worktree,
         })
     }
 

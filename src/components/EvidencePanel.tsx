@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import type { Item } from "../conversation";
 import { useTests } from "../evidence";
+import ContextTab from "./ContextTab";
 import ErrorMessage from "./ErrorMessage";
 import Step from "./Step";
 import Splitter, { usePanel } from "./Splitter";
@@ -11,7 +12,7 @@ import { useStored } from "../stored";
 import type { ReviewState } from "../useReview";
 import Timeline from "./Timeline";
 
-const tabs = ["evidence", "timeline"] as const;
+const tabs = ["evidence", "timeline", "context"] as const;
 
 interface Props {
   task: Task;
@@ -19,10 +20,11 @@ interface Props {
   /** The change on screen, if there is one. */
   change?: Change;
   review: ReviewState;
+  onOpenFile: (path: string) => void;
 }
 
 /** What supports a change: the agent's plan, its steps and its tests. Next to it, the task's history. */
-export default function EvidencePanel({ task, items, change, review }: Props) {
+export default function EvidencePanel({ task, items, change, review, onOpenFile }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useStored<(typeof tabs)[number]>("touge.inspector", "evidence");
   const plan = change ? planOf(items, change) : [];
@@ -47,6 +49,7 @@ export default function EvidencePanel({ task, items, change, review }: Props) {
           </div>
         </div>
         {tab === "timeline" && <Timeline task={task} review={review} />}
+        {tab === "context" && <ContextTab items={items} change={change} root={review.data?.root ?? ""} onOpenFile={onOpenFile} />}
         <div className="evidence-body" hidden={tab !== "evidence"}>
           {plan.length > 0 && (
             <section>

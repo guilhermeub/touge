@@ -349,6 +349,8 @@ pub struct Review {
     pub target: Option<String>,
     /// The files that cannot be merged into it without help.
     pub conflicts: Vec<String>,
+    /// The task's folder, which the paths of the agent's steps start with.
+    pub root: String,
 }
 
 /// The user's comment on a line of the diff.
