@@ -1,13 +1,11 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { repositoryCommands, type Task } from "../backend";
+import type { Task } from "../backend";
 import ErrorMessage from "../components/ErrorMessage";
 import Output from "../components/Output";
 import Preview from "../components/Preview";
 import Splitter, { usePanel } from "../components/Splitter";
 import TaskBar, { type View } from "../components/TaskBar";
-import { addressOf } from "../preview";
-import { useRun } from "../run";
+import { useApp } from "../run";
 
 interface Props {
   task: Task;
@@ -17,18 +15,8 @@ interface Props {
 /** Starts the task's app with the repository's run command, and shows its output and the app itself. */
 export default function Run({ task, onView }: Props) {
   const { t } = useTranslation();
-  const { run, mine, running, busy, error, start, stop } = useRun(task);
+  const { run, mine, running, busy, error, address, start, stop } = useApp(task);
   const size = usePanel("run-output", 380, 220, 900);
-  /** The address that the repository set for its app, if it set one. */
-  const [fixed, setFixed] = useState("");
-
-  // Read again for each run: the commands may have changed since the last one.
-  useEffect(() => {
-    repositoryCommands().then(({ preview }) => setFixed(preview), () => {});
-  }, [run.command, run.status]);
-
-  // An app that ended has no page to show.
-  const address = mine && running ? addressOf(run.output, fixed) : undefined;
   const output = mine && (
     <>
       <p className="run-head">

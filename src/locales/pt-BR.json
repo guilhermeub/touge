@@ -328,6 +328,14 @@
       "evidence": "Evidências",
       "timeline": "Linha do tempo",
       "context": "Contexto"
+    },
+    "app": {
+      "title": "App",
+      "stopped": "O app da tarefa não está em execução.",
+      "noAddress": "Em execução. Ainda não mostrou um endereço local.",
+      "running": "Em execução, iniciado pelo Touge",
+      "see": "Ver o app",
+      "open": "Abrir Execução"
     }
   },
   "context": {

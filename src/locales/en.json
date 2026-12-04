@@ -328,6 +328,14 @@
       "evidence": "Evidence",
       "timeline": "Timeline",
       "context": "Context"
+    },
+    "app": {
+      "title": "App",
+      "stopped": "The task's app is not running.",
+      "noAddress": "Running. It has not printed a local address.",
+      "running": "Running, started by Touge",
+      "see": "See the app",
+      "open": "Open Run"
     }
   },
   "context": {

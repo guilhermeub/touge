@@ -1544,6 +1544,11 @@ label.line:hover {
   color: var(--attention);
 }
 
+/* An app that runs is a fact, not a verdict. */
+.test.app > b {
+  color: inherit;
+}
+
 .test > button {
   align-self: flex-start;
 }
