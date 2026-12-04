@@ -15,7 +15,7 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 
 ## Workspace layout
 
-- **Title bar (40px):** logo, wordmark, the search field in the center, which opens the command palette, and how many tasks run and need the user. On macOS it leaves 84px for the window buttons.
+- **Title bar (40px):** logo, wordmark, the search field in the center, which opens the command palette, how many agents run, and a button that lists what waits for the user in every task. On macOS it leaves 84px for the window buttons.
 - **Activity bar (46px):** what the sidebar shows, then the settings at the bottom.
 - **Sidebar (262px):** tasks grouped by state, in this order: needs you, ready for review, running, done. Below them, the files that the open task changed.
 - **Task tabs (34px):** the open tasks.

@@ -55,6 +55,7 @@ Touge starts from that problem.
 - [x] **M7: Commands.** A working command palette and keyboard shortcuts.
 - [x] **M8: Code.** Syntax highlighting, a file editor and an interactive terminal.
 - [x] **M9: Evidence.** Touge runs the tests itself and tells its own check from what the agent says.
+- [x] **M10: Attention.** Notifications, one list of what waits for the user in every task, and marks on tasks that changed unseen.
 
 ## Running from source
 
