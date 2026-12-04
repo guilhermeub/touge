@@ -45,11 +45,40 @@ Touge starts from that problem.
 
 ## Roadmap
 
-- [ ] **M1: Shell.** Open a repository and talk to one agent over ACP.
+- [x] **M1: Shell.** Open a repository and talk to one agent over ACP.
 - [ ] **M2: Tasks.** Create a task with its own worktree; task list with live status.
 - [ ] **M3: Review.** Diff grouped by agent step; inline comments sent back to the agent as instructions.
 - [ ] **M4: Ship.** Merge or open a pull request from a reviewed task.
 - [ ] **M5: Dogfood.** Build Touge using Touge.
+
+## Running from source
+
+You need [Rust](https://rustup.rs), Node.js 22 or newer, [pnpm](https://pnpm.io), git and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
+
+```sh
+pnpm install
+pnpm tauri dev
+```
+
+Touge starts Claude Code by default, through its [ACP adapter](https://github.com/agentclientprotocol/claude-agent-acp), and uses your existing login. If you are not logged in, run:
+
+```sh
+npx -y @agentclientprotocol/claude-agent-acp --cli auth login --claudeai
+```
+
+To use another ACP agent, create `config.json` in the app's configuration folder (on macOS, `~/Library/Application Support/io.github.guilhermeub.touge`):
+
+```json
+{
+  "agent": {
+    "command": "my-agent",
+    "args": ["--acp"],
+    "env": {}
+  }
+}
+```
+
+The agent runs with the opened repository as its working directory.
 
 ## Building in public
 

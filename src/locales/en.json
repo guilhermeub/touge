@@ -1,0 +1,43 @@
+{
+  "language": "Interface language",
+  "welcome": {
+    "tagline": "Review what your coding agents wrote."
+  },
+  "repository": {
+    "open": "Open repository"
+  },
+  "agent": {
+    "starting": "Starting agent…",
+    "connected": "Connected",
+    "working": "Working…",
+    "needsYou": "Needs you",
+    "retry": "Try again"
+  },
+  "chat": {
+    "message": "Message to the agent",
+    "send": "Send",
+    "stop": "Stop",
+    "stopped": "You stopped this reply.",
+    "endedEarly": "The agent ended this reply early."
+  },
+  "tool": {
+    "untitled": "Tool call",
+    "details": "Details",
+    "status": {
+      "pending": "Pending",
+      "in_progress": "Running",
+      "completed": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
+  },
+  "errors": {
+    "notARepository": "That folder is not a git repository. Choose another one.",
+    "git": "Git could not open that folder.",
+    "config": "The agent configuration could not be read.",
+    "agent": "The agent stopped.",
+    "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
+    "loginRequired": "The agent needs you to log in. For Claude Code, run this in a terminal and try again:",
+    "unexpected": "Something went wrong."
+  }
+}

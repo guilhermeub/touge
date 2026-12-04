@@ -1,0 +1,296 @@
+/* Tokens from docs/design/README.md */
+:root {
+  color-scheme: dark;
+  --ground: #0e1012;
+  --surface: #15181c;
+  --raised: #1a1e23;
+  --border: #23272d;
+  --border-strong: #2e343b;
+  --text: #e6e8eb;
+  --secondary: #c9ced4;
+  --muted: #9aa1aa;
+  --accent: #f5a524;
+  --attention: #f5c56b;
+  --added: #56c79a;
+  --removed: #f08a75;
+  --heading: "Space Grotesk Variable", sans-serif;
+  --mono: "JetBrains Mono Variable", monospace;
+  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--ground);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+p {
+  margin: 0;
+}
+
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--raised);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary,
+button.primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--removed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chip {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.screen {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 24px;
+  text-align: center;
+}
+
+.welcome h1 {
+  font: 600 26px/1.2 var(--heading);
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wordmark {
+  font: 600 18px var(--heading);
+  letter-spacing: 0.02em;
+}
+
+.language {
+  position: relative;
+}
+
+.language svg {
+  position: absolute;
+  top: 14px;
+  left: 10px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+
+.language select {
+  appearance: none;
+  min-height: 44px;
+  padding: 0 14px 0 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.notice button {
+  flex: none;
+}
+
+.log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.item {
+  max-width: 80ch;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.item.user {
+  align-self: flex-end;
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.item.note {
+  color: var(--muted);
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.composer textarea {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  resize: none;
+}
+
+.status b {
+  color: var(--attention);
+}
+
+.item.tool {
+  width: 100%;
+}
+
+.tool-call {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.tool-call.waiting {
+  border-color: var(--attention);
+}
+
+.tool-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.tool-status {
+  flex: none;
+  color: var(--muted);
+}
+
+.tool-status.completed {
+  color: var(--added);
+}
+
+.tool-status.failed {
+  color: var(--removed);
+}
+
+.waiting .tool-status {
+  color: var(--attention);
+}
+
+.tool-call code,
+.tool-call summary {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.tool-call pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--ground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

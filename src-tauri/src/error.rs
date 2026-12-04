@@ -1,0 +1,28 @@
+use agent_client_protocol::ErrorCode;
+use serde::Serialize;
+
+/// Errors shown in the UI. The frontend translates `code`; `detail` comes from
+/// git, the agent or the system and is shown as is.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "code", content = "detail", rename_all = "camelCase")]
+pub enum Error {
+    NotARepository,
+    Git(String),
+    Config(String),
+    Agent(String),
+    UnsupportedAgent,
+    /// The agent has no credentials. Holds its message.
+    LoginRequired(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
+
+impl From<agent_client_protocol::Error> for Error {
+    fn from(error: agent_client_protocol::Error) -> Self {
+        if error.code == ErrorCode::AUTH_REQUIRED {
+            Self::LoginRequired(error.message)
+        } else {
+            Self::Agent(error.to_string())
+        }
+    }
+}

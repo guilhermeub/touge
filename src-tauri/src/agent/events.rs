@@ -1,0 +1,99 @@
+use std::path::PathBuf;
+
+use agent_client_protocol::v1::schema::{
+    PermissionOption, PermissionOptionKind, StopReason, ToolCallContent, ToolCallStatus,
+    ToolCallUpdate,
+};
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::error::Error;
+
+/// What the UI needs to know about the agent. These are Touge's own types, so
+/// that a change of ACP version stays inside this module's siblings.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum AgentEvent {
+    Ready {
+        agent: Option<String>,
+    },
+    /// A piece of the agent's reply.
+    Text {
+        message_id: Option<String>,
+        text: String,
+    },
+    /// A new tool call, or changes to a known one.
+    Tool {
+        tool: Tool,
+    },
+    /// The agent waits until the user picks one of `options`.
+    Permission {
+        id: String,
+        tool: Tool,
+        options: Vec<Choice>,
+    },
+    TurnEnded {
+        reason: StopReason,
+    },
+    /// The turn failed, but the session can go on.
+    TurnFailed {
+        error: Error,
+    },
+    /// The agent is gone and the session cannot continue.
+    Stopped {
+        error: Error,
+    },
+}
+
+/// A tool call. Absent fields keep their previous value.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Tool {
+    id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    status: Option<ToolCallStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paths: Option<Vec<PathBuf>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    input: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    content: Option<Vec<ToolCallContent>>,
+}
+
+impl From<ToolCallUpdate> for Tool {
+    fn from(update: ToolCallUpdate) -> Self {
+        let fields = update.fields;
+        Self {
+            id: update.tool_call_id.to_string(),
+            title: fields.title,
+            status: fields.status,
+            paths: fields
+                .locations
+                .map(|locations| locations.into_iter().map(|l| l.path).collect()),
+            input: fields.raw_input,
+            content: fields.content,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Choice {
+    pub id: String,
+    pub name: String,
+    pub kind: PermissionOptionKind,
+}
+
+impl From<PermissionOption> for Choice {
+    fn from(option: PermissionOption) -> Self {
+        Self {
+            id: option.option_id.to_string(),
+            name: option.name,
+            kind: option.kind,
+        }
+    }
+}
