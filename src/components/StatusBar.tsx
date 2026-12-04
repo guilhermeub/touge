@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { Repo, Task } from "../backend";
+import About from "./About";
 import Language from "./Language";
 import { useDoing } from "./TaskList";
 
@@ -25,6 +26,7 @@ export default function StatusBar({ repo, task, slotRef }: Props) {
       <div className="spacer" />
       <div className="status-slot" ref={slotRef} />
       <Language />
+      <About />
     </footer>
   );
 }

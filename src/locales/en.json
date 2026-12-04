@@ -46,6 +46,14 @@
     "needsYou": "Needs you",
     "retry": "Try again"
   },
+  "about": {
+    "title": "About Touge",
+    "version": "Version {{version}}",
+    "what": "A review-first desktop environment for AI coding agents.",
+    "local": "No account and no telemetry. Touge checks for no updates and sends nothing anywhere: your code and your conversations stay on this computer, and each agent talks to its own service.",
+    "source": "Open source, under the MIT license. New versions and the code are at:",
+    "close": "Close"
+  },
   "agents": {
     "open": "Agents",
     "title": "Agents",

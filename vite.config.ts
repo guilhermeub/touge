@@ -2,11 +2,14 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
+import { version } from "./package.json";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+  // The app's version, for the screen that says what is running.
+  define: { __APP_VERSION__: JSON.stringify(version) },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

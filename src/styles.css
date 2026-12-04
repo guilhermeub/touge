@@ -2299,3 +2299,16 @@ dialog.undo .files {
   padding: 10px 12px;
   border-top: 1px solid var(--border);
 }
+
+.statusbar .version {
+  height: 18px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.statusbar .version:hover {
+  color: var(--text);
+}
