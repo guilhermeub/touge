@@ -247,3 +247,37 @@ export const runTask = (id: number) => invoke<void>("run_task", { id });
 export const stopRun = () => invoke<void>("stop_run");
 
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });
+
+/** A file of a task, as the editor reads it. */
+export interface OpenFile {
+  text: string;
+  /** Changes when the file's content does. Saving gives it back. */
+  version: string;
+}
+
+/** The files of a task that git tracks or would track. */
+export const listFiles = (id: number) => invoke<string[]>("list_files", { id });
+
+export const readFile = (id: number, path: string) => invoke<OpenFile>("read_file", { id, path });
+
+/** Saves a file if it still is at `version`. Returns its new version. */
+export const writeFile = (id: number, path: string, text: string, version: string) =>
+  invoke<string>("write_file", { id, path, text, version });
+
+/** What a task's terminal tells the screen. */
+export type TerminalEvent = { type: "output"; text: string } | { type: "exited" };
+
+/** Starts the user's shell in a task's worktree, in place of its earlier one. */
+export function openTerminal(id: number, cols: number, rows: number, onEvent: (event: TerminalEvent) => void) {
+  const events = new Channel<TerminalEvent>();
+  events.onmessage = onEvent;
+  return invoke<void>("open_terminal", { id, events, cols, rows });
+}
+
+/** Sends what the user typed to a task's shell. */
+export const writeTerminal = (id: number, data: string) => invoke<void>("write_terminal", { id, data });
+
+export const resizeTerminal = (id: number, cols: number, rows: number) =>
+  invoke<void>("resize_terminal", { id, cols, rows });
+
+export const closeTerminal = (id: number) => invoke<void>("close_terminal", { id });

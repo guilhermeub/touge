@@ -18,7 +18,8 @@
     "stop": "Stop the task's app",
     "next": "Next change",
     "previous": "Previous change",
-    "comment": "Comment on a line"
+    "comment": "Comment on a line",
+    "terminal": "Show the terminal"
   },
   "hints": {
     "move": "next, previous",
@@ -107,8 +108,19 @@
     "run": "Run"
   },
   "files": {
-    "changed": "Changed files",
-    "hint": "Choose a file to see its changes in the review."
+    "changed": "Changed files"
+  },
+  "editor": {
+    "save": "Save",
+    "unsaved": "Not saved",
+    "choose": "Choose a file to open it.",
+    "open": "Open in editor",
+    "reload": "Read the file again",
+    "discardTitle": "Discard your changes?",
+    "discardText": "{{file}} has changes that were not saved.",
+    "discard": "Discard changes",
+    "keep": "Keep editing",
+    "position": "Ln {{line}}, Col {{column}}"
   },
   "review": {
     "byStep": "Changes by step",
@@ -216,13 +228,20 @@
   "panel": {
     "output": "Output",
     "hide": "Hide the panel",
-    "show": "Show the panel"
+    "show": "Show the panel",
+    "label": "Panel",
+    "terminal": "Terminal"
+  },
+  "terminal": {
+    "ended": "The shell ended.",
+    "restart": "Start again"
   },
   "resize": {
     "tasks": "Resize the tasks",
     "changes": "Resize the changes",
     "evidence": "Resize the evidence",
-    "panel": "Resize the panel"
+    "panel": "Resize the panel",
+    "files": "Resize the files"
   },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
@@ -234,11 +253,17 @@
     "noRemote": "This repository has no remote to push the branch to.",
     "noRunCommand": "This repository has no run command. Set one in Commands.",
     "run": "The run command could not start.",
+    "file": "The file could not be read or saved.",
+    "fileTooLarge": "This file is too large to open here.",
+    "fileBinary": "This file is not text, so it cannot be shown.",
+    "fileChanged": "The file changed on disk after you opened it. Your changes were not saved.",
     "config": "The agent configuration could not be read.",
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
     "loginRequired": "The agent needs you to log in. Open Agents to connect it, then try again.",
     "storage": "Touge could not read or save its data.",
-    "unexpected": "Something went wrong."
+    "unexpected": "Something went wrong.",
+    "terminal": "The terminal did not work.",
+    "noTerminal": "This task has no terminal open."
   }
 }

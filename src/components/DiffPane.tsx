@@ -9,10 +9,11 @@ interface Props extends CommentActions {
   change: Change;
   reviewed: boolean;
   onReviewed: (reviewed: boolean) => void;
+  onOpenFile: (path: string, line?: number) => void;
 }
 
 /** One change: why the agent made it, and its lines. */
-export default function DiffPane({ change, reviewed, onReviewed, ...commentActions }: Props) {
+export default function DiffPane({ change, reviewed, onReviewed, onOpenFile, ...commentActions }: Props) {
   const { t } = useTranslation();
   const { hunks } = change;
   const { files } = count(hunks);
@@ -26,7 +27,15 @@ export default function DiffPane({ change, reviewed, onReviewed, ...commentActio
     requestAnimationFrame(() => field()?.focus());
   }
 
+  /** Opens the first file of the change, where its new lines start. */
+  function openFile() {
+    const [hunk] = hunks;
+    const line = hunk.lines.find((line) => line.old === null) ?? hunk.lines.find((line) => line.new !== null);
+    onOpenFile(hunk.file, line?.new ?? undefined);
+  }
+
   useCommands([
+    { id: "open-in-editor", label: t("editor.open"), run: openFile },
     {
       id: "mark-reviewed",
       label: t(reviewed ? "review.unmark" : "review.mark"),
@@ -42,6 +51,9 @@ export default function DiffPane({ change, reviewed, onReviewed, ...commentActio
         <code>{files === 1 ? hunks[0].file : t("review.files", { count: files })}</code>
         <Totals hunks={hunks} />
         <div className="spacer" />
+        <button type="button" className="small" onClick={openFile}>
+          {t("editor.open")}
+        </button>
         <button type="button" className="small" onClick={() => onReviewed(!reviewed)}>
           {t(reviewed ? "review.unmark" : "review.mark")}
         </button>

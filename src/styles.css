@@ -17,6 +17,9 @@
   --attention: #e8c547;
   --added: #56c79a;
   --removed: #f08a75;
+  --keyword: #7fb4ff;
+  --function: #8bd5e0;
+  --literal: #e6c08a;
   --added-line: rgb(63 182 139 / 14%);
   --removed-line: rgb(229 103 79 / 16%);
   /* The system's font. Inter is for systems that have neither of the first ones. */
@@ -671,16 +674,58 @@ button.row[aria-current="true"]:hover {
 .files-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 640px;
+}
+
+.tree {
+  flex: 0 1 auto;
+  min-width: 120px;
+  overflow-y: auto;
+  padding: 6px 4px;
+  border-right: 1px solid var(--border);
+}
+
+.tree button.row {
+  width: 100%;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.tree svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notice > :first-child {
+  flex: 1;
+  margin: 0;
+}
+
+.editor.empty {
   padding: 12px;
 }
 
-.files-body > p {
-  padding: 0 8px;
+.status-slot {
+  display: flex;
+  gap: 16px;
+}
+
+.taskbar kbd {
+  margin-left: 8px;
 }
 
 .new-task {
@@ -1063,6 +1108,23 @@ button.change[aria-current="true"] {
   background: var(--removed-line);
 }
 
+/* The colors of code. See ADR 0010. */
+.tok-keyword {
+  color: var(--keyword);
+}
+
+.tok-function {
+  color: var(--function);
+}
+
+.tok-literal {
+  color: var(--literal);
+}
+
+.tok-comment {
+  color: var(--faint);
+}
+
 .number {
   flex: none;
   width: 38px;
@@ -1200,6 +1262,47 @@ button.change[aria-current="true"] {
   color: var(--bright);
   font-size: 11px;
   font-weight: 400;
+}
+
+.strip-tabs {
+  height: 100%;
+  display: flex;
+}
+
+.strip-tabs button {
+  height: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.strip-tabs button:hover {
+  color: var(--text);
+}
+
+.strip-tabs button[aria-selected="true"] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--bright);
+}
+
+.terminal {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.terminal-screen {
+  height: 100%;
+}
+
+.terminal-ended {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
 }
 
 .evidence-body {

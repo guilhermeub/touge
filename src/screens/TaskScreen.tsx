@@ -7,6 +7,7 @@ import ChangedFiles from "../components/ChangedFiles";
 import { type View, views } from "../components/TaskBar";
 import { addEvents } from "../conversation";
 import { useRun } from "../run";
+import { useEditor } from "../useEditor";
 import { useReview } from "../useReview";
 import Conversation from "./Conversation";
 import Files from "./Files";
@@ -17,13 +18,16 @@ interface Props {
   task: Task;
   /** Where the sidebar shows the task's files. */
   sidebar: HTMLElement | null;
+  /** Where the status bar shows what the view adds to it. */
+  status: HTMLElement | null;
 }
 
 /** Shows one task. Needs a `key`, because it loads the task only once. */
-export default function TaskScreen({ task, sidebar }: Props) {
+export default function TaskScreen({ task, sidebar, status }: Props) {
   const [items, show] = useReducer(addEvents, []);
   const [view, setView] = useState<View>(task.status === "review" ? "review" : "conversation");
   const review = useReview(task, items);
+  const editor = useEditor(task, review.refresh);
   const { id } = task;
   const { t } = useTranslation();
   const run = useRun(task);
@@ -39,8 +43,8 @@ export default function TaskScreen({ task, sidebar }: Props) {
     run.mine && run.running
       ? { id: "stop", label: t("palette.stop"), disabled: run.busy, run: run.stop }
       : { id: "run", label: t("palette.run"), disabled: run.busy, run: run.start },
-    ...[...new Set(review.hunks.map(({ file }) => file))].map((file) => {
-      return { id: `file-${file}`, group: "file" as const, label: file, run: () => showFile(file) };
+    ...editor.files.map((file) => {
+      return { id: `file-${file}`, group: "file" as const, label: file, run: () => openFile(file) };
     }),
   ]);
 
@@ -58,14 +62,20 @@ export default function TaskScreen({ task, sidebar }: Props) {
     setView("review");
   }
 
+  /** Shows a file in the editor. */
+  function openFile(path: string, line?: number) {
+    editor.show({ path, line });
+    setView("files");
+  }
+
   function screen() {
     switch (view) {
       case "review":
-        return <Review task={task} items={items} review={review} onView={setView} />;
+        return <Review task={task} items={items} review={review} onView={setView} onOpenFile={openFile} />;
       case "conversation":
         return <Conversation task={task} items={items} onView={setView} />;
       case "files":
-        return <Files task={task} review={review} onView={setView} onFile={showFile} />;
+        return <Files task={task} review={review} editor={editor} status={status} onView={setView} />;
       case "run":
         return <Run task={task} onView={setView} />;
     }

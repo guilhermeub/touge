@@ -22,6 +22,17 @@ pub enum Error {
     NoRunCommand,
     /// The run command could not start. Holds the system's message.
     Run(String),
+    /// A file of a task could not be read or saved. Holds its path and the reason.
+    File(String),
+    FileTooLarge,
+    /// The file is not text.
+    FileBinary,
+    /// The file changed after the editor read it.
+    FileChanged,
+    /// The terminal could not start or be used. Holds the system's message.
+    Terminal(String),
+    /// The task has no terminal open.
+    NoTerminal,
     Config(String),
     Agent(String),
     UnsupportedAgent,

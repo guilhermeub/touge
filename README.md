@@ -40,7 +40,7 @@ Touge starts from that problem.
 | UI | React + TypeScript |
 | Diff | Plain HTML |
 | Editor | CodeMirror 6 |
-| Terminal | xterm.js with a PTY in Rust (planned; a task's run command shows plain output for now) |
+| Terminal | xterm.js with a PTY in Rust |
 | Agents | ACP over stdio, one process per worktree |
 | Storage | Local SQLite: tasks, steps, changes, evidence |
 
@@ -53,7 +53,7 @@ Touge starts from that problem.
 - [ ] **M5: Dogfood.** Build Touge using Touge.
 - [x] **M6: IDE shell.** The layout of an IDE: title bar, activity bar, sidebar, task tabs, resizable panels and a status bar. No new features.
 - [x] **M7: Commands.** A working command palette and keyboard shortcuts.
-- [ ] **M8: Code.** Syntax highlighting, a file editor and an interactive terminal.
+- [x] **M8: Code.** Syntax highlighting, a file editor and an interactive terminal.
 
 ## Running from source
 

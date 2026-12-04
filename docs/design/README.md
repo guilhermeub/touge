@@ -21,12 +21,13 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 - **Task tabs (34px):** the open tasks.
 - **Task bar (40px):** the view switch (Review, Conversation, Files, Run), the branch and its target, the totals, and the task's actions.
 - **Review:** three columns. The changes by intent with the review's progress (260px), the diff of the chosen change with its reason, and the evidence for it (280px).
-- **Bottom panel (168px):** what the task's app prints.
-- **Status bar (24px):** branch, agent, what the agent is doing, and the language.
+- **Files:** the task's files as a tree (240px) and an editor for one of them.
+- **Bottom panel (168px):** two tabs, what the task's app prints and a terminal in the task's worktree.
+- **Status bar (24px):** branch, agent, what the agent is doing, the cursor position and the code's language while a file is open, and the interface language.
 
-The sidebar, the changes, the evidence and the bottom panel can be resized.
+The sidebar, the changes, the evidence, the file tree and the bottom panel can be resized.
 
-Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Tests, Agent log and Problems tabs, unified and split diffs, "Open in editor", the cursor position and syntax colors.
+Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Tests, Agent log and Problems tabs, and unified and split diffs.
 
 ## Tokens
 
@@ -48,6 +49,9 @@ Parts of the mockup that Touge cannot do yet are left out, not drawn as dead con
 | Attention | `#E8C547` | "Needs you", high risk, not covered |
 | Added | `#56C79A` on `rgba(63,182,139,0.14)` | Diff additions, passed tests, reviewed |
 | Removed | `#F08A75` on `rgba(229,103,79,0.16)` | Diff removals, failures |
+| Keyword | `#7FB4FF` | Code: keywords and built-in types |
+| Function | `#8BD5E0` | Code: functions, classes and macros |
+| Literal | `#E6C08A` | Code: strings, numbers and other literals |
 
 ## Type and sizes
 
@@ -60,7 +64,7 @@ The interface is 12.5px. Labels are 11px at weight 600. Code is 11.5px, and 12px
 
 ## Rules for implementation
 
-- The interface is gray. Color is for the diff, for tests and for what needs the user.
+- The interface is gray. Color is for the diff, for tests and for what needs the user. Code is the one exception: keywords, functions, literals and comments have the four colors of the mockup, in the diff and in the editor (ADR 0010).
 - No colored chips and no uppercase labels. A state is a word, with a color only when the rule above gives it one.
 - Nothing is told apart by color alone: diff lines carry a `+` or `−` sign, and task states have different marks.
 - Every UI string goes through i18n (en and pt-BR). Agent output and code are never translated.
