@@ -363,6 +363,7 @@
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",
     "conflicts": "The task and your branch changed the same parts of these files:",
+    "cannotUndo": "These files changed again in the same places, so nothing was undone:",
     "outdated": "The task or your repository changed in the meantime. Check the review again.",
     "ghMissing": "Opening a pull request needs the GitHub CLI (gh), and Touge could not find it.",
     "gitHub": "The GitHub CLI reported a problem.",

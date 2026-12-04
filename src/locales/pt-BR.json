@@ -363,6 +363,7 @@
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",
     "conflicts": "A tarefa e a sua branch mudaram os mesmos trechos destes arquivos:",
+    "cannotUndo": "Estes arquivos mudaram de novo nos mesmos trechos, então nada foi desfeito:",
     "outdated": "A tarefa ou o seu repositório mudou nesse meio-tempo. Confira a revisão de novo.",
     "ghMissing": "Abrir um pull request exige a CLI do GitHub (gh), e o Touge não a encontrou.",
     "gitHub": "A CLI do GitHub informou um problema.",
