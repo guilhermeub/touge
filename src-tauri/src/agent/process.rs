@@ -11,6 +11,7 @@ use tokio_util::compat::{TokioAsyncReadCompatExt, TokioAsyncWriteCompatExt};
 
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
+use crate::program;
 
 const STDERR_LINES: usize = 20;
 // Only Unix has a group of processes to wait for.
@@ -25,7 +26,19 @@ pub struct AgentProcess {
 
 impl AgentProcess {
     pub fn spawn(config: &AgentConfig, cwd: &Path) -> Result<(Self, impl ConnectTo<Client>)> {
-        let mut command = Command::new(&config.command);
+        // On Windows a command such as `npx` is a file with another name.
+        let program = if cfg!(windows) {
+            program::resolve(&config.command)
+        } else {
+            None
+        };
+        let mut command = std::process::Command::new(
+            program
+                .as_deref()
+                .unwrap_or_else(|| Path::new(&config.command)),
+        );
+        program::hide(&mut command);
+        let mut command = Command::from(command);
         command
             .args(&config.args)
             .envs(&config.env)

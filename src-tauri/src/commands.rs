@@ -7,6 +7,7 @@ use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 
+use crate::program;
 use crate::shell_path;
 
 /// The end of a long output says the most about how the command went.
@@ -32,16 +33,23 @@ pub struct Commands {
 
 /// `line` in the user's shell, inside `dir`.
 pub fn shell(line: &str, dir: &Path, env: &BTreeMap<String, String>) -> Command {
-    let mut command = if cfg!(windows) {
+    #[cfg(windows)]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
         let mut command = Command::new("cmd");
-        command.args(["/C", line]);
+        // `cmd` reads its line in its own way, so the line goes as it is:
+        // with /S, what is between the first quote and the last.
+        command.raw_arg(format!("/D /S /C \"{line}\""));
         command
-    } else {
+    };
+    #[cfg(not(windows))]
+    let mut command = {
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
         let mut command = Command::new(shell);
         command.args(["-c", line]);
         command
     };
+    program::hide(&mut command);
     command
         .current_dir(dir)
         .envs(shell_path::loaded().map(|path| ("PATH", path)))

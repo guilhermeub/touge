@@ -4,6 +4,7 @@ use std::process::{Command, Output};
 use serde::Serialize;
 
 use crate::error::{Error, Result};
+use crate::program;
 use crate::shell_path;
 
 #[derive(Debug, Clone, Serialize)]
@@ -42,7 +43,9 @@ pub fn try_git(dir: &Path, args: &[&str]) -> Result<Output> {
 }
 
 fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Output> {
-    Command::new("git")
+    let mut command = Command::new("git");
+    program::hide(&mut command);
+    command
         .args(args)
         .current_dir(dir)
         // Keeps the message checked below in English.

@@ -6,6 +6,7 @@ mod config;
 mod error;
 mod files;
 mod problems;
+mod program;
 mod repo;
 mod review;
 mod runner;

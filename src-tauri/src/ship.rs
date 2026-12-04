@@ -7,6 +7,7 @@ use std::process::Command;
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
+use crate::program;
 use crate::repo::{git, try_git};
 use crate::shell_path;
 
@@ -128,7 +129,9 @@ pub fn merge(repo: &Path, branch: &str, message: &str) -> Result<()> {
 
 /// Runs the GitHub CLI, which knows the user's login.
 fn gh(repo: &Path, args: &[&str]) -> Result<String> {
-    let output = Command::new("gh")
+    let mut command = Command::new("gh");
+    program::hide(&mut command);
+    let output = command
         .args(args)
         .current_dir(repo)
         // Never wait for an answer that nobody can give.
