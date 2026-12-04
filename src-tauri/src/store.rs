@@ -355,4 +355,35 @@ mod tests {
         }
         assert_eq!(store.last_repo().unwrap(), Some("/a".into()));
     }
+
+    #[test]
+    fn keeps_tasks_from_before_agents_could_be_picked() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("test.db");
+        let old = Connection::open(&file).unwrap();
+        old.execute_batch(
+            "CREATE TABLE repos (path TEXT PRIMARY KEY, opened_at INTEGER NOT NULL);
+             CREATE TABLE tasks (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL REFERENCES repos,
+                 title TEXT NOT NULL, branch TEXT NOT NULL, worktree TEXT NOT NULL,
+                 status TEXT NOT NULL, activity TEXT, agent TEXT, session TEXT
+             );
+             INSERT INTO repos VALUES ('/a', 1);
+             INSERT INTO tasks (repo, title, branch, worktree, status)
+             VALUES ('/a', 'old', 'task/old', '/w/old', 'review');",
+        )
+        .unwrap();
+        drop(old);
+
+        for _ in 0..2 {
+            let store = Store::open(&file).unwrap();
+            assert_eq!(store.task(1).unwrap().kind, None);
+        }
+        let store = Store::open(&file).unwrap();
+        let (repo, worktree) = (Path::new("/a"), Path::new("/w/new"));
+        let id = store
+            .add_task(repo, "new", "task/new", worktree, Some("codex"))
+            .unwrap();
+        assert_eq!(store.task(id).unwrap().kind.as_deref(), Some("codex"));
+    }
 }
