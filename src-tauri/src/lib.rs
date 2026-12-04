@@ -7,6 +7,7 @@ mod files;
 mod repo;
 mod review;
 mod runner;
+mod search;
 mod shell_path;
 mod ship;
 mod store;
@@ -211,6 +212,32 @@ async fn list_files(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<String>> {
 #[tauri::command]
 async fn read_file(tasks: State<'_, Tasks>, id: i64, path: String) -> Result<File> {
     files::read(&tasks.worktree(id)?, &path)
+}
+
+/// Creates an empty file in a task, and the folders it is in.
+#[tauri::command]
+async fn create_file(tasks: State<'_, Tasks>, id: i64, path: String) -> Result<()> {
+    files::create(&tasks.worktree(id)?, &path)
+}
+
+#[tauri::command]
+async fn rename_file(tasks: State<'_, Tasks>, id: i64, from: String, to: String) -> Result<()> {
+    files::rename(&tasks.worktree(id)?, &from, &to)
+}
+
+#[tauri::command]
+async fn delete_file(tasks: State<'_, Tasks>, id: i64, path: String) -> Result<()> {
+    files::delete(&tasks.worktree(id)?, &path)
+}
+
+/// Finds text in the files of a task.
+#[tauri::command]
+async fn search_files(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    query: search::Query,
+) -> Result<search::Found> {
+    search::search(&tasks.worktree(id)?, &query)
 }
 
 /// Saves a file of a task. `version` is the one that was read.
@@ -476,6 +503,10 @@ pub fn run() {
             list_files,
             read_file,
             write_file,
+            search_files,
+            create_file,
+            rename_file,
+            delete_file,
             set_reviewed,
             add_comment,
             delete_comments,
