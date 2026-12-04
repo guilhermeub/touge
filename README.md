@@ -45,7 +45,7 @@ Touge starts from that problem.
 
 ## Roadmap
 
-- [ ] **M1: Shell.** Open a repository and talk to one agent over ACP.
+- [x] **M1: Shell.** Open a repository and talk to one agent over ACP.
 - [ ] **M2: Tasks.** Create a task with its own worktree; task list with live status.
 - [ ] **M3: Review.** Diff grouped by agent step; inline comments sent back to the agent as instructions.
 - [ ] **M4: Ship.** Merge or open a pull request from a reviewed task.
