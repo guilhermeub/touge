@@ -1293,12 +1293,8 @@ button.change[aria-current="true"] {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px;
-}
-
-.run-body p {
-  margin: 0;
+  gap: 10px;
+  padding: 12px;
 }
 
 .run-head {
@@ -1307,17 +1303,59 @@ button.change[aria-current="true"] {
   gap: 12px;
 }
 
-.run-body pre {
+.output {
   flex: 1;
   min-height: 0;
   overflow: auto;
   margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--ground);
+  color: var(--secondary);
+  font-size: 11.5px;
+  line-height: 19px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.bottom {
+  flex: none;
+  height: 168px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+.bottom.closed {
+  height: auto;
+}
+
+.bottom .strip {
+  height: 28px;
+  gap: 10px;
+}
+
+.bottom.closed .strip {
+  border-bottom: 0;
+}
+
+.strip code {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip button.icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.bottom-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
 }
 
 .agent-choice select {

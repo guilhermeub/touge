@@ -46,7 +46,6 @@ export default function TaskList({ tasks, selected, onSelect }: Props) {
                 key={task.id}
                 type="button"
                 className="row"
-                title={task.agent ?? undefined}
                 aria-current={task.id === selected}
                 onClick={() => onSelect(task.id)}
               >

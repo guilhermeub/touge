@@ -8,6 +8,7 @@ import StatusBar from "../components/StatusBar";
 import { inGroup } from "../components/TaskList";
 import TaskTabs from "../components/TaskTabs";
 import TitleBar from "../components/TitleBar";
+import { RunProvider } from "../run";
 import { useStored } from "../stored";
 import NewTask from "./NewTask";
 import TaskScreen from "./TaskScreen";
@@ -79,7 +80,9 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
         )}
         <div className="main">
           <TaskTabs tasks={tabs} selected={selected} onSelect={setFront} onClose={close} />
-          {task ? <TaskScreen key={task.id} task={task} sidebar={files} /> : <NewTask onCreated={select} />}
+          <RunProvider>
+            {task ? <TaskScreen key={task.id} task={task} sidebar={files} /> : <NewTask onCreated={select} />}
+          </RunProvider>
         </div>
       </div>
       <StatusBar repo={repo} task={task} />

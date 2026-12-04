@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { promptTask, showPullRequest, type Task } from "../backend";
 import Approve from "../components/Approve";
+import BottomPanel from "../components/BottomPanel";
 import ChangeList from "../components/ChangeList";
 import CommentNote from "../components/CommentNote";
 import DiffPane from "../components/DiffPane";
@@ -127,6 +128,8 @@ export default function Review({ task, items, review, onView }: Props) {
               onDeleteComment={review.deleteComment}
             />
           )}
+          {!shown && <div className="spacer" />}
+          <BottomPanel task={task} />
         </div>
         {shown && <EvidencePanel items={items} change={shown} />}
       </div>

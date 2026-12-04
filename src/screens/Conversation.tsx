@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { answerTask, cancelTask, promptTask, type Task } from "../backend";
+import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
 import Setup from "../components/Setup";
@@ -89,6 +90,7 @@ export default function Conversation({ task, items, onView }: Props) {
         onSend={send}
         onStop={working ? () => cancelTask(id) : undefined}
       />
+      <BottomPanel task={task} />
     </main>
   );
 }

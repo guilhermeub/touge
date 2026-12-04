@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
+import BottomPanel from "../components/BottomPanel";
 import ChangedFiles from "../components/ChangedFiles";
 import ErrorMessage from "../components/ErrorMessage";
 import TaskBar, { type View } from "../components/TaskBar";
@@ -31,6 +32,7 @@ export default function Files({ task, review, onView, onFile }: Props) {
           </>
         )}
       </div>
+      <BottomPanel task={task} />
     </main>
   );
 }

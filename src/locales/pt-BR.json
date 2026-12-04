@@ -194,6 +194,11 @@
       "stopped": "Parado"
     }
   },
+  "panel": {
+    "output": "Saída",
+    "hide": "Ocultar o painel",
+    "show": "Mostrar o painel"
+  },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",

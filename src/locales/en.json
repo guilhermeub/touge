@@ -194,6 +194,11 @@
       "stopped": "Stopped"
     }
   },
+  "panel": {
+    "output": "Output",
+    "hide": "Hide the panel",
+    "show": "Show the panel"
+  },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",
