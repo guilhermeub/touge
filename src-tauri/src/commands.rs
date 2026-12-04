@@ -17,6 +17,8 @@ const MAX_OUTPUT: usize = 20_000;
 pub struct Commands {
     /// Runs in each new worktree, before the agent starts.
     pub setup: String,
+    /// Starts the app from a task's worktree, for the user to try it.
+    pub run: String,
     /// Given to the agent and to every command of the repository's tasks.
     pub env: BTreeMap<String, String>,
 }

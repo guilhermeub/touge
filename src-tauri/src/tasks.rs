@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -136,6 +136,17 @@ impl Tasks {
         inner.store.set_commands(&repo.path, commands)
     }
 
+    /// Where and how to run a task's app.
+    pub fn run_command(&self, id: i64) -> Result<(PathBuf, Commands)> {
+        let inner = self.lock();
+        let task = inner.store.task(id)?;
+        let commands = inner.store.commands(task.repo.as_ref())?;
+        if commands.run.trim().is_empty() {
+            return Err(Error::NoRunCommand);
+        }
+        Ok((task.worktree.into(), commands))
+    }
+
     pub fn watch(&self, list: Channel<Vec<Task>>) -> Result<()> {
         let mut inner = self.lock();
         inner.list = Some(list);
@@ -158,7 +169,7 @@ impl Tasks {
             .lock()
             .store
             .add_task(&repo.path, title, &branch, &path)?;
-        let Commands { setup, env } = self.lock().store.commands(&repo.path)?;
+        let Commands { setup, env, .. } = self.lock().store.commands(&repo.path)?;
         if setup.trim().is_empty() {
             self.prompt(id, prompt, config)?;
             return Ok(id);

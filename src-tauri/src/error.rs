@@ -18,6 +18,10 @@ pub enum Error {
     GitHub(String),
     /// The repository has no remote to send a branch to.
     NoRemote,
+    /// The repository has no run command.
+    NoRunCommand,
+    /// The run command could not start. Holds the system's message.
+    Run(String),
     Config(String),
     Agent(String),
     UnsupportedAgent,

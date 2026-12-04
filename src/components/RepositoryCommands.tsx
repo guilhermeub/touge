@@ -23,6 +23,7 @@ export default function RepositoryCommands() {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [setup, setSetup] = useState("");
+  const [run, setRun] = useState("");
   const [env, setEnv] = useState("");
   const [error, setError] = useState<unknown>();
 
@@ -31,6 +32,7 @@ export default function RepositoryCommands() {
     try {
       const saved = await repositoryCommands();
       setSetup(saved.setup);
+      setRun(saved.run);
       setEnv(printEnv(saved.env));
     } catch (e) {
       setError(e);
@@ -41,7 +43,7 @@ export default function RepositoryCommands() {
   async function save() {
     setError(undefined);
     try {
-      await setRepositoryCommands({ setup: setup.trim(), env: parseEnv(env) });
+      await setRepositoryCommands({ setup: setup.trim(), run: run.trim(), env: parseEnv(env) });
       dialog.current?.close();
     } catch (e) {
       setError(e);
@@ -67,6 +69,18 @@ export default function RepositoryCommands() {
             onChange={(event) => setSetup(event.target.value)}
           />
           <small>{t("commands.setupHint")}</small>
+        </label>
+        <label>
+          {t("commands.run")}
+          <input
+            type="text"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            value={run}
+            onChange={(event) => setRun(event.target.value)}
+          />
+          <small>{t("commands.runHint")}</small>
         </label>
         <label>
           {t("commands.env")}

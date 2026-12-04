@@ -4,6 +4,7 @@ import type { View } from "../components/TaskHeader";
 import { addEvents } from "../conversation";
 import Conversation from "./Conversation";
 import Review from "./Review";
+import Run from "./Run";
 
 /** Shows one task. Needs a `key`, because it loads the task only once. */
 export default function TaskScreen({ task }: { task: Task }) {
@@ -19,6 +20,7 @@ export default function TaskScreen({ task }: { task: Task }) {
     };
   }, [id]);
 
+  if (view === "run") return <Run task={task} onView={setView} />;
   const Screen = view === "review" ? Review : Conversation;
   return <Screen task={task} items={items} onView={setView} />;
 }

@@ -4,6 +4,7 @@ mod config;
 mod error;
 mod repo;
 mod review;
+mod runner;
 mod shell_path;
 mod ship;
 mod store;
@@ -22,6 +23,7 @@ use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
 use review::{Comment, Review};
+use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
@@ -168,8 +170,34 @@ async fn resolve_task(
     tasks.resolve(id, prompt, agent_config(&app).await?)
 }
 
+/// Sends what the run command is doing, now and whenever it changes.
 #[tauri::command]
-async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+async fn watch_run(runner: State<'_, Runner>, events: Channel<RunUpdate>) -> Result<()> {
+    runner.watch(events);
+    Ok(())
+}
+
+/// Starts the repository's run command in a task's worktree. Stops the one that
+/// is running, because apps in development tend to use a fixed port.
+#[tauri::command]
+async fn run_task(tasks: State<'_, Tasks>, runner: State<'_, Runner>, id: i64) -> Result<()> {
+    let (worktree, commands) = tasks.run_command(id)?;
+    runner
+        .start(id, commands.run, &worktree, &commands.env)
+        .await
+}
+
+#[tauri::command]
+async fn stop_run(runner: State<'_, Runner>) -> Result<()> {
+    runner.stop().await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn delete_task(tasks: State<'_, Tasks>, runner: State<'_, Runner>, id: i64) -> Result<()> {
+    if runner.running() == Some(id) {
+        runner.stop().await;
+    }
     tasks.delete(id).await
 }
 
@@ -217,6 +245,7 @@ pub fn run() {
             std::fs::create_dir_all(&dir)?;
             let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
             app.manage(tasks.map_err(|e| format!("{e:?}"))?);
+            app.manage(Runner::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -238,12 +267,16 @@ pub fn run() {
             resolve_task,
             open_pull_request,
             show_pull_request,
+            watch_run,
+            run_task,
+            stop_run,
             delete_task
         ])
         .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                tauri::async_runtime::block_on(app.state::<Runner>().stop());
                 tauri::async_runtime::block_on(app.state::<Tasks>().stop_all());
             }
         });
