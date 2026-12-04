@@ -2,18 +2,19 @@ import { ChevronDown, ChevronUp, Play, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import { useCommands } from "../commands";
-import { useItems, useTests } from "../evidence";
+import { useChecks, useItems, useTests } from "../evidence";
 import { toolItems } from "../review";
 import { useRun } from "../run";
 import { useStored } from "../stored";
 import ErrorMessage from "./ErrorMessage";
 import IconButton from "./IconButton";
 import Output from "./Output";
+import ProblemsTab from "./ProblemsTab";
 import Splitter, { usePanel } from "./Splitter";
 import Step from "./Step";
 import Terminal from "./Terminal";
 
-const tabs = ["output", "tests", "log", "terminal"] as const;
+const tabs = ["output", "tests", "problems", "log", "terminal"] as const;
 
 /** The panel below a task's view: what the task's app prints, and a terminal. */
 export default function BottomPanel({ task }: { task: Task }) {
@@ -25,6 +26,11 @@ export default function BottomPanel({ task }: { task: Task }) {
   const output = tab === "output";
   const tests = useTests();
   const { test } = tests;
+  const checks = useChecks();
+  const { check } = checks;
+  // No number until the check has run to its end: nobody knows how many there are.
+  const found = check && checks.verdict !== "running" && checks.verdict !== "stopped";
+  const problems = found ? checks.mine.length + checks.others.length : undefined;
   const steps = toolItems(useItems());
 
   function show(tab: (typeof tabs)[number]) {
@@ -37,12 +43,20 @@ export default function BottomPanel({ task }: { task: Task }) {
     tests.start();
   }
 
+  function runCheck() {
+    show("problems");
+    checks.start();
+  }
+
   useCommands([
     { id: "panel", label: t("palette.togglePanel"), shortcut: "mod+j", run: () => setOpen(!open) },
     { id: "terminal", label: t("palette.terminal"), run: () => show("terminal") },
     tests.running
       ? { id: "stop-tests", label: t("palette.stopTests"), disabled: tests.busy, run: tests.stop }
       : { id: "tests", label: t("palette.tests"), disabled: tests.busy, run: runTests },
+    checks.running
+      ? { id: "stop-check", label: t("palette.stopCheck"), disabled: checks.busy, run: checks.stop }
+      : { id: "check", label: t("palette.check"), disabled: checks.busy, run: runCheck },
   ]);
   const Toggle = open ? ChevronDown : ChevronUp;
 
@@ -64,6 +78,7 @@ export default function BottomPanel({ task }: { task: Task }) {
               onClick={() => show(name)}
             >
               {t(`panel.${name}`)}
+              {name === "problems" && problems !== undefined && <span className="count">{problems}</span>}
             </button>
           ))}
         </div>
@@ -79,7 +94,23 @@ export default function BottomPanel({ task }: { task: Task }) {
             {t(`tests.verdict.${tests.verdict}`)}
           </span>
         )}
+        {tab === "problems" && check && <code className="muted">{check.command}</code>}
+        {tab === "problems" && check && (checks.running || !checks.fresh) && (
+          <span className={`tool-status ${checks.verdict}`} role="status">
+            {t(`tests.verdict.${checks.verdict}`)}
+          </span>
+        )}
         <div className="spacer" />
+        {tab === "problems" &&
+          (checks.running ? (
+            <IconButton label={t("problems.stop")} disabled={checks.busy} onClick={checks.stop}>
+              <Square aria-hidden="true" size={12} />
+            </IconButton>
+          ) : (
+            <IconButton label={t("problems.start")} disabled={checks.busy} onClick={checks.start}>
+              <Play aria-hidden="true" size={13} />
+            </IconButton>
+          ))}
         {tab === "tests" &&
           (tests.running ? (
             <IconButton label={t("tests.stop")} disabled={tests.busy} onClick={tests.stop}>
@@ -117,6 +148,7 @@ export default function BottomPanel({ task }: { task: Task }) {
           ))}
         </div>
       )}
+      {open && tab === "problems" && <ProblemsTab checks={checks} />}
       {open && tab === "tests" && (
         <div className="bottom-body">
           {tests.error !== undefined && <ErrorMessage error={tests.error} />}

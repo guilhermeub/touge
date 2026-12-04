@@ -21,6 +21,8 @@
     "terminal": "Mostrar o terminal",
     "tests": "Rodar os testes da tarefa",
     "stopTests": "Parar os testes da tarefa",
+    "check": "Verificar a tarefa em busca de problemas",
+    "stopCheck": "Parar a verificação",
     "toggleSidebar": "Mostrar ou esconder a barra lateral",
     "search": "Buscar nos arquivos da tarefa",
     "unified": "Diff: uma coluna",
@@ -323,7 +325,9 @@
       "running": "Os testes ainda estão rodando."
     },
     "unresolved_one": "{{count}} comentário não está resolvido.",
-    "unresolved_other": "{{count}} comentários não estão resolvidos."
+    "unresolved_other": "{{count}} comentários não estão resolvidos.",
+    "problems_one": "A verificação encontrou {{count}} erro em uma linha que esta tarefa mudou.",
+    "problems_other": "A verificação encontrou {{count}} erros em linhas que esta tarefa mudou."
   },
   "delete": {
     "open": "Excluir",
@@ -381,6 +385,25 @@
   "log": {
     "empty": "O agente ainda não usou nenhuma ferramenta."
   },
+  "problems": {
+    "start": "Rodar a verificação",
+    "stop": "Parar a verificação",
+    "empty": "Rode o comando de verificação deste repositório na pasta da tarefa: um verificador de tipos ou um linter. O Touge lista os arquivos e as linhas de que ele reclama. O comando é definido em Comandos.",
+    "stopped": "A verificação foi parada antes de terminar.",
+    "stale": "Os arquivos mudaram depois da verificação. As linhas podem ter mudado de lugar.",
+    "none": "A verificação não encontrou problemas.",
+    "unread": "O comando falhou, e o Touge não encontrou arquivo e linha no que ele imprimiu.",
+    "noneMine": "Nenhum dos problemas está em uma linha que esta tarefa mudou.",
+    "others_one": "{{count}} já existia ou está fora da mudança",
+    "others_other": "{{count}} já existiam ou estão fora da mudança",
+    "output": "O que o comando imprimiu",
+    "severity": {
+      "error": "Erro",
+      "warning": "Aviso"
+    },
+    "fix": "Pedir correção",
+    "asked": "Pedido"
+  },
   "panel": {
     "output": "Saída",
     "hide": "Ocultar o painel",
@@ -388,6 +411,7 @@
     "label": "Painel",
     "terminal": "Terminal",
     "tests": "Testes",
+    "problems": "Problemas",
     "log": "Log do agente"
   },
   "terminal": {
