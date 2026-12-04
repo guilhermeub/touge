@@ -426,6 +426,29 @@ main.review {
   font-weight: 600;
 }
 
+.badge.high {
+  border-color: var(--attention);
+  background: var(--attention);
+  color: var(--ground);
+}
+
+.badge.medium {
+  border-color: #4a5059;
+  color: var(--secondary);
+}
+
+.badge.low {
+  border-color: var(--border-strong);
+  color: var(--muted);
+}
+
+.why {
+  padding: 0 14px 12px;
+  color: var(--secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .totals {
   font-size: 13px;
 }

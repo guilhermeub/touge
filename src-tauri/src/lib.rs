@@ -5,6 +5,7 @@ mod repo;
 mod review;
 mod shell_path;
 mod store;
+mod summary;
 mod tasks;
 mod worktree;
 

@@ -21,12 +21,16 @@ export default function ChangeCard(props: Props) {
     <section className={reviewed ? "change reviewed" : "change"}>
       <button type="button" className="change-head" aria-expanded={open} onClick={onToggle}>
         {reviewed && <span className="badge">{t("review.reviewed")}</span>}
+        {!reviewed && change.risk && (
+          <span className={`badge ${change.risk}`}>{t(`review.risk.${change.risk}`)}</span>
+        )}
         <span className="title">{change.title ?? t("review.other")}</span>
         <code>{files === 1 ? hunks[0].file : t("review.files", { count: files })}</code>
         <Totals hunks={hunks} />
       </button>
       {open && (
         <>
+          {change.why && <p className="why">{t("review.why", { reason: change.why })}</p>}
           {hunks.map((hunk) => (
             <Diff key={hunk.id} hunk={hunk} {...commentActions} />
           ))}

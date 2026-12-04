@@ -22,6 +22,7 @@
       "review": "Ready for review",
       "running": "Running"
     },
+    "working": "working",
     "stopped": "stopped",
     "review": "finished",
     "summaryRunning_one": "{{count}} agent running",
@@ -76,7 +77,15 @@
     "requestChanges_one": "Request changes ({{count}})",
     "requestChanges_other": "Request changes ({{count}})",
     "request": "I reviewed your changes. Please address these comments:",
-    "outdated": "These comments are on lines that have changed since. They will still be sent."
+    "outdated": "These comments are on lines that have changed since. They will still be sent.",
+    "byIntent": "Changes by intent",
+    "byRisk": "ordered by the agent's view of their risk",
+    "risk": {
+      "high": "High risk",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "why": "Why: {{reason}}"
   },
   "delete": {
     "open": "Delete",

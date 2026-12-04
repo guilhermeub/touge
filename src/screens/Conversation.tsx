@@ -40,7 +40,7 @@ export default function Conversation({ task, items, onView }: Props) {
     if (last) send(last.text);
   }
 
-  function content(item: Item, isLast: boolean) {
+  function content(item: Exclude<Item, { kind: "summary" }>, isLast: boolean) {
     switch (item.kind) {
       case "tool":
         return <ToolCall item={item} onAnswer={(request, option) => answerTask(id, request, option)} />;
@@ -66,11 +66,14 @@ export default function Conversation({ task, items, onView }: Props) {
     <main className="conversation">
       <TaskHeader task={task} view="conversation" onView={onView} />
       <div className="log" ref={log} onScroll={onScroll}>
-        {items.map((item, i) => (
-          <div key={i} className={`item ${item.kind}`}>
-            {content(item, i === items.length - 1)}
-          </div>
-        ))}
+        {items.map(
+          (item, i) =>
+            item.kind !== "summary" && (
+              <div key={i} className={`item ${item.kind}`}>
+                {content(item, i === items.length - 1)}
+              </div>
+            ),
+        )}
       </div>
       <Composer
         label={t("chat.message")}

@@ -24,7 +24,7 @@ export default function TaskList({ tasks, selected, onSelect }: Props) {
 
   function detail({ agent, status, activity }: Task) {
     // The activity is the agent's own text, so it is not translated.
-    const doing = status === "running" || status === "approval" ? activity : t(`tasks.${status}`);
+    const doing = status === "running" || status === "approval" ? (activity ?? t("tasks.working")) : t(`tasks.${status}`);
     return [agent, doing].filter(Boolean).join(" · ");
   }
 

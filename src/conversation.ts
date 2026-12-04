@@ -1,10 +1,12 @@
-import type { Choice, TaskEvent, Tool } from "./backend";
+import type { Choice, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
   | { kind: "user"; text: string }
   | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
+  /** Not part of the conversation: the review shows it. */
+  | { kind: "summary"; summary: Summary | null }
   | ToolItem;
 
 /** `options` is set while the tool call waits for the user's permission. */
@@ -56,6 +58,8 @@ function add(items: Item[], event: TaskEvent): Item[] {
     case "turnEnded":
       if (event.reason === "end_turn") return items;
       return [...items, { kind: "note", note: event.reason === "cancelled" ? "stopped" : "endedEarly" }];
+    case "summary":
+      return [...items, { kind: "summary", summary: event.summary }];
     case "turnFailed":
       return [...items, { kind: "error", error: event.error }];
     case "interrupted":

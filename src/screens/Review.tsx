@@ -16,7 +16,7 @@ import ErrorMessage from "../components/ErrorMessage";
 import TaskHeader, { type View } from "../components/TaskHeader";
 import Totals from "../components/Totals";
 import type { Item } from "../conversation";
-import { type Change, count, groupBySteps, isAt, type Place, place } from "../review";
+import { type Change, count, groupByIntent, groupBySteps, isAt, lastSummary, type Place, place } from "../review";
 
 interface Props {
   task: Task;
@@ -48,7 +48,8 @@ export default function Review({ task, items, onView }: Props) {
   }, [id, working]);
 
   const hunks = data?.hunks ?? [];
-  const changes = groupBySteps(hunks, items);
+  const summary = lastSummary(items);
+  const changes = summary ? groupByIntent(hunks, summary) : groupBySteps(hunks, items);
   const comments = data?.comments ?? [];
   // The agent changed these lines after the user wrote the comment.
   const outdated = comments.filter(
@@ -153,8 +154,9 @@ export default function Review({ task, items, onView }: Props) {
         )}
         {changes.length > 0 && (
           <h2>
-            {t("review.byStep")}{" "}
+            {t(summary ? "review.byIntent" : "review.byStep")}{" "}
             <span>
+              {summary && `${t("review.byRisk")} · `}
               {t("review.progress", {
                 done: changes.filter(isReviewed).length,
                 total: changes.length,

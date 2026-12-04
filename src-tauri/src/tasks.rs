@@ -68,6 +68,11 @@ struct Live {
     /// Permission requests without an answer.
     waiting: HashSet<String>,
     snapshots: Sender<Snapshot>,
+    /// The agent finished its turn and is about to describe its changes. The
+    /// task is saved as ready for review, so nothing is lost if Touge closes.
+    summarizing: bool,
+    /// The hunks in the last summary that Touge asked for.
+    summarized: Vec<String>,
 }
 
 /// Asks for a snapshot of a task's files.
@@ -146,9 +151,14 @@ impl Tasks {
             let snapshots = self.take_snapshots(&task);
             let tasks = self.clone();
             let emit = Arc::new(move |event| {
+                let ended = matches!(event, Event::TurnEnded { .. });
                 // The task may have been deleted in the meantime.
                 if let Err(e) = tasks.lock().record(id, event) {
                     eprintln!("task {id}: {e:?}");
+                }
+                if ended {
+                    let tasks = tasks.clone();
+                    tokio::spawn(async move { tasks.summarize(id).await });
                 }
             });
             match Agent::start(config, task.worktree.as_ref(), task.session, emit) {
@@ -157,6 +167,8 @@ impl Tasks {
                         agent,
                         waiting: HashSet::new(),
                         snapshots,
+                        summarizing: false,
+                        summarized: Vec::new(),
                     };
                     inner.live.insert(id, live);
                 }
@@ -217,6 +229,28 @@ impl Tasks {
             reviewed: store.reviewed(id)?,
             comments: store.comments(id)?,
         })
+    }
+
+    /// Asks the agent to describe its changes, if there are new ones.
+    async fn summarize(&self, id: i64) {
+        let summarizing = |live: &Live| live.summarizing;
+        if !self.lock().live.get(&id).is_some_and(summarizing) {
+            return;
+        }
+        let review = self.review(id).await;
+        let mut inner = self.lock();
+        let Some(live) = inner.live.get_mut(&id) else {
+            return;
+        };
+        let hunks = review.map(|review| review.hunks).unwrap_or_default();
+        let ids: Vec<_> = hunks.iter().map(|hunk| hunk.id.clone()).collect();
+        if ids.is_empty() || ids == live.summarized {
+            live.summarizing = false;
+            let _ = inner.show_list();
+        } else {
+            live.summarized = ids;
+            live.agent.send(Command::Summarize { hunks });
+        }
     }
 
     pub fn set_reviewed(&self, id: i64, hunks: &[String], reviewed: bool) -> Result<()> {
@@ -285,8 +319,15 @@ impl Tasks {
 impl Inner {
     fn show_list(&self) -> Result<()> {
         if let (Some(list), Some(repo)) = (&self.list, &self.repo) {
+            let mut tasks = self.store.tasks(&repo.path)?;
+            for task in &mut tasks {
+                if self.live.get(&task.id).is_some_and(|live| live.summarizing) {
+                    task.status = Status::Running;
+                    task.activity = None;
+                }
+            }
             // Fails only when the window is gone.
-            let _ = list.send(self.store.tasks(&repo.path)?);
+            let _ = list.send(tasks);
         }
         Ok(())
     }
@@ -327,9 +368,12 @@ impl Inner {
 
         let before = self.store.task(id)?;
         let mut task = before.clone();
+        let summarized = matches!(event, Event::Summary { .. });
         self.apply(&mut task, event);
         if task != before {
             self.store.update_task(&task)?;
+        }
+        if task != before || summarized {
             self.show_list()?;
         }
         Ok(())
@@ -366,10 +410,20 @@ impl Inner {
             Event::Cancelled => {
                 if let Some(live) = self.live.get_mut(&task.id) {
                     live.waiting.clear();
+                    if !live.summarizing {
+                        task.status = Status::Running;
+                    }
                 }
-                task.status = Status::Running;
+            }
+            Event::Summary { .. } => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.summarizing = false;
+                }
             }
             Event::TurnEnded { reason } => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.summarizing = reason == StopReason::EndTurn;
+                }
                 task.status = match reason {
                     StopReason::EndTurn => Status::Review,
                     _ => Status::Stopped,

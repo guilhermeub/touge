@@ -1,11 +1,13 @@
-import type { Comment, Hunk, Line } from "./backend";
+import type { Comment, Hunk, Line, Summary } from "./backend";
 import type { Item, ToolItem } from "./conversation";
 
 /** Hunks that are reviewed together. */
 export interface Change {
   id: string;
-  /** In the agent's own words. Absent if no step made the change. */
+  /** In the agent's own words, like `why`. Absent if it did not describe the change. */
   title?: string;
+  why?: string;
+  risk?: Summary["changes"][number]["risk"];
   hunks: Hunk[];
 }
 
@@ -17,6 +19,29 @@ export function describe({ tool }: ToolItem) {
   return typeof description === "string" ? description : tool.title;
 }
 
+export function lastSummary(items: Item[]) {
+  const item = items.findLast((item) => item.kind === "summary");
+  return item?.summary ?? undefined;
+}
+
+/** Groups hunks by what the agent was trying to do, riskiest first. */
+export function groupByIntent(hunks: Hunk[], { changes }: Summary): Change[] {
+  const risks = ["high", "medium", "low"];
+  const groups = changes
+    .toSorted((a, b) => risks.indexOf(a.risk) - risks.indexOf(b.risk))
+    .map(({ title, why, risk, parts }) => {
+      return { title, why, risk, hunks: hunks.filter(({ id }) => parts.includes(id)) };
+    });
+  const known = new Set(changes.flatMap(({ parts }) => parts));
+  return identify([...groups, { hunks: hunks.filter(({ id }) => !known.has(id)) }]);
+}
+
+function identify(groups: Omit<Change, "id">[]): Change[] {
+  return groups
+    .filter(({ hunks }) => hunks.length > 0)
+    .map((group) => ({ ...group, id: group.hunks[0].id }));
+}
+
 /** Groups hunks by the step that made them, in the order of the steps. */
 export function groupBySteps(hunks: Hunk[], items: Item[]): Change[] {
   const steps = toolItems(items);
@@ -26,9 +51,7 @@ export function groupBySteps(hunks: Hunk[], items: Item[]): Change[] {
   }));
   const known = new Set(steps.map(({ tool }) => tool.id));
   const others = hunks.filter(({ step }) => step === null || !known.has(step));
-  return [...groups, { title: undefined, hunks: others }]
-    .filter(({ hunks }) => hunks.length > 0)
-    .map((group) => ({ ...group, id: group.hunks[0].id }));
+  return identify([...groups, { hunks: others }]);
 }
 
 export function count(hunks: Hunk[]) {

@@ -28,6 +28,19 @@ export interface Choice {
   kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
 }
 
+/** What the agent says about its own changes. */
+export interface Summary {
+  changes: {
+    title: string;
+    why: string;
+    risk: "low" | "medium" | "high";
+    /** The ids of the hunks. */
+    parts: string[];
+  }[];
+  tests: { command: string; passed: boolean }[];
+  notCovered: string[];
+}
+
 /** What happens in a task's conversation. */
 export type TaskEvent =
   | { type: "ready"; agent: string | null; forgot: boolean }
@@ -38,6 +51,7 @@ export type TaskEvent =
   | { type: "answered"; id: string }
   | { type: "cancelled" }
   | { type: "turnEnded"; reason: string }
+  | { type: "summary"; summary: Summary | null }
   | { type: "turnFailed"; error: AppError }
   | { type: "interrupted" }
   | { type: "stopped"; error: AppError };

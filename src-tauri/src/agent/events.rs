@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::Error;
+use crate::summary::Summary;
 
 /// What happens in a task's conversation. These are Touge's own types, so that
 /// a change of ACP version stays inside this module's siblings. They are also
@@ -53,6 +54,10 @@ pub enum Event {
     Cancelled,
     TurnEnded {
         reason: StopReason,
+    },
+    /// The agent described its changes, or failed to.
+    Summary {
+        summary: Option<Summary>,
     },
     /// The turn failed, but the session can go on.
     TurnFailed {

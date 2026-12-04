@@ -22,6 +22,7 @@
       "review": "Pronta para revisão",
       "running": "Em execução"
     },
+    "working": "trabalhando",
     "stopped": "parou",
     "review": "terminou",
     "summaryRunning_one": "{{count}} agente em execução",
@@ -76,7 +77,15 @@
     "requestChanges_one": "Pedir mudanças ({{count}})",
     "requestChanges_other": "Pedir mudanças ({{count}})",
     "request": "Revisei suas mudanças. Resolva estes comentários:",
-    "outdated": "Estes comentários são de linhas que mudaram depois. Eles ainda serão enviados."
+    "outdated": "Estes comentários são de linhas que mudaram depois. Eles ainda serão enviados.",
+    "byIntent": "Mudanças por intenção",
+    "byRisk": "em ordem de risco, segundo o agente",
+    "risk": {
+      "high": "Risco alto",
+      "medium": "Médio",
+      "low": "Baixo"
+    },
+    "why": "Por quê: {{reason}}"
   },
   "delete": {
     "open": "Excluir",
