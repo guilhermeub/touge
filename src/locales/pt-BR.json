@@ -73,13 +73,34 @@
     "review": "terminou",
     "summaryRunning_one": "{{count}} agente em execução",
     "summaryRunning_other": "{{count}} agentes em execução",
-    "summaryNeedsYou_one": "{{count}} precisa de você",
-    "summaryNeedsYou_other": "{{count}} precisam de você",
     "done": "concluída"
   },
   "tabs": {
     "label": "Tarefas abertas",
     "close": "Fechar {{title}}"
+  },
+  "attention": {
+    "title": "Esperando você",
+    "count_zero": "Nada espera você",
+    "count_one": "{{count}} espera você",
+    "count_other": "{{count}} esperam você",
+    "empty": "Nada espera você. O Touge avisa quando um agente precisa de uma permissão, termina ou falha.",
+    "kind": {
+      "permission": "pede uma permissão",
+      "stopped": "parou",
+      "testsFailed": "os testes falharam",
+      "review": "pronta para revisão"
+    },
+    "notify": "Avisar quando o Touge não estiver em primeiro plano",
+    "next": "Abrir a próxima tarefa que espera você",
+    "unseen": "(mudou)"
+  },
+  "notice": {
+    "permission": "{{task}} precisa de uma permissão",
+    "ready": "{{task}} está pronta para revisão",
+    "stopped": "{{task}} parou",
+    "testsFailed": "{{task}}: os testes falharam",
+    "open": "Clique para abrir a tarefa."
   },
   "chat": {
     "message": "Mensagem para o agente",
@@ -303,6 +324,7 @@
     "unexpected": "Algo deu errado.",
     "terminal": "O terminal não funcionou.",
     "noTerminal": "Esta tarefa não tem um terminal aberto.",
-    "noTestCommand": "Este repositório não tem comando de teste. Defina um em Comandos."
+    "noTestCommand": "Este repositório não tem comando de teste. Defina um em Comandos.",
+    "notification": "O sistema recusou a notificação."
   }
 }

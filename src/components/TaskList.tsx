@@ -23,11 +23,13 @@ export function useDoing() {
 
 interface Props {
   tasks: Task[];
+  /** The tasks that changed while the user was not looking. */
+  unseen: number[];
   selected?: number;
   onSelect: (id: number) => void;
 }
 
-export default function TaskList({ tasks, selected, onSelect }: Props) {
+export default function TaskList({ tasks, unseen, selected, onSelect }: Props) {
   const { t } = useTranslation();
   const doing = useDoing();
 
@@ -45,12 +47,15 @@ export default function TaskList({ tasks, selected, onSelect }: Props) {
               <button
                 key={task.id}
                 type="button"
-                className="row"
+                className={unseen.includes(task.id) ? "row unseen" : "row"}
                 aria-current={task.id === selected}
                 onClick={() => onSelect(task.id)}
               >
                 <span className="mark" aria-hidden="true" />
-                <span className="name">{task.title}</span>
+                <span className="name">
+                  {task.title}
+                  {unseen.includes(task.id) && <span className="visually-hidden"> {t("attention.unseen")}</span>}
+                </span>
                 <small>{doing(task)}</small>
               </button>
             ))}

@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Repo, type Task, watchTasks } from "../backend";
 import { type Command, useCommands } from "../commands";
+import { useAttention } from "../attention";
 import ActivityBar from "../components/ActivityBar";
+import Attention from "../components/Attention";
 import ErrorMessage from "../components/ErrorMessage";
 import Sidebar from "../components/Sidebar";
 import StatusBar from "../components/StatusBar";
@@ -37,7 +39,6 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const task = tabs.find(({ id }) => id === front);
   const selected = task?.id;
   const running = inGroup(tasks, "running").length;
-  const needsYou = inGroup(tasks, "needsYou").length;
   const problem = openError ?? error;
 
   useEffect(() => {
@@ -57,12 +58,23 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
     if (id === front) setFront(next?.id ?? null);
   }
 
+  const attention = useAttention(repo.path, tasks, selected, select);
+  const { pending } = attention;
+
+  /** Opens the task after the one on screen that waits for the user. */
+  function next() {
+    const waiting = [...new Set(pending.map(({ task }) => task.id))];
+    const at = selected === undefined ? -1 : waiting.indexOf(selected);
+    if (waiting.length > 0) select(waiting[(at + 1) % waiting.length]);
+  }
+
   const closeTab: Command[] = task
     ? [{ id: "close-tab", label: t("tabs.close", { title: task.title }), run: () => close(task.id) }]
     : [];
   useCommands([
     { id: "new-task", label: t("tasks.new"), shortcut: "mod+n", run: () => setFront(null) },
     ...closeTab,
+    { id: "next-pending", label: t("attention.next"), shortcut: "mod+i", disabled: pending.length === 0, run: next },
     ...tasks.map((task): Command => {
       return { id: `task-${task.id}`, group: "task", label: task.title, detail: doing(task), run: () => select(task.id) };
     }),
@@ -73,8 +85,13 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
       <TitleBar repo={repo.name}>
         <span className="summary" role="status">
           {running > 0 && <span>{t("tasks.summaryRunning", { count: running })}</span>}
-          {needsYou > 0 && <b>{t("tasks.summaryNeedsYou", { count: needsYou })}</b>}
         </span>
+        <Attention
+          pending={pending}
+          enabled={attention.enabled}
+          onEnabled={attention.setEnabled}
+          onOpen={select}
+        />
       </TitleBar>
       {problem !== undefined && (
         <div className="notice">
@@ -86,6 +103,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
         {sidebar && (
           <Sidebar
             tasks={tasks}
+            unseen={attention.unseen}
             selected={selected}
             onSelect={select}
             onNew={() => setFront(null)}
@@ -93,7 +111,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
           />
         )}
         <div className="main">
-          <TaskTabs tasks={tabs} selected={selected} onSelect={setFront} onClose={close} />
+          <TaskTabs tasks={tabs} unseen={attention.unseen} selected={selected} onSelect={setFront} onClose={close} />
           <RunProvider>
             {task ? <TaskScreen key={task.id} task={task} sidebar={files} status={status} /> : <NewTask onCreated={select} />}
           </RunProvider>
