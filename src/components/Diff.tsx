@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Comment, Hunk, Line } from "../backend";
 import { highlight, type Token } from "../highlight";
+import { changedIn, mark } from "../lines";
 import { isAt, type Place, place } from "../review";
 import CommentField from "./CommentField";
 import CommentNote from "./CommentNote";
@@ -51,6 +52,7 @@ export default function Diff({ hunk, showFile, comments, onComment, onDeleteComm
   const [selected, select] = useState<number>();
   const lines = all ? hunk.lines : hunk.lines.slice(0, MAX_LINES);
   const colors = useMemo(() => colorsOf(hunk, lines), [hunk, lines.length]);
+  const changes = useMemo(() => changedIn(lines), [hunk, lines.length]);
 
   return (
     <div className="diff">
@@ -81,7 +83,10 @@ export default function Diff({ hunk, showFile, comments, onComment, onDeleteComm
                 <span className="number">{line.new}</span>
                 <span className="sign">{sign}</span>
                 <span>
-                  {colors[i].map(({ text, kind }, at) => (kind ? <span key={at} className={kind}>{text}</span> : text))}
+                  {mark(colors[i], changes.get(line)).map(({ text, kind, changed }, at) => {
+                    const names = [kind, changed && "changed"].filter(Boolean).join(" ");
+                    return names ? <span key={at} className={names}>{text}</span> : text;
+                  })}
                 </span>
               </label>
               {comments

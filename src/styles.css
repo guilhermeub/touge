@@ -22,6 +22,8 @@
   --literal: #e6c08a;
   --added-line: rgb(63 182 139 / 14%);
   --removed-line: rgb(229 103 79 / 16%);
+  --added-part: rgb(63 182 139 / 34%);
+  --removed-part: rgb(229 103 79 / 38%);
   /* The system's font. Inter is for systems that have neither of the first ones. */
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter Variable", sans-serif;
   --mono: "IBM Plex Mono", monospace;
@@ -1185,6 +1187,15 @@ button.change[aria-current="true"] {
 
 .line.removed {
   background: var(--removed-line);
+}
+
+/* The part of a line that is not in the line it replaced. */
+.line.added .changed {
+  background: var(--added-part);
+}
+
+.line.removed .changed {
+  background: var(--removed-part);
 }
 
 /* The colors of code. See ADR 0010. */
