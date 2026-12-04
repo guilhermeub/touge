@@ -69,7 +69,7 @@ async fn create_task(app: AppHandle, tasks: State<'_, Tasks>, prompt: String) ->
         .path()
         .home_dir()
         .map_err(|e| Error::Config(e.to_string()))?;
-    tasks.create(&home.join(".touge/worktrees"), prompt, config)
+    tasks.create(&home.join(WORKTREES), prompt, config)
 }
 
 #[tauri::command]
@@ -175,8 +175,28 @@ async fn agent_config(app: &AppHandle) -> Result<AgentConfig> {
     Ok(config)
 }
 
+/// Where the worktrees go, inside the home folder.
+const WORKTREES: &str = if cfg!(debug_assertions) {
+    ".touge/dev-worktrees"
+} else {
+    ".touge/worktrees"
+};
+
+/// Keeps a development build away from the data of the installed app, so that
+/// Touge can be used to work on Touge.
+fn separate_development(config: &mut tauri::Config) {
+    config.identifier.push_str(".dev");
+    for window in &mut config.app.windows {
+        window.title.push_str(" (dev)");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    if cfg!(debug_assertions) {
+        separate_development(context.config_mut());
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -205,7 +225,7 @@ pub fn run() {
             show_pull_request,
             delete_task
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {

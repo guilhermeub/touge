@@ -83,6 +83,8 @@ Each task has its own branch, named `task/...`, and its own git worktree in `~/.
 
 Approving a task merges its branch into the branch that is checked out in your repository, or opens a pull request. Pull requests need the [GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
 
+A development build keeps its own data: its folder ends in `.dev`, its worktrees go to `~/.touge/dev-worktrees` and its window says "Touge (dev)". This way an installed Touge can be used to work on Touge.
+
 ## Building in public
 
 Decisions, progress and dead ends are documented here as they happen. Architecture decisions live in [`docs/adr`](docs/adr) as short records. Issues and milestones are the roadmap.
