@@ -1,7 +1,15 @@
 {
   "language": "Idioma da interface",
   "welcome": {
-    "tagline": "Revise o que seus agentes de código escreveram."
+    "tagline": "Revise o que seus agentes de código escreveram.",
+    "recent": "Repositórios recentes",
+    "gone": "pasta não encontrada",
+    "waiting_one": "{{count}} espera você",
+    "waiting_other": "{{count}} esperam você",
+    "tasks_one": "{{count}} tarefa",
+    "tasks_other": "{{count}} tarefas",
+    "forget": "Tirar {{name}} desta lista",
+    "forgetHint": "Tirar um repositório desta lista mantém as tarefas dele. Ele volta quando você o abre de novo."
   },
   "titlebar": {
     "search": "Buscar tarefas, arquivos e comandos"
@@ -40,7 +48,9 @@
     "status": "Barra de status"
   },
   "repository": {
-    "open": "Abrir repositório"
+    "open": "Abrir repositório",
+    "close": "Fechar repositório",
+    "openRecent": "Abrir recente: {{name}}"
   },
   "agent": {
     "needsYou": "Precisa de você",

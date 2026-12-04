@@ -2324,3 +2324,49 @@ dialog.undo .files {
 .notice.missing .muted {
   color: var(--muted);
 }
+
+/* The repositories that were opened before, on the screen with no repository. */
+.recents {
+  width: min(560px, 100%);
+  margin-top: 16px;
+  text-align: left;
+}
+
+.recents h2 {
+  margin: 0 0 4px;
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.recents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recents li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.recents li button.row {
+  flex: 1;
+  min-width: 0;
+}
+
+.recents .name small {
+  margin-left: 8px;
+  font-family: var(--mono);
+}
+
+.recents small.warning {
+  color: var(--attention);
+}
+
+.recents p {
+  margin: 8px;
+  font-size: 11px;
+}

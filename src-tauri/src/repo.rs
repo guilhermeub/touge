@@ -56,7 +56,8 @@ fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Output> {
         .envs(env.iter().copied())
         .output()
         .map_err(|e| match e.kind() {
-            ErrorKind::NotFound => Error::GitMissing,
+            // A folder that is gone gives the same error as a missing program.
+            ErrorKind::NotFound if dir.is_dir() => Error::GitMissing,
             _ => Error::Git(e.to_string()),
         })
 }

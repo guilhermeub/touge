@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CommandsProvider } from "./commands";
-import { pickRepository, type Repo, reopenRepository } from "./backend";
+import { openRepository, pickRepository, type Repo, reopenRepository } from "./backend";
 import Welcome from "./screens/Welcome";
 import Workspace from "./screens/Workspace";
 
@@ -23,12 +23,19 @@ export default function App() {
   }
 
   const pick = () => open(pickRepository);
+  const recent = (path: string) => open(() => openRepository(path));
+  /** Back to the list of repositories. The tasks of this one keep running. */
+  function close() {
+    setError(undefined);
+    setRepo(undefined);
+  }
+
   return (
     <CommandsProvider>
       {repo ? (
-        <Workspace key={repo.path} repo={repo} onOpen={pick} openError={error} />
+        <Workspace key={repo.path} repo={repo} onOpen={pick} onOpenRecent={recent} onClose={close} openError={error} />
       ) : (
-        <Welcome onOpen={pick} error={error} />
+        <Welcome onOpen={pick} onOpenRecent={recent} error={error} />
       )}
     </CommandsProvider>
   );

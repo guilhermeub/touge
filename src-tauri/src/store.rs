@@ -131,13 +131,21 @@ impl Store {
                 ))?;
             }
         }
+        // A repository that the user took out of the recent ones keeps its
+        // row, which its tasks point at.
+        let has_forgotten = db
+            .prepare("SELECT 1 FROM pragma_table_info('repos') WHERE name = 'forgotten'")?
+            .exists([])?;
+        if !has_forgotten {
+            db.execute_batch("ALTER TABLE repos ADD COLUMN forgotten INTEGER NOT NULL DEFAULT 0")?;
+        }
         Ok(Self(db))
     }
 
     pub fn remember_repo(&self, path: &Path) -> Result<()> {
         self.0.execute(
-            "INSERT INTO repos VALUES (?1, unixepoch('subsec') * 1000)
-             ON CONFLICT DO UPDATE SET opened_at = excluded.opened_at",
+            "INSERT INTO repos (path, opened_at) VALUES (?1, unixepoch('subsec') * 1000)
+             ON CONFLICT DO UPDATE SET opened_at = excluded.opened_at, forgotten = 0",
             [path.to_string_lossy()],
         )?;
         Ok(())
@@ -147,12 +155,42 @@ impl Store {
         let path = self
             .0
             .query_row(
-                "SELECT path FROM repos ORDER BY opened_at DESC LIMIT 1",
+                "SELECT path FROM repos WHERE NOT forgotten ORDER BY opened_at DESC LIMIT 1",
                 [],
                 |row| row.get::<_, String>(0),
             )
             .optional()?;
         Ok(path.map(PathBuf::from))
+    }
+
+    /// The repositories that were opened, the last one first, each with how
+    /// many tasks it has and how many of them wait for the user.
+    pub fn recent_repos(&self) -> Result<Vec<(PathBuf, u32, u32)>> {
+        let mut query = self.0.prepare(
+            "SELECT path,
+                    (SELECT count(*) FROM tasks WHERE repo = path),
+                    (SELECT count(*) FROM tasks WHERE repo = path AND status IN (?, ?, ?))
+             FROM repos WHERE NOT forgotten ORDER BY opened_at DESC",
+        )?;
+        let waiting = (Status::Approval, Status::Stopped, Status::Review);
+        let rows = query.query_map(waiting, |row| {
+            Ok((
+                PathBuf::from(row.get::<_, String>(0)?),
+                row.get(1)?,
+                row.get(2)?,
+            ))
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Takes a repository out of the recent ones. Its tasks stay, and opening
+    /// it again brings it back.
+    pub fn forget_repo(&self, path: &Path) -> Result<()> {
+        self.0.execute(
+            "UPDATE repos SET forgotten = 1 WHERE path = ?",
+            [path.to_string_lossy()],
+        )?;
+        Ok(())
     }
 
     /// The commands that the user set for the repository, if any.
@@ -778,6 +816,32 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         assert_eq!(store.last_repo().unwrap(), Some("/a".into()));
+    }
+
+    #[test]
+    fn lists_recent_repos_until_they_are_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).unwrap();
+        for path in ["/a", "/b"] {
+            store.remember_repo(Path::new(path)).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        let id = store.add_task(Path::new("/a"), "one", "task/one", Path::new("/w1"), None);
+        let mut waits = store.task(id.unwrap()).unwrap();
+        waits.status = Status::Review;
+        store.update_task(&waits).unwrap();
+        store
+            .add_task(Path::new("/a"), "two", "task/two", Path::new("/w2"), None)
+            .unwrap();
+        let recent = || store.recent_repos().unwrap();
+        assert_eq!(recent(), [("/b".into(), 0, 0), ("/a".into(), 2, 1)]);
+
+        // The tasks of a forgotten repository stay, and so does it when opened again.
+        store.forget_repo(Path::new("/b")).unwrap();
+        store.forget_repo(Path::new("/a")).unwrap();
+        assert_eq!((recent(), store.last_repo().unwrap()), (vec![], None));
+        store.remember_repo(Path::new("/a")).unwrap();
+        assert_eq!(recent(), [("/a".into(), 2, 1)]);
     }
 
     #[test]

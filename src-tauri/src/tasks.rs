@@ -75,6 +75,18 @@ pub enum Status {
     Done,
 }
 
+/// A repository that was opened before.
+#[derive(Debug, Clone, Serialize)]
+pub struct Recent {
+    pub path: PathBuf,
+    pub name: String,
+    /// Whether its folder is still there.
+    pub found: bool,
+    pub tasks: u32,
+    /// How many of its tasks wait for the user.
+    pub waiting: u32,
+}
+
 /// All tasks and their agents. Clones share the same state.
 #[derive(Clone)]
 pub struct Tasks(Arc<Mutex<Inner>>);
@@ -154,6 +166,28 @@ impl Tasks {
         inner.store.remember_repo(&repo.path)?;
         inner.repo = Some(repo.clone());
         Ok(())
+    }
+
+    /// The repositories that were opened before, the last one first.
+    pub fn recent_repos(&self) -> Result<Vec<Recent>> {
+        let recent = self.lock().store.recent_repos()?;
+        let named = |(path, tasks, waiting): (PathBuf, u32, u32)| Recent {
+            name: path
+                .file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy()
+                .into_owned(),
+            found: path.is_dir(),
+            path,
+            tasks,
+            waiting,
+        };
+        Ok(recent.into_iter().map(named).collect())
+    }
+
+    /// Takes a repository out of the recent ones, and keeps its tasks.
+    pub fn forget_repo(&self, path: &Path) -> Result<()> {
+        self.lock().store.forget_repo(path)
     }
 
     pub fn last_repo(&self) -> Result<Option<Repo>> {

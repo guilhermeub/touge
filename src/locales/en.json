@@ -1,7 +1,15 @@
 {
   "language": "Interface language",
   "welcome": {
-    "tagline": "Review what your coding agents wrote."
+    "tagline": "Review what your coding agents wrote.",
+    "recent": "Recent repositories",
+    "gone": "folder not found",
+    "waiting_one": "{{count}} waits for you",
+    "waiting_other": "{{count}} wait for you",
+    "tasks_one": "{{count}} task",
+    "tasks_other": "{{count}} tasks",
+    "forget": "Take {{name}} out of this list",
+    "forgetHint": "Taking a repository out of this list keeps its tasks. It comes back when you open it again."
   },
   "titlebar": {
     "search": "Search tasks, files and commands"
@@ -40,7 +48,9 @@
     "status": "Status bar"
   },
   "repository": {
-    "open": "Open repository"
+    "open": "Open repository",
+    "close": "Close repository",
+    "openRecent": "Open recent: {{name}}"
   },
   "agent": {
     "needsYou": "Needs you",
