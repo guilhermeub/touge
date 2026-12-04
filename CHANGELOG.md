@@ -2,7 +2,7 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
-## 0.2.0 (not released yet)
+## 0.2.0 (2026-12-04)
 
 The first minutes with Touge.
 
