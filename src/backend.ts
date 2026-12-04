@@ -31,6 +31,8 @@ export interface Tool {
   id: string;
   title?: string;
   status?: "pending" | "in_progress" | "completed" | "failed" | "cancelled";
+  /** What the agent says that the call does. Absent in tasks from before Touge kept it. */
+  kind?: "read" | "edit" | "delete" | "move" | "search" | "execute" | "think" | "fetch" | "switch_mode" | "other";
   paths?: string[];
   input?: unknown;
   content?: unknown[];
@@ -161,6 +163,8 @@ export interface Review {
   target: string | null;
   /** The files that cannot be merged into it without help. */
   conflicts: string[];
+  /** The task's folder, which the paths of the agent's steps start with. */
+  root: string;
 }
 
 /** What the user saw and agreed to. */

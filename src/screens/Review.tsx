@@ -187,7 +187,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
           <BottomPanel task={task} />
         </div>
         {/* Also after everything was undone, so that it can be brought back. */}
-        {data && (hunks.length > 0 || part || data.snapshot) && <EvidencePanel task={task} items={items} change={shown} review={review} />}
+        {data && (hunks.length > 0 || part || data.snapshot) && <EvidencePanel task={task} items={items} change={shown} review={review} onOpenFile={onOpenFile} />}
         {review.undoing && (
           <UndoDialog key={JSON.stringify(review.undoing.undo)} task={task} undoing={review.undoing} review={review} />
         )}

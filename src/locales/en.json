@@ -253,8 +253,21 @@
     },
     "tabs": {
       "evidence": "Evidence",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "context": "Context"
     }
+  },
+  "context": {
+    "none": "Choose a change to see what the agent looked at.",
+    "noSteps": "No recorded step made this change, so there is nothing to tell about it.",
+    "unrecorded": "This agent's steps do not say what they do, so Touge cannot tell what it read.",
+    "requests": "What you asked",
+    "read": "Read and not changed",
+    "noRead": "No step read another file.",
+    "searches": "Searches",
+    "commands": "Commands",
+    "unread": "Changed with no recorded read",
+    "unreadNote": "No step read these files before they were changed. The agent may have read them in a way that it did not report."
   },
   "timeline": {
     "task": "The whole task",

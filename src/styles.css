@@ -2094,3 +2094,39 @@ dialog.undo .files {
   padding: 6px 12px 0;
   color: var(--secondary);
 }
+
+.context p {
+  margin: 0;
+}
+
+.context .request {
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.context .paths {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.context .paths button {
+  width: 100%;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--secondary);
+  font: 11.5px var(--mono);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context .paths button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
