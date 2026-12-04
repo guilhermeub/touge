@@ -18,6 +18,10 @@ export interface Commands {
   setup: string;
   /** Starts the app from a task's worktree, for the user to try it. */
   run: string;
+  /** Checks a task's worktree. Succeeds only if the tests pass. */
+  test: string;
+  /** Whether Touge runs `test` whenever an agent finishes its turn. */
+  test_after_turn: boolean;
   /** Given to the agent and to every command of the repository's tasks. */
   env: Record<string, string>;
 }

@@ -104,6 +104,13 @@ dialog label {
   font-size: 12.5px;
 }
 
+dialog label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+
 dialog input[type="text"] {
   font-family: var(--mono);
 }
