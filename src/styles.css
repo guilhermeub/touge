@@ -17,6 +17,9 @@
   --attention: #e8c547;
   --added: #56c79a;
   --removed: #f08a75;
+  --keyword: #7fb4ff;
+  --function: #8bd5e0;
+  --literal: #e6c08a;
   --added-line: rgb(63 182 139 / 14%);
   --removed-line: rgb(229 103 79 / 16%);
   /* The system's font. Inter is for systems that have neither of the first ones. */
@@ -1061,6 +1064,23 @@ button.change[aria-current="true"] {
 
 .line.removed {
   background: var(--removed-line);
+}
+
+/* The colors of code. See ADR 0010. */
+.tok-keyword {
+  color: var(--keyword);
+}
+
+.tok-function {
+  color: var(--function);
+}
+
+.tok-literal {
+  color: var(--literal);
+}
+
+.tok-comment {
+  color: var(--faint);
 }
 
 .number {

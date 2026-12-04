@@ -1,6 +1,7 @@
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Comment, Hunk, Line } from "../backend";
+import { highlight, type Token } from "../highlight";
 import { isAt, type Place, place } from "../review";
 import CommentField from "./CommentField";
 import CommentNote from "./CommentNote";
@@ -12,6 +13,23 @@ function kind(line: Line) {
   if (line.old === null) return { name: "added", sign: "+" };
   if (line.new === null) return { name: "removed", sign: "−" };
   return { name: "", sign: " " };
+}
+
+/** Colors the lines of each side as one text, because a removed line is not code of the new file. */
+function colorsOf(hunk: Hunk, lines: Line[]): Token[][] {
+  const colors = new Map<Line, Token[]>();
+  const sides = [
+    { file: hunk.from ?? hunk.file, lines: lines.filter((line) => line.new === null) },
+    { file: hunk.file, lines: lines.filter((line) => line.new !== null) },
+  ];
+  for (const side of sides) {
+    const tokens = highlight(
+      side.file,
+      side.lines.map(({ text }) => text),
+    );
+    side.lines.forEach((line, i) => colors.set(line, tokens[i]));
+  }
+  return lines.map((line) => colors.get(line)!);
 }
 
 export interface CommentActions {
@@ -32,6 +50,7 @@ export default function Diff({ hunk, showFile, comments, onComment, onDeleteComm
   const [all, showAll] = useState(false);
   const [selected, select] = useState<number>();
   const lines = all ? hunk.lines : hunk.lines.slice(0, MAX_LINES);
+  const colors = useMemo(() => colorsOf(hunk, lines), [hunk, lines.length]);
 
   return (
     <div className="diff">
@@ -61,7 +80,9 @@ export default function Diff({ hunk, showFile, comments, onComment, onDeleteComm
                 <span className="number">{line.old}</span>
                 <span className="number">{line.new}</span>
                 <span className="sign">{sign}</span>
-                <span>{line.text}</span>
+                <span>
+                  {colors[i].map(({ text, kind }, at) => (kind ? <span key={at} className={kind}>{text}</span> : text))}
+                </span>
               </label>
               {comments
                 .filter((comment) => isAt(comment, at))
