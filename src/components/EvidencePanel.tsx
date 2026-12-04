@@ -8,6 +8,7 @@ import ErrorMessage from "./ErrorMessage";
 import Step from "./Step";
 import Splitter, { usePanel } from "./Splitter";
 import { type Change, findCommand, lastSummary, planOf, toolItems } from "../review";
+import { useApp } from "../run";
 import { useStored } from "../stored";
 import type { ReviewState } from "../useReview";
 import Timeline from "./Timeline";
@@ -21,10 +22,12 @@ interface Props {
   change?: Change;
   review: ReviewState;
   onOpenFile: (path: string) => void;
+  /** Shows the task's app: its output and its page. */
+  onShowApp: () => void;
 }
 
 /** What supports a change: the agent's plan, its steps and its tests. Next to it, the task's history. */
-export default function EvidencePanel({ task, items, change, review, onOpenFile }: Props) {
+export default function EvidencePanel({ task, items, change, review, onOpenFile, onShowApp }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useStored<(typeof tabs)[number]>("touge.inspector", "evidence");
   const plan = change ? planOf(items, change) : [];
@@ -34,6 +37,8 @@ export default function EvidencePanel({ task, items, change, review, onOpenFile 
   const panel = usePanel("evidence", 280, 200, 560);
   const tests = useTests();
   const { test, verdict } = tests;
+  const app = useApp(task);
+  const appState = !(app.mine && app.running) ? "stopped" : app.address ? "running" : "noAddress";
 
   return (
     <>
@@ -111,6 +116,16 @@ export default function EvidencePanel({ task, items, change, review, onOpenFile 
                     </div>
                   );
             })}
+          </section>
+          <section>
+            <h3>{t("evidence.app.title")}</h3>
+            <div className={appState === "stopped" ? "test none" : "test app"}>
+              <b>{t(`evidence.app.${appState}`)}</b>
+              {app.address && <code>{app.address}</code>}
+              <button type="button" className="small" onClick={onShowApp}>
+                {t(appState === "running" ? "evidence.app.see" : "evidence.app.open")}
+              </button>
+            </div>
           </section>
           {summary && summary.notCovered.length > 0 && (
             <section className="not-covered">

@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useReducer, useState } from "react";
-import { type RunState, type RunUpdate, runTask, stopRun, type Task, watchRun } from "./backend";
+import { repositoryCommands, type RunState, type RunUpdate, runTask, stopRun, type Task, watchRun } from "./backend";
+import { addressOf } from "./preview";
 
 const nothing: RunState = { task: null, command: "", status: "ended", output: "" };
 
@@ -51,4 +52,20 @@ export function useRun(task: Task) {
     start: () => act(() => runTask(task.id)),
     stop: () => act(stopRun),
   };
+}
+
+/** The run of `task`'s app and the local address where the app answers, once Touge knows it. */
+export function useApp(task: Task) {
+  const state = useRun(task);
+  const { run, mine, running } = state;
+  /** The address that the repository set for its app, if it set one. */
+  const [fixed, setFixed] = useState("");
+
+  // Read again for each run: the commands may have changed since the last one.
+  useEffect(() => {
+    repositoryCommands().then(({ preview }) => setFixed(preview), () => {});
+  }, [run.command, run.status]);
+
+  // An app that ended has no page to show.
+  return { ...state, address: mine && running ? addressOf(run.output, fixed) : undefined };
 }

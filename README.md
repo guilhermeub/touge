@@ -68,6 +68,7 @@ Touge starts from that problem.
 - [x] **M20: Release.** Checks on every pull request on macOS, Linux and Windows, installers built when a version tag is pushed, and the version in the app.
 - [x] **M21: Other systems.** Windows and Linux: starting and stopping agents and commands the way Windows does, the tests on the three systems, and a message when git or Node.js is missing.
 - [x] **M22: First run.** Recent repositories and what Touge does on the first screen, first steps in a repository with no task, and whether the agent is connected before a task starts.
+- [x] **M23: App preview.** The page of a task's web app inside Touge, next to its output, limited to local addresses, and whether the app runs in the evidence of a review.
 
 ## Installing
 

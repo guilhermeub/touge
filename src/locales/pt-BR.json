@@ -328,6 +328,14 @@
       "evidence": "Evidências",
       "timeline": "Linha do tempo",
       "context": "Contexto"
+    },
+    "app": {
+      "title": "App",
+      "stopped": "O app da tarefa não está em execução.",
+      "noAddress": "Em execução. Ainda não mostrou um endereço local.",
+      "running": "Em execução, iniciado pelo Touge",
+      "see": "Ver o app",
+      "open": "Abrir Execução"
     }
   },
   "context": {
@@ -416,6 +424,9 @@
     "setupHint": "Roda na pasta de cada tarefa nova antes de o agente começar, por exemplo para instalar dependências.",
     "run": "Comando de execução",
     "runHint": "Inicia o app a partir da pasta de uma tarefa, para você experimentar a mudança.",
+    "preview": "Endereço do app",
+    "previewHint": "Só se o comando de execução não o imprime. O Touge encontra um endereço como http://localhost:5173 no que o comando imprime.",
+    "previewNotLocal": "A prévia mostra só páginas deste computador: localhost, 127.0.0.1 ou [::1].",
     "test": "Comando de teste",
     "testHint": "Verifica a pasta de uma tarefa. O Touge mostra se passou, ao lado do que o agente diz sobre os testes.",
     "testAfterTurn": "Rodar sempre que um agente terminar o turno",
@@ -431,7 +442,7 @@
   "run": {
     "start": "Executar",
     "stop": "Parar",
-    "empty": "Execute o app desta tarefa para experimentar a mudança antes de aprovar. A saída aparece aqui.",
+    "empty": "Rode o app desta tarefa para experimentar a mudança antes de aprovar. A saída aparece aqui, e a página também, se for um app web.",
     "other": "O app de outra tarefa está em execução. Executar este vai pará-lo.",
     "status": {
       "running": "Em execução",
@@ -439,6 +450,14 @@
       "failed": "Falhou",
       "stopped": "Parado"
     }
+  },
+  "preview": {
+    "label": "Prévia do app da tarefa",
+    "address": "Endereço",
+    "reload": "Carregar a página de novo",
+    "copy": "Copiar o endereço",
+    "notLocal": "A prévia mostra só páginas deste computador: localhost, 127.0.0.1 ou [::1].",
+    "waiting": "A página do app aparece aqui quando o comando imprime o endereço, como http://localhost:5173. Se ele não imprime nenhum, defina o endereço do app nos comandos deste repositório."
   },
   "tests": {
     "start": "Rodar os testes",
@@ -495,7 +514,8 @@
     "evidence": "Redimensionar as evidências",
     "panel": "Redimensionar o painel",
     "files": "Redimensionar os arquivos",
-    "sidebar": "Redimensionar a barra lateral"
+    "sidebar": "Redimensionar a barra lateral",
+    "output": "Redimensionar a saída"
   },
   "errors": {
     "gitMissing": "O Touge não encontrou o git. Instale a partir de https://git-scm.com.",

@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommands } from "../commands";
 import { repositoryCommands, setRepositoryCommands } from "../backend";
+import { local } from "../preview";
 import ErrorMessage from "./ErrorMessage";
 import IconButton from "./IconButton";
 
@@ -27,6 +28,7 @@ export default function RepositoryCommands() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [setup, setSetup] = useState("");
   const [run, setRun] = useState("");
+  const [preview, setPreview] = useState("");
   const [test, setTest] = useState("");
   const [testAfterTurn, setTestAfterTurn] = useState(false);
   const [check, setCheck] = useState("");
@@ -39,6 +41,7 @@ export default function RepositoryCommands() {
       const saved = await repositoryCommands();
       setSetup(saved.setup);
       setRun(saved.run);
+      setPreview(saved.preview);
       setTest(saved.test);
       setTestAfterTurn(saved.test_after_turn);
       setCheck(saved.check);
@@ -57,6 +60,7 @@ export default function RepositoryCommands() {
       await setRepositoryCommands({
         setup: setup.trim(),
         run: run.trim(),
+        preview: preview.trim(),
         test: test.trim(),
         test_after_turn: testAfterTurn,
         check: check.trim(),
@@ -99,6 +103,21 @@ export default function RepositoryCommands() {
             onChange={(event) => setRun(event.target.value)}
           />
           <small>{t("commands.runHint")}</small>
+        </label>
+        <label>
+          {t("commands.preview")}
+          <input
+            type="text"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder="http://localhost:3000"
+            value={preview}
+            onChange={(event) => setPreview(event.target.value)}
+          />
+          <small className={preview.trim() && !local(preview.trim()) ? "warning" : undefined}>
+            {t(preview.trim() && !local(preview.trim()) ? "commands.previewNotLocal" : "commands.previewHint")}
+          </small>
         </label>
         <label>
           {t("commands.test")}

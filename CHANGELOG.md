@@ -2,6 +2,20 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
+## 0.3.0 (not released yet)
+
+The task's app inside Touge.
+
+### Added
+
+- The Run view shows the page of a web app next to its output, with its address, a button that loads it again and one that copies the address. Touge reads the address from what the run command prints.
+- A repository can set its app's address with its commands, for a run command that prints none.
+- The evidence of a review says whether the task's app is running and at what address, with a button that opens it.
+
+### Security
+
+- The preview only loads `localhost`, `127.0.0.1` and `[::1]`. A link to another site does not load, and the page cannot call Touge.
+
 ## 0.2.0 (2026-12-04)
 
 The first minutes with Touge.
