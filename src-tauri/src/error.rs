@@ -13,9 +13,22 @@ pub enum Error {
     UnsupportedAgent,
     /// The agent has no credentials. Holds its message.
     LoginRequired(String),
+    Storage(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+impl From<rusqlite::Error> for Error {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Storage(error.to_string())
+    }
+}
+
+impl From<serde_json::Error> for Error {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Storage(error.to_string())
+    }
+}
 
 impl From<agent_client_protocol::Error> for Error {
     fn from(error: agent_client_protocol::Error) -> Self {

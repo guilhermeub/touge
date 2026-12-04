@@ -1,0 +1,334 @@
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use agent_client_protocol::v1::schema::{StopReason, ToolCallStatus};
+use serde::Serialize;
+use serde_json::Value;
+use tauri::ipc::Channel;
+use tokio::task::JoinSet;
+
+use crate::agent::events::Event;
+use crate::agent::{Agent, Command};
+use crate::config::AgentConfig;
+use crate::error::{Error, Result};
+use crate::repo::Repo;
+use crate::store::Store;
+use crate::worktree;
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Task {
+    pub id: i64,
+    #[serde(skip)]
+    pub repo: String,
+    pub title: String,
+    pub branch: String,
+    #[serde(skip)]
+    pub worktree: String,
+    pub status: Status,
+    /// What the agent is doing, in its own words.
+    pub activity: Option<String>,
+    pub agent: Option<String>,
+    #[serde(skip)]
+    pub session: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Status {
+    Running,
+    /// The agent waits for an answer to a permission request.
+    Approval,
+    /// The turn did not finish: it failed or was interrupted.
+    Stopped,
+    /// The agent finished its turn.
+    Review,
+}
+
+/// All tasks and their agents. Clones share the same state.
+#[derive(Clone)]
+pub struct Tasks(Arc<Mutex<Inner>>);
+
+struct Inner {
+    store: Store,
+    repo: Option<Repo>,
+    live: HashMap<i64, Live>,
+    /// Receives the repository's tasks whenever one of them changes.
+    list: Option<Channel<Vec<Task>>>,
+    /// The task on screen. Receives its whole conversation, then each new event.
+    open: Option<(i64, Channel<Vec<Value>>)>,
+}
+
+/// A task with a running agent.
+struct Live {
+    agent: Agent,
+    /// Permission requests without an answer.
+    waiting: HashSet<String>,
+    /// Asks for a snapshot and says which tool call just ended, if any.
+    snapshots: Sender<Option<String>>,
+}
+
+impl Tasks {
+    pub fn new(store: Store) -> Result<Self> {
+        let interrupted = store.unfinished_tasks()?;
+        let mut inner = Inner {
+            store,
+            repo: None,
+            live: HashMap::new(),
+            list: None,
+            open: None,
+        };
+        for id in interrupted {
+            inner.record(id, Event::Interrupted)?;
+        }
+        Ok(Self(Arc::new(Mutex::new(inner))))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, Inner> {
+        self.0.lock().unwrap()
+    }
+
+    pub fn open_repo(&self, repo: &Repo) -> Result<()> {
+        let mut inner = self.lock();
+        inner.store.remember_repo(&repo.path)?;
+        inner.repo = Some(repo.clone());
+        Ok(())
+    }
+
+    pub fn last_repo(&self) -> Result<Option<Repo>> {
+        let path = self.lock().store.last_repo()?;
+        Ok(path.and_then(|path| Repo::open(&path).ok()))
+    }
+
+    pub fn watch(&self, list: Channel<Vec<Task>>) -> Result<()> {
+        let mut inner = self.lock();
+        inner.list = Some(list);
+        inner.show_list()
+    }
+
+    pub fn open(&self, id: i64, events: Channel<Vec<Value>>) -> Result<()> {
+        let mut inner = self.lock();
+        let _ = events.send(inner.store.events(id)?);
+        inner.open = Some((id, events));
+        Ok(())
+    }
+
+    /// Creates a task in the open repository and gives `prompt` to its agent.
+    pub fn create(&self, root: &Path, prompt: String, config: AgentConfig) -> Result<i64> {
+        let repo = self.lock().repo.clone().ok_or(Error::NotARepository)?;
+        let title = prompt.trim().lines().next().unwrap_or_default();
+        let (path, branch) = worktree::create(&repo, root, title)?;
+        let id = self
+            .lock()
+            .store
+            .add_task(&repo.path, title, &branch, &path)?;
+        self.prompt(id, prompt, config)?;
+        Ok(id)
+    }
+
+    /// Sends a message to the task's agent, which is started if needed.
+    pub fn prompt(&self, id: i64, text: String, config: AgentConfig) -> Result<()> {
+        let mut inner = self.lock();
+        let prompt = Event::Prompt { text: text.clone() };
+        if !inner.live.contains_key(&id) {
+            let task = inner.store.task(id)?;
+            let snapshots = self.take_snapshots(&task);
+            let tasks = self.clone();
+            let emit = Arc::new(move |event| {
+                // The task may have been deleted in the meantime.
+                if let Err(e) = tasks.lock().record(id, event) {
+                    eprintln!("task {id}: {e:?}");
+                }
+            });
+            match Agent::start(config, task.worktree.as_ref(), task.session, emit) {
+                Ok(agent) => {
+                    let live = Live {
+                        agent,
+                        waiting: HashSet::new(),
+                        snapshots,
+                    };
+                    inner.live.insert(id, live);
+                }
+                Err(error) => {
+                    inner.record(id, prompt)?;
+                    return inner.record(id, Event::Stopped { error });
+                }
+            }
+        }
+        inner.record(id, prompt)?;
+        inner.live[&id].agent.send(Command::Prompt { text });
+        Ok(())
+    }
+
+    /// Starts a thread that takes the task's snapshots, because git can be slow.
+    /// It ends when the sender is dropped.
+    fn take_snapshots(&self, task: &Task) -> Sender<Option<String>> {
+        let (sender, requests) = channel::<Option<String>>();
+        let tasks = self.clone();
+        let task = task.clone();
+        std::thread::spawn(move || {
+            for tool_call in requests {
+                let saved =
+                    worktree::snapshot(task.worktree.as_ref(), &task.branch).and_then(|snapshot| {
+                        match snapshot {
+                            Some(commit) => {
+                                let store = &tasks.lock().store;
+                                store.add_change(task.id, tool_call.as_deref(), &commit)
+                            }
+                            None => Ok(()),
+                        }
+                    });
+                if let Err(e) = saved {
+                    eprintln!("snapshot of task {}: {e:?}", task.id);
+                }
+            }
+        });
+        sender
+    }
+
+    pub fn cancel(&self, id: i64) -> Result<()> {
+        let mut inner = self.lock();
+        if let Some(live) = inner.live.get(&id) {
+            live.agent.send(Command::Cancel);
+            inner.record(id, Event::Cancelled)?;
+        }
+        Ok(())
+    }
+
+    pub fn answer(&self, id: i64, request: String, option_id: String) -> Result<()> {
+        let mut inner = self.lock();
+        if let Some(live) = inner.live.get(&id) {
+            live.agent.send(Command::Answer {
+                id: request.clone(),
+                option_id,
+            });
+            inner.record(id, Event::Answered { id: request })?;
+        }
+        Ok(())
+    }
+
+    /// Deletes a task with its worktree and branch.
+    pub async fn delete(&self, id: i64) -> Result<()> {
+        let live = self.lock().live.remove(&id);
+        if let Some(live) = live {
+            live.agent.stop().await;
+            // Still right if the task stays because git fails below.
+            self.lock().record(id, Event::Interrupted)?;
+        }
+        let task = self.lock().store.task(id)?;
+        worktree::remove(task.repo.as_ref(), task.worktree.as_ref(), &task.branch)?;
+        let inner = self.lock();
+        inner.store.delete_task(id)?;
+        inner.show_list()
+    }
+
+    /// Stops every agent and waits until their processes are gone.
+    pub async fn stop_all(&self) {
+        let live = std::mem::take(&mut self.lock().live);
+        let mut stopping = JoinSet::new();
+        for live in live.into_values() {
+            stopping.spawn(live.agent.stop());
+        }
+        while stopping.join_next().await.is_some() {}
+    }
+}
+
+impl Inner {
+    fn show_list(&self) -> Result<()> {
+        if let (Some(list), Some(repo)) = (&self.list, &self.repo) {
+            // Fails only when the window is gone.
+            let _ = list.send(self.store.tasks(&repo.path)?);
+        }
+        Ok(())
+    }
+
+    /// Saves what happened in a task and shows it.
+    fn record(&mut self, id: i64, event: Event) -> Result<()> {
+        let saved = self.store.add_event(id, &event)?;
+        if let Some((open, events)) = &self.open
+            && *open == id
+        {
+            let _ = events.send(vec![saved]);
+        }
+
+        if let Some(live) = self.live.get(&id) {
+            // Fails only if the thread has panicked.
+            match &event {
+                Event::Tool { tool }
+                    if matches!(
+                        tool.status,
+                        Some(ToolCallStatus::Completed | ToolCallStatus::Failed)
+                    ) =>
+                {
+                    let _ = live.snapshots.send(Some(tool.id.clone()));
+                }
+                // Catches what the user or a late process changed.
+                Event::Prompt { .. }
+                | Event::TurnEnded { .. }
+                | Event::TurnFailed { .. }
+                | Event::Stopped { .. } => {
+                    let _ = live.snapshots.send(None);
+                }
+                _ => {}
+            }
+        }
+
+        let before = self.store.task(id)?;
+        let mut task = before.clone();
+        self.apply(&mut task, event);
+        if task != before {
+            self.store.update_task(&task)?;
+            self.show_list()?;
+        }
+        Ok(())
+    }
+
+    /// Updates the task's state after `event`.
+    fn apply(&mut self, task: &mut Task, event: Event) {
+        match event {
+            Event::Ready { agent, session, .. } => {
+                task.agent = agent;
+                task.session = Some(session);
+            }
+            Event::Prompt { .. } => {
+                task.status = Status::Running;
+                task.activity = None;
+            }
+            Event::Text { .. } => {}
+            Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
+            Event::Permission { id, tool, .. } => {
+                task.status = Status::Approval;
+                task.activity = tool.title.or(task.activity.take());
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.waiting.insert(id);
+                }
+            }
+            Event::Answered { id } => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.waiting.remove(&id);
+                    if live.waiting.is_empty() {
+                        task.status = Status::Running;
+                    }
+                }
+            }
+            Event::Cancelled => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.waiting.clear();
+                }
+                task.status = Status::Running;
+            }
+            Event::TurnEnded { reason } => {
+                task.status = match reason {
+                    StopReason::EndTurn => Status::Review,
+                    _ => Status::Stopped,
+                };
+            }
+            Event::TurnFailed { .. } | Event::Interrupted => task.status = Status::Stopped,
+            Event::Stopped { .. } => {
+                task.status = Status::Stopped;
+                self.live.remove(&task.id);
+            }
+        }
+    }
+}

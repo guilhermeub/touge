@@ -28,27 +28,53 @@ export interface Choice {
   kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
 }
 
-export type AgentEvent =
-  | { type: "ready"; agent: string | null }
+/** What happens in a task's conversation. */
+export type TaskEvent =
+  | { type: "ready"; agent: string | null; forgot: boolean }
+  | { type: "prompt"; text: string }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "tool"; tool: Tool }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
+  | { type: "answered"; id: string }
+  | { type: "cancelled" }
   | { type: "turnEnded"; reason: string }
   | { type: "turnFailed"; error: AppError }
+  | { type: "interrupted" }
   | { type: "stopped"; error: AppError };
 
-export type AgentCommand =
-  | { type: "prompt"; text: string }
-  | { type: "cancel" }
-  | { type: "answer"; id: string; optionId: string };
+export interface Task {
+  id: number;
+  title: string;
+  branch: string;
+  status: "running" | "approval" | "stopped" | "review";
+  /** What the agent is doing, in its own words. */
+  activity: string | null;
+  agent: string | null;
+}
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
 
-/** Starts the agent in the picked repository, replacing any running one. */
-export function startAgent(onEvent: (event: AgentEvent) => void) {
-  const events = new Channel<AgentEvent>(onEvent);
-  return invoke<void>("start_agent", { events });
-}
+/** Opens the repository of the previous launch, if it is still there. */
+export const reopenRepository = () => invoke<Repo | null>("reopen_repository");
 
-export const sendToAgent = (command: AgentCommand) =>
-  invoke<void>("send_to_agent", { command });
+/** Sends the open repository's tasks now and whenever one of them changes. */
+export const watchTasks = (onChange: (tasks: Task[]) => void) =>
+  invoke<void>("watch_tasks", { list: new Channel(onChange) });
+
+/** Sends a task's conversation so far, then each new event. */
+export const openTask = (id: number, onEvents: (events: TaskEvent[]) => void) =>
+  invoke<void>("open_task", { id, events: new Channel(onEvents) });
+
+/** Returns the new task's id. */
+export const createTask = (prompt: string) => invoke<number>("create_task", { prompt });
+
+export const promptTask = (id: number, prompt: string) =>
+  invoke<void>("prompt_task", { id, prompt });
+
+export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
+
+export const answerTask = (id: number, request: string, option: string) =>
+  invoke<void>("answer_task", { id, request, option });
+
+/** Deletes a task with its worktree and branch. */
+export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

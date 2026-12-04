@@ -7,18 +7,36 @@
     "open": "Open repository"
   },
   "agent": {
-    "starting": "Starting agent…",
-    "connected": "Connected",
-    "working": "Working…",
     "needsYou": "Needs you",
     "retry": "Try again"
+  },
+  "tasks": {
+    "label": "Tasks",
+    "new": "New task",
+    "question": "What should the agent do?",
+    "describe": "Describe the task",
+    "start": "Start task",
+    "isolated": "The agent works on its own branch, in a separate copy of the repository. Uncommitted changes are not included.",
+    "groups": {
+      "needsYou": "Needs you",
+      "review": "Ready for review",
+      "running": "Running"
+    },
+    "stopped": "stopped",
+    "review": "finished",
+    "summaryRunning_one": "{{count}} agent running",
+    "summaryRunning_other": "{{count}} agents running",
+    "summaryNeedsYou_one": "{{count}} needs you",
+    "summaryNeedsYou_other": "{{count}} need you"
   },
   "chat": {
     "message": "Message to the agent",
     "send": "Send",
     "stop": "Stop",
     "stopped": "You stopped this reply.",
-    "endedEarly": "The agent ended this reply early."
+    "endedEarly": "The agent ended this reply early.",
+    "interrupted": "This reply was interrupted. Send a message to continue.",
+    "forgot": "The agent could not resume its earlier session and does not know the conversation above."
   },
   "tool": {
     "untitled": "Tool call",
@@ -31,13 +49,21 @@
       "cancelled": "Cancelled"
     }
   },
+  "delete": {
+    "open": "Delete",
+    "title": "Delete this task?",
+    "warning": "Its conversation, worktree and branch will be deleted, along with every commit and change that exists only there. This cannot be undone.",
+    "cancel": "Keep task",
+    "confirm": "Delete task"
+  },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",
-    "git": "Git could not open that folder.",
+    "git": "Git reported a problem.",
     "config": "The agent configuration could not be read.",
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
     "loginRequired": "The agent needs you to log in. For Claude Code, run this in a terminal and try again:",
+    "storage": "Touge could not read or save its data.",
     "unexpected": "Something went wrong."
   }
 }

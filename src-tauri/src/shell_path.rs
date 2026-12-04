@@ -2,15 +2,28 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use tokio::process::Command;
+use tokio::sync::OnceCell;
 use tokio::time::timeout;
 
 const MARKER: &str = "__TOUGE_PATH__";
 const SHELL_WAIT: Duration = Duration::from_secs(5);
 
+static PATH: OnceCell<Option<String>> = OnceCell::const_new();
+
+/// The login shell's `PATH`, read on the first call.
+pub async fn load() -> Option<&'static str> {
+    PATH.get_or_init(from_login_shell).await.as_deref()
+}
+
+/// The login shell's `PATH`, if `load` has finished.
+pub fn loaded() -> Option<&'static str> {
+    PATH.get()?.as_deref()
+}
+
 /// The `PATH` of the user's login shell, for apps opened from the desktop. Those
 /// get a minimal `PATH` without tools installed by Homebrew, nvm and the like.
 /// `None` when Touge was started from a terminal, or when the shell fails.
-pub async fn from_login_shell() -> Option<String> {
+async fn from_login_shell() -> Option<String> {
     if cfg!(not(unix)) || std::env::var_os("TERM").is_some() {
         return None;
     }

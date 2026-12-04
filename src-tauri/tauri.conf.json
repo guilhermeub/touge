@@ -13,8 +13,8 @@
     "windows": [
       {
         "title": "Touge",
-        "width": 1000,
-        "height": 720,
+        "width": 1200,
+        "height": 800,
         "minWidth": 560,
         "minHeight": 400
       }

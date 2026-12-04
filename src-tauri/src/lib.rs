@@ -3,29 +3,25 @@ mod config;
 mod error;
 mod repo;
 mod shell_path;
+mod store;
+mod tasks;
+mod worktree;
 
-use std::sync::{Arc, Mutex};
-
+use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
-use agent::events::AgentEvent;
-use agent::{Agent, Command};
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
-
-#[derive(Default)]
-struct AppState {
-    repo: Mutex<Option<Repo>>,
-    agent: tokio::sync::Mutex<Option<Agent>>,
-}
+use store::Store;
+use tasks::{Task, Tasks};
 
 /// Lets the user pick a folder. Returns `None` if they cancel.
 #[tauri::command]
-async fn pick_repository(app: AppHandle, state: State<'_, AppState>) -> Result<Option<Repo>> {
+async fn pick_repository(app: AppHandle, tasks: State<'_, Tasks>) -> Result<Option<Repo>> {
     let (tx, rx) = oneshot::channel();
     app.dialog().file().pick_folder(move |folder| {
         let _ = tx.send(folder);
@@ -35,72 +31,115 @@ async fn pick_repository(app: AppHandle, state: State<'_, AppState>) -> Result<O
     };
     let folder = folder.into_path().map_err(|e| Error::Git(e.to_string()))?;
     let repo = Repo::open(&folder)?;
-    *state.repo.lock().unwrap() = Some(repo.clone());
+    tasks.open_repo(&repo)?;
     Ok(Some(repo))
 }
 
-/// Starts the agent in the picked repository, replacing any running one.
+/// Opens the repository of the previous launch, if it is still there.
 #[tauri::command]
-async fn start_agent(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    events: Channel<AgentEvent>,
-) -> Result<()> {
-    let mut agent = state.agent.lock().await;
-    if let Some(previous) = agent.take() {
-        previous.stop().await;
+async fn reopen_repository(tasks: State<'_, Tasks>) -> Result<Option<Repo>> {
+    let repo = tasks.last_repo()?;
+    if let Some(repo) = &repo {
+        tasks.open_repo(repo)?;
     }
-    let repo = state
-        .repo
-        .lock()
-        .unwrap()
-        .clone()
-        .ok_or(Error::NotARepository)?;
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|e| Error::Config(e.to_string()))?;
-    let mut config = AgentConfig::load(&config_dir)?;
-    if !config.env.contains_key("PATH")
-        && let Some(path) = shell_path::from_login_shell().await
-    {
-        config.env.insert("PATH".into(), path);
-    }
-    let emit = Arc::new(move |event| {
-        // Fails only when the window is gone.
-        let _ = events.send(event);
-    });
-    *agent = Some(Agent::start(config, &repo.path, emit)?);
-    Ok(())
+    Ok(repo)
+}
+
+/// Sends the open repository's tasks now and whenever one of them changes.
+#[tauri::command]
+async fn watch_tasks(tasks: State<'_, Tasks>, list: Channel<Vec<Task>>) -> Result<()> {
+    tasks.watch(list)
+}
+
+/// Sends a task's conversation so far, then each new event.
+#[tauri::command]
+async fn open_task(tasks: State<'_, Tasks>, id: i64, events: Channel<Vec<Value>>) -> Result<()> {
+    tasks.open(id, events)
 }
 
 #[tauri::command]
-async fn send_to_agent(state: State<'_, AppState>, command: Command) -> Result<()> {
-    if let Some(agent) = &*state.agent.lock().await {
-        agent.send(command);
+async fn create_task(app: AppHandle, tasks: State<'_, Tasks>, prompt: String) -> Result<i64> {
+    let config = agent_config(&app).await?;
+    let home = app
+        .path()
+        .home_dir()
+        .map_err(|e| Error::Config(e.to_string()))?;
+    tasks.create(&home.join(".touge/worktrees"), prompt, config)
+}
+
+#[tauri::command]
+async fn prompt_task(
+    app: AppHandle,
+    tasks: State<'_, Tasks>,
+    id: i64,
+    prompt: String,
+) -> Result<()> {
+    tasks.prompt(id, prompt, agent_config(&app).await?)
+}
+
+#[tauri::command]
+async fn cancel_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    tasks.cancel(id)
+}
+
+/// Answers a permission request of a task's agent.
+#[tauri::command]
+async fn answer_task(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    request: String,
+    option: String,
+) -> Result<()> {
+    tasks.answer(id, request, option)
+}
+
+#[tauri::command]
+async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    tasks.delete(id).await
+}
+
+async fn agent_config(app: &AppHandle) -> Result<AgentConfig> {
+    let dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|e| Error::Config(e.to_string()))?;
+    let mut config = AgentConfig::load(&dir)?;
+    if let Some(path) = shell_path::load().await {
+        config
+            .env
+            .entry("PATH".into())
+            .or_insert_with(|| path.into());
     }
-    Ok(())
+    Ok(config)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState::default())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
+            app.manage(tasks.map_err(|e| format!("{e:?}"))?);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             pick_repository,
-            start_agent,
-            send_to_agent
+            reopen_repository,
+            watch_tasks,
+            open_task,
+            create_task,
+            prompt_task,
+            cancel_task,
+            answer_task,
+            delete_task
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                tauri::async_runtime::block_on(async {
-                    if let Some(agent) = app.state::<AppState>().agent.lock().await.take() {
-                        agent.stop().await;
-                    }
-                });
+                tauri::async_runtime::block_on(app.state::<Tasks>().stop_all());
             }
         });
 }

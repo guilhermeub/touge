@@ -7,18 +7,36 @@
     "open": "Abrir repositório"
   },
   "agent": {
-    "starting": "Iniciando o agente…",
-    "connected": "Conectado",
-    "working": "Trabalhando…",
     "needsYou": "Precisa de você",
     "retry": "Tentar de novo"
+  },
+  "tasks": {
+    "label": "Tarefas",
+    "new": "Nova tarefa",
+    "question": "O que o agente deve fazer?",
+    "describe": "Descreva a tarefa",
+    "start": "Iniciar tarefa",
+    "isolated": "O agente trabalha em uma branch própria, em uma cópia separada do repositório. Mudanças não commitadas ficam de fora.",
+    "groups": {
+      "needsYou": "Precisa de você",
+      "review": "Pronta para revisão",
+      "running": "Em execução"
+    },
+    "stopped": "parou",
+    "review": "terminou",
+    "summaryRunning_one": "{{count}} agente em execução",
+    "summaryRunning_other": "{{count}} agentes em execução",
+    "summaryNeedsYou_one": "{{count}} precisa de você",
+    "summaryNeedsYou_other": "{{count}} precisam de você"
   },
   "chat": {
     "message": "Mensagem para o agente",
     "send": "Enviar",
     "stop": "Parar",
     "stopped": "Você interrompeu esta resposta.",
-    "endedEarly": "O agente encerrou esta resposta antes do fim."
+    "endedEarly": "O agente encerrou esta resposta antes do fim.",
+    "interrupted": "Esta resposta foi interrompida. Envie uma mensagem para continuar.",
+    "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima."
   },
   "tool": {
     "untitled": "Chamada de ferramenta",
@@ -31,13 +49,21 @@
       "cancelled": "Cancelada"
     }
   },
+  "delete": {
+    "open": "Excluir",
+    "title": "Excluir esta tarefa?",
+    "warning": "A conversa, a worktree e a branch serão apagadas, junto com todos os commits e mudanças que só existem nelas. Isso não pode ser desfeito.",
+    "cancel": "Manter tarefa",
+    "confirm": "Excluir tarefa"
+  },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
-    "git": "O git não conseguiu abrir essa pasta.",
+    "git": "O git informou um problema.",
     "config": "Não foi possível ler a configuração do agente.",
     "agent": "O agente parou.",
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",
     "loginRequired": "O agente precisa que você faça login. Para o Claude Code, rode isto em um terminal e tente de novo:",
+    "storage": "O Touge não conseguiu ler ou salvar seus dados.",
     "unexpected": "Algo deu errado."
   }
 }

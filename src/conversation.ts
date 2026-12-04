@@ -1,0 +1,69 @@
+import type { Choice, TaskEvent, Tool } from "./backend";
+
+export type Item =
+  | { kind: "user"; text: string }
+  | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
+  | { kind: "error"; error: unknown }
+  | { kind: "agent"; text: string; messageId: string | null }
+  | ToolItem;
+
+/** `options` is set while the tool call waits for the user's permission. */
+export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
+
+/** Adds a tool call, or merges changes into the one with the same id. */
+function mergeTool(items: Item[], tool: Tool, options?: Choice[]): Item[] {
+  const index = items.findLastIndex((item) => item.kind === "tool" && item.tool.id === tool.id);
+  if (index < 0) return [...items, { kind: "tool", tool, options }];
+  const old = items[index] as ToolItem;
+  const merged = { ...old, tool: { ...old.tool, ...tool }, options: options ?? old.options };
+  return items.with(index, merged);
+}
+
+/** Closes tool calls that will not finish and permissions nobody can answer. */
+function abandonTools(items: Item[]): Item[] {
+  return items.map((item) => {
+    if (item.kind !== "tool") return item;
+    const done = item.tool.status === "completed" || item.tool.status === "failed";
+    const tool: Tool = done ? item.tool : { ...item.tool, status: "cancelled" };
+    return { kind: "tool", tool };
+  });
+}
+
+function add(items: Item[], event: TaskEvent): Item[] {
+  switch (event.type) {
+    case "ready":
+      return event.forgot ? [...items, { kind: "note", note: "forgot" }] : items;
+    case "prompt":
+      return [...items, { kind: "user", text: event.text }];
+    case "text": {
+      const { messageId, text } = event;
+      const last = items.at(-1);
+      if (last?.kind === "agent" && last.messageId === messageId) {
+        return items.with(-1, { ...last, text: last.text + text });
+      }
+      return [...items, { kind: "agent", messageId, text }];
+    }
+    case "tool":
+      return mergeTool(items, event.tool);
+    case "permission":
+      return mergeTool(items, event.tool, event.options);
+    case "answered":
+      return items.map((item) =>
+        item.kind === "tool" && item.tool.id === event.id ? { ...item, options: undefined } : item,
+      );
+    case "cancelled":
+      return abandonTools(items);
+    case "turnEnded":
+      if (event.reason === "end_turn") return items;
+      return [...items, { kind: "note", note: event.reason === "cancelled" ? "stopped" : "endedEarly" }];
+    case "turnFailed":
+      return [...items, { kind: "error", error: event.error }];
+    case "interrupted":
+      return [...abandonTools(items), { kind: "note", note: "interrupted" }];
+    case "stopped":
+      return [...abandonTools(items), { kind: "error", error: event.error }];
+  }
+}
+
+/** What the conversation shows after `events`. */
+export const addEvents = (items: Item[], events: TaskEvent[]) => events.reduce(add, items);

@@ -1,0 +1,218 @@
+use std::path::{Path, PathBuf};
+
+use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::{Connection, OptionalExtension, Row, params};
+use serde_json::Value;
+
+use crate::agent::events::Event;
+use crate::error::Result;
+use crate::tasks::{Status, Task};
+
+const SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS repos (
+        path TEXT PRIMARY KEY,
+        opened_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        repo TEXT NOT NULL REFERENCES repos,
+        title TEXT NOT NULL,
+        branch TEXT NOT NULL,
+        worktree TEXT NOT NULL,
+        status TEXT NOT NULL,
+        activity TEXT,
+        agent TEXT,
+        session TEXT
+    );
+    CREATE TABLE IF NOT EXISTS events (
+        id INTEGER PRIMARY KEY,
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        event TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS events_by_task ON events (task);
+    CREATE TABLE IF NOT EXISTS changes (
+        id INTEGER PRIMARY KEY,
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        tool_call TEXT,
+        snapshot TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS changes_by_task ON changes (task);
+";
+
+/// The local database. See ADR 0003.
+pub struct Store(Connection);
+
+impl Store {
+    pub fn open(file: &Path) -> Result<Self> {
+        let db = Connection::open(file)?;
+        db.pragma_update(None, "journal_mode", "WAL")?;
+        db.pragma_update(None, "synchronous", "NORMAL")?;
+        db.pragma_update(None, "foreign_keys", true)?;
+        db.execute_batch(SCHEMA)?;
+        Ok(Self(db))
+    }
+
+    pub fn remember_repo(&self, path: &Path) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO repos VALUES (?1, unixepoch('subsec') * 1000)
+             ON CONFLICT DO UPDATE SET opened_at = excluded.opened_at",
+            [path.to_string_lossy()],
+        )?;
+        Ok(())
+    }
+
+    pub fn last_repo(&self) -> Result<Option<PathBuf>> {
+        let path = self
+            .0
+            .query_row(
+                "SELECT path FROM repos ORDER BY opened_at DESC LIMIT 1",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
+        Ok(path.map(PathBuf::from))
+    }
+
+    pub fn add_task(&self, repo: &Path, title: &str, branch: &str, worktree: &Path) -> Result<i64> {
+        self.0.execute(
+            "INSERT INTO tasks (repo, title, branch, worktree, status) VALUES (?, ?, ?, ?, ?)",
+            params![
+                repo.to_string_lossy(),
+                title,
+                branch,
+                worktree.to_string_lossy(),
+                Status::Running
+            ],
+        )?;
+        Ok(self.0.last_insert_rowid())
+    }
+
+    /// The repository's tasks, newest first.
+    pub fn tasks(&self, repo: &Path) -> Result<Vec<Task>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT * FROM tasks WHERE repo = ? ORDER BY id DESC")?;
+        let tasks = query.query_map([repo.to_string_lossy()], task)?;
+        Ok(tasks.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn task(&self, id: i64) -> Result<Task> {
+        let mut query = self.0.prepare_cached("SELECT * FROM tasks WHERE id = ?")?;
+        Ok(query.query_one([id], task)?)
+    }
+
+    /// Tasks that were in the middle of a turn when they were last saved.
+    pub fn unfinished_tasks(&self) -> Result<Vec<i64>> {
+        let mut query = self
+            .0
+            .prepare("SELECT id FROM tasks WHERE status IN (?, ?)")?;
+        let ids = query.query_map([Status::Running, Status::Approval], |row| row.get(0))?;
+        Ok(ids.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Saves the parts of a task that change over time.
+    pub fn update_task(&self, task: &Task) -> Result<()> {
+        self.0.execute(
+            "UPDATE tasks SET status = ?, activity = ?, agent = ?, session = ? WHERE id = ?",
+            params![
+                task.status,
+                task.activity,
+                task.agent,
+                task.session,
+                task.id
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a task and everything recorded about it.
+    pub fn delete_task(&self, id: i64) -> Result<()> {
+        self.0.execute("DELETE FROM tasks WHERE id = ?", [id])?;
+        Ok(())
+    }
+
+    /// Returns the event as it was saved.
+    pub fn add_event(&self, task: i64, event: &Event) -> Result<Value> {
+        let event = serde_json::to_value(event)?;
+        self.0
+            .prepare_cached("INSERT INTO events (task, event) VALUES (?, ?)")?
+            .execute(params![task, event.to_string()])?;
+        Ok(event)
+    }
+
+    /// Links a snapshot to the tool call that led to it. `None` means that the
+    /// change came from something else, such as an edit by the user.
+    pub fn add_change(&self, task: i64, tool_call: Option<&str>, snapshot: &str) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO changes (task, tool_call, snapshot) VALUES (?, ?, ?)",
+            params![task, tool_call, snapshot],
+        )?;
+        Ok(())
+    }
+
+    /// Everything that happened in a task, in order.
+    pub fn events(&self, task: i64) -> Result<Vec<Value>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT event FROM events WHERE task = ? ORDER BY id")?;
+        let events = query.query_map([task], |row| row.get::<_, String>(0))?;
+        events
+            .map(|event| Ok(serde_json::from_str(&event?)?))
+            .collect()
+    }
+}
+
+fn task(row: &Row) -> rusqlite::Result<Task> {
+    Ok(Task {
+        id: row.get("id")?,
+        repo: row.get("repo")?,
+        title: row.get("title")?,
+        branch: row.get("branch")?,
+        worktree: row.get("worktree")?,
+        status: row.get("status")?,
+        activity: row.get("activity")?,
+        agent: row.get("agent")?,
+        session: row.get("session")?,
+    })
+}
+
+impl ToSql for Status {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(match self {
+            Self::Running => "running",
+            Self::Approval => "approval",
+            Self::Stopped => "stopped",
+            Self::Review => "review",
+        }
+        .into())
+    }
+}
+
+impl FromSql for Status {
+    fn column_result(value: ValueRef) -> FromSqlResult<Self> {
+        match value.as_str()? {
+            "running" => Ok(Self::Running),
+            "approval" => Ok(Self::Approval),
+            "stopped" => Ok(Self::Stopped),
+            "review" => Ok(Self::Review),
+            _ => Err(FromSqlError::InvalidType),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn remembers_the_last_opened_repo() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).unwrap();
+        assert_eq!(store.last_repo().unwrap(), None);
+        for path in ["/a", "/b", "/a"] {
+            store.remember_repo(Path::new(path)).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert_eq!(store.last_repo().unwrap(), Some("/a".into()));
+    }
+}

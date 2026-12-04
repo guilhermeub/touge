@@ -6,31 +6,24 @@ use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ContentBlock, Implementation, InitializeRequest, NewSessionRequest,
     PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
-    SelectedPermissionOutcome, SessionNotification, SessionUpdate, TextContent, ToolCallUpdate,
+    ResumeSessionRequest, SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate,
+    TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
-use agent_client_protocol::{Agent, Client, ConnectTo, Error};
-use serde::Deserialize;
+use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::AgentEvent;
+use super::events::Event;
 use crate::error;
 
-pub type Emit = Arc<dyn Fn(AgentEvent) + Send + Sync>;
+pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// What the user can ask of a running session.
-#[derive(Debug, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[derive(Debug)]
 pub enum Command {
-    Prompt {
-        text: String,
-    },
+    Prompt { text: String },
     Cancel,
-    #[serde(rename_all = "camelCase")]
-    Answer {
-        id: String,
-        option_id: String,
-    },
+    Answer { id: String, option_id: String },
 }
 
 /// Permission requests the user has not answered yet.
@@ -55,9 +48,11 @@ impl Permissions {
 }
 
 /// Runs one ACP session in `cwd` until the connection fails or `commands` closes.
+/// Continues the session `previous` if the agent still can.
 pub async fn run(
     transport: impl ConnectTo<Client>,
     cwd: PathBuf,
+    previous: Option<String>,
     mut commands: UnboundedReceiver<Command>,
     emit: Emit,
 ) -> error::Result<()> {
@@ -91,7 +86,7 @@ pub async fn run(
                             return permissions.cancel();
                         }
                     }
-                    emit(AgentEvent::Permission {
+                    emit(Event::Permission {
                         id,
                         tool: request.tool_call.into(),
                         options: request.options.into_iter().map(Into::into).collect(),
@@ -111,13 +106,35 @@ pub async fn run(
             if agent.protocol_version != ProtocolVersion::V1 {
                 return Ok(Err(error::Error::UnsupportedAgent));
             }
-            let session = cx
-                .send_request(NewSessionRequest::new(cwd))
-                .block_task()
-                .await?
-                .session_id;
-            emit(AgentEvent::Ready {
+            let can_resume = agent
+                .agent_capabilities
+                .session_capabilities
+                .resume
+                .is_some();
+            let mut resumed = None;
+            if let Some(id) = previous.clone().filter(|_| can_resume) {
+                let request = ResumeSessionRequest::new(id.clone(), cwd.clone());
+                match cx.send_request(request).block_task().await {
+                    Ok(_) => resumed = Some(id.into()),
+                    Err(error) if error.code == ErrorCode::AUTH_REQUIRED => return Err(error),
+                    // The agent no longer has the session.
+                    Err(_) => {}
+                }
+            }
+            let forgot = previous.is_some() && resumed.is_none();
+            let session: SessionId = match resumed {
+                Some(session) => session,
+                None => {
+                    cx.send_request(NewSessionRequest::new(cwd))
+                        .block_task()
+                        .await?
+                        .session_id
+                }
+            };
+            emit(Event::Ready {
                 agent: agent.agent_info.map(|info| info.title.unwrap_or(info.name)),
+                session: session.to_string(),
+                forgot,
             });
 
             while let Some(command) = commands.recv().await {
@@ -130,10 +147,10 @@ pub async fn run(
                         cx.prepare_request(PromptRequest::new(session.clone(), prompt))
                             .on_receiving_result(async move |result| {
                                 emit(match result {
-                                    Ok(response) => AgentEvent::TurnEnded {
+                                    Ok(response) => Event::TurnEnded {
                                         reason: response.stop_reason,
                                     },
-                                    Err(error) => AgentEvent::TurnFailed {
+                                    Err(error) => Event::TurnFailed {
                                         error: error.into(),
                                     },
                                 });
@@ -161,19 +178,19 @@ pub async fn run(
 }
 
 /// Returns `None` for updates that M1 does not show.
-fn translate(update: SessionUpdate) -> Option<AgentEvent> {
+fn translate(update: SessionUpdate) -> Option<Event> {
     match update {
         SessionUpdate::AgentMessageChunk(chunk) => match chunk.content {
-            ContentBlock::Text(text) => Some(AgentEvent::Text {
+            ContentBlock::Text(text) => Some(Event::Text {
                 message_id: chunk.message_id.map(|id| id.to_string()),
                 text: text.text,
             }),
             _ => None,
         },
-        SessionUpdate::ToolCall(call) => Some(AgentEvent::Tool {
+        SessionUpdate::ToolCall(call) => Some(Event::Tool {
             tool: ToolCallUpdate::from(call).into(),
         }),
-        SessionUpdate::ToolCallUpdate(update) => Some(AgentEvent::Tool {
+        SessionUpdate::ToolCallUpdate(update) => Some(Event::Tool {
             tool: update.into(),
         }),
         _ => None,
@@ -183,21 +200,38 @@ fn translate(update: SessionUpdate) -> Option<AgentEvent> {
 #[cfg(test)]
 mod tests {
     use agent_client_protocol::v1::schema::{
-        InitializeResponse, NewSessionResponse, PermissionOption, PermissionOptionKind,
-        PromptResponse, StopReason, ToolCallUpdateFields,
+        AgentCapabilities, InitializeResponse, NewSessionResponse, PermissionOption,
+        PermissionOptionKind, PromptResponse, ResumeSessionResponse, SessionCapabilities,
+        SessionResumeCapabilities, StopReason, ToolCallUpdateFields,
     };
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
     use super::*;
 
     /// Starts a session with an agent that asks for permission on every prompt.
-    /// It refuses the turn unless the answer is "yes".
-    fn start() -> (UnboundedSender<Command>, UnboundedReceiver<AgentEvent>) {
+    /// It refuses the turn unless the answer is "yes". It can resume session "old".
+    fn start(previous: Option<&str>) -> (UnboundedSender<Command>, UnboundedReceiver<Event>) {
         let agent = Agent
             .v1()
             .on_receive_request(
                 async |_: InitializeRequest, responder, _cx| {
-                    responder.respond(InitializeResponse::new(ProtocolVersion::V1))
+                    let resume =
+                        SessionCapabilities::new().resume(SessionResumeCapabilities::new());
+                    let capabilities = AgentCapabilities::new().session_capabilities(resume);
+                    responder.respond(
+                        InitializeResponse::new(ProtocolVersion::V1)
+                            .agent_capabilities(capabilities),
+                    )
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .on_receive_request(
+                async |request: ResumeSessionRequest, responder, _cx| {
+                    if request.session_id.to_string() == "old" {
+                        responder.respond(ResumeSessionResponse::new())
+                    } else {
+                        responder.respond_with_error(Error::invalid_params())
+                    }
                 },
                 agent_client_protocol::on_receive_request!(),
             )
@@ -237,18 +271,24 @@ mod tests {
         let (commands, received) = unbounded_channel();
         let (events, emitted) = unbounded_channel();
         let emit: Emit = Arc::new(move |event| drop(events.send(event)));
-        tokio::spawn(run(agent, "/".into(), received, emit));
+        tokio::spawn(run(
+            agent,
+            "/".into(),
+            previous.map(Into::into),
+            received,
+            emit,
+        ));
         (commands, emitted)
     }
 
     async fn prompt_until_permission(
         commands: &UnboundedSender<Command>,
-        events: &mut UnboundedReceiver<AgentEvent>,
+        events: &mut UnboundedReceiver<Event>,
     ) -> String {
         let text = "hi".into();
         commands.send(Command::Prompt { text }).unwrap();
         loop {
-            if let AgentEvent::Permission { id, .. } = events.recv().await.unwrap() {
+            if let Event::Permission { id, .. } = events.recv().await.unwrap() {
                 return id;
             }
         }
@@ -256,26 +296,44 @@ mod tests {
 
     #[tokio::test]
     async fn sends_the_chosen_option_to_the_agent() {
-        let (commands, mut events) = start();
+        let (commands, mut events) = start(None);
         let id = prompt_until_permission(&commands, &mut events).await;
 
         let option_id = "yes".into();
         commands.send(Command::Answer { id, option_id }).unwrap();
 
         let reason = StopReason::EndTurn;
-        assert_eq!(events.recv().await, Some(AgentEvent::TurnEnded { reason }));
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
     }
 
     #[tokio::test]
     async fn cancelling_answers_waiting_permissions() {
-        let (commands, mut events) = start();
+        let (commands, mut events) = start(None);
         prompt_until_permission(&commands, &mut events).await;
 
         commands.send(Command::Cancel).unwrap();
 
         let reason = StopReason::Cancelled;
-        assert_eq!(events.recv().await, Some(AgentEvent::TurnEnded { reason }));
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
         // The next prompt can ask again.
         prompt_until_permission(&commands, &mut events).await;
+    }
+
+    #[tokio::test]
+    async fn resumes_the_previous_session_or_starts_a_new_one() {
+        for (previous, expected) in [
+            (None, ("s1", false)),
+            (Some("old"), ("old", false)),
+            (Some("lost"), ("s1", true)),
+        ] {
+            let (_commands, mut events) = start(previous);
+            let Some(Event::Ready {
+                session, forgot, ..
+            }) = events.recv().await
+            else {
+                panic!("the session did not start");
+            };
+            assert_eq!((session.as_str(), forgot), expected);
+        }
     }
 }

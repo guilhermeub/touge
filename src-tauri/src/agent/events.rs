@@ -9,17 +9,26 @@ use serde_json::Value;
 
 use crate::error::Error;
 
-/// What the UI needs to know about the agent. These are Touge's own types, so
-/// that a change of ACP version stays inside this module's siblings.
+/// What happens in a task's conversation. These are Touge's own types, so that
+/// a change of ACP version stays inside this module's siblings. They are also
+/// stored, so a change here must still be able to show old tasks.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum AgentEvent {
+pub enum Event {
     Ready {
         agent: Option<String>,
+        session: String,
+        /// The earlier session could not be resumed, so the agent does not know
+        /// the conversation so far.
+        forgot: bool,
+    },
+    /// The user's message.
+    Prompt {
+        text: String,
     },
     /// A piece of the agent's reply.
     Text {
@@ -36,6 +45,12 @@ pub enum AgentEvent {
         tool: Tool,
         options: Vec<Choice>,
     },
+    /// The user answered a permission request.
+    Answered {
+        id: String,
+    },
+    /// The user asked the agent to stop the turn.
+    Cancelled,
     TurnEnded {
         reason: StopReason,
     },
@@ -43,6 +58,8 @@ pub enum AgentEvent {
     TurnFailed {
         error: Error,
     },
+    /// Touge stopped the agent, or was closed during a turn.
+    Interrupted,
     /// The agent is gone and the session cannot continue.
     Stopped {
         error: Error,
@@ -52,11 +69,11 @@ pub enum AgentEvent {
 /// A tool call. Absent fields keep their previous value.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Tool {
-    id: String,
+    pub id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    title: Option<String>,
+    pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    status: Option<ToolCallStatus>,
+    pub status: Option<ToolCallStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     paths: Option<Vec<PathBuf>>,
     #[serde(skip_serializing_if = "Option::is_none")]

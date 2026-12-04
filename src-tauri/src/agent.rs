@@ -11,7 +11,7 @@ use tokio::time::timeout;
 
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
-use events::AgentEvent;
+use events::Event;
 use process::AgentProcess;
 pub use session::Command;
 use session::Emit;
@@ -26,13 +26,18 @@ pub struct Agent {
 }
 
 impl Agent {
-    /// Starts the agent in `cwd`. Everything after the launch, including
+    /// Starts the agent in `cwd` and resumes `session`, if given. Everything after the launch, including
     /// failures, is reported through `emit`.
-    pub fn start(config: AgentConfig, cwd: &Path, emit: Emit) -> Result<Self> {
+    pub fn start(
+        config: AgentConfig,
+        cwd: &Path,
+        session: Option<String>,
+        emit: Emit,
+    ) -> Result<Self> {
         let (mut process, transport) = AgentProcess::spawn(&config, cwd)?;
         let (stop, stopped) = oneshot::channel();
         let (commands, received) = mpsc::unbounded_channel();
-        let session = session::run(transport, cwd.to_owned(), received, emit.clone());
+        let session = session::run(transport, cwd.to_owned(), session, received, emit.clone());
 
         let task = tokio::spawn(async move {
             let failure = tokio::select! {
@@ -54,7 +59,7 @@ impl Agent {
                 if let Error::Agent(detail) = &mut error {
                     *detail = format!("{detail}\n{stderr}").trim().to_owned();
                 }
-                emit(AgentEvent::Stopped { error });
+                emit(Event::Stopped { error });
             }
         });
         Ok(Self {
