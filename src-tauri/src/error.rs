@@ -29,6 +29,10 @@ pub enum Error {
     FileBinary,
     /// The file changed after the editor read it.
     FileChanged,
+    /// The terminal could not start or be used. Holds the system's message.
+    Terminal(String),
+    /// The task has no terminal open.
+    NoTerminal,
     Config(String),
     Agent(String),
     UnsupportedAgent,

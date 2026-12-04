@@ -255,6 +255,8 @@
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
     "loginRequired": "The agent needs you to log in. Open Agents to connect it, then try again.",
     "storage": "Touge could not read or save its data.",
-    "unexpected": "Something went wrong."
+    "unexpected": "Something went wrong.",
+    "terminal": "The terminal did not work.",
+    "noTerminal": "This task has no terminal open."
   }
 }

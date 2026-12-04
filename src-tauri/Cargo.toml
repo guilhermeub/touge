@@ -28,6 +28,7 @@ agent-client-protocol = "5"
 tempfile = "3.27.0"
 tokio-util = { version = "0.7.20", features = ["compat"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+portable-pty = "0.9.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

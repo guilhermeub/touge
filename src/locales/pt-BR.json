@@ -255,6 +255,8 @@
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",
     "loginRequired": "O agente precisa que você faça login. Abra Agentes para conectar e tente de novo.",
     "storage": "O Touge não conseguiu ler ou salvar seus dados.",
-    "unexpected": "Algo deu errado."
+    "unexpected": "Algo deu errado.",
+    "terminal": "O terminal não funcionou.",
+    "noTerminal": "Esta tarefa não tem um terminal aberto."
   }
 }

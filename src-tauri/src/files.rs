@@ -32,7 +32,13 @@ fn failed(path: &str, error: impl std::fmt::Display) -> Error {
 
 /// The files that git tracks or would track, relative to the worktree.
 pub fn list(worktree: &Path) -> Result<Vec<String>> {
-    let args = ["ls-files", "--cached", "--others", "--exclude-standard", "-z"];
+    let args = [
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "-z",
+    ];
     let mut files: Vec<String> = git(worktree, &args)?
         .split('\0')
         .filter(|path| !path.is_empty() && worktree.join(path).is_file())
@@ -57,7 +63,11 @@ fn resolve(worktree: &Path, path: &str) -> Result<PathBuf> {
     let root = worktree.canonicalize().map_err(|e| failed(path, e))?;
     let full = root.join(relative);
     // The file may not exist yet, but its folder has to.
-    let target = if full.exists() { &full } else { full.parent().ok_or_else(outside)? };
+    let target = if full.exists() {
+        &full
+    } else {
+        full.parent().ok_or_else(outside)?
+    };
     let real = target.canonicalize().map_err(|e| failed(path, e))?;
     if !real.starts_with(&root) {
         return Err(outside());
@@ -122,14 +132,24 @@ mod tests {
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
-            std::os::unix::fs::symlink(outside.path().join("secret"), dir.path().join("file")).unwrap();
+            std::os::unix::fs::symlink(outside.path().join("secret"), dir.path().join("file"))
+                .unwrap();
             assert!(read(dir.path(), "link/secret").is_err());
             assert!(read(dir.path(), "file").is_err());
             assert!(write(dir.path(), "link/new", "x", "").is_err());
         }
         let absolute = outside.path().join("secret");
-        for path in ["../a.txt", "./a.txt", "", ".git/config", absolute.to_str().unwrap()] {
-            assert!(matches!(read(dir.path(), path), Err(Error::File(_))), "{path}");
+        for path in [
+            "../a.txt",
+            "./a.txt",
+            "",
+            ".git/config",
+            absolute.to_str().unwrap(),
+        ] {
+            assert!(
+                matches!(read(dir.path(), path), Err(Error::File(_))),
+                "{path}"
+            );
         }
         assert_eq!(read(dir.path(), "a.txt").unwrap().text, "a");
     }
@@ -147,10 +167,16 @@ mod tests {
 
         // Someone else, such as the agent, changed the file.
         std::fs::write(&path, "three").unwrap();
-        assert_eq!(write(dir.path(), "a.txt", "four", &saved), Err(Error::FileChanged));
+        assert_eq!(
+            write(dir.path(), "a.txt", "four", &saved),
+            Err(Error::FileChanged)
+        );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "three");
         std::fs::remove_file(&path).unwrap();
-        assert_eq!(write(dir.path(), "a.txt", "four", &saved), Err(Error::FileChanged));
+        assert_eq!(
+            write(dir.path(), "a.txt", "four", &saved),
+            Err(Error::FileChanged)
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -147,6 +147,14 @@ impl Tasks {
     /// The folder with the task's files.
     pub fn worktree(&self, id: i64) -> Result<PathBuf> {
         Ok(self.lock().store.task(id)?.worktree.into())
+    }
+
+    /// Where a task's terminal starts, and the repository's variables for it.
+    pub fn terminal(&self, id: i64) -> Result<(PathBuf, BTreeMap<String, String>)> {
+        let inner = self.lock();
+        let task = inner.store.task(id)?;
+        let commands = inner.store.commands(task.repo.as_ref())?;
+        Ok((task.worktree.into(), commands.env))
     }
 
     /// Where and how to run a task's app.

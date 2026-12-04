@@ -11,6 +11,7 @@ mod ship;
 mod store;
 mod summary;
 mod tasks;
+mod terminal;
 mod worktree;
 
 use std::path::PathBuf;
@@ -32,6 +33,7 @@ use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
+use terminal::{TerminalEvent, Terminals};
 
 /// Lets the user pick a folder. Returns `None` if they cancel.
 #[tauri::command]
@@ -195,7 +197,7 @@ async fn resolve_task(
     tasks.resolve(id, prompt, config)
 }
 
-/// Sends what the run command is doing, now and whenever it changes.
+/// The files of a task, without the ones that git ignores.
 #[tauri::command]
 async fn list_files(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<String>> {
     files::list(&tasks.worktree(id)?)
@@ -218,6 +220,45 @@ async fn write_file(
     files::write(&tasks.worktree(id)?, &path, &text, &version)
 }
 
+/// Starts the user's shell in a task's worktree and sends what it prints.
+#[tauri::command]
+async fn open_terminal(
+    tasks: State<'_, Tasks>,
+    terminals: State<'_, Terminals>,
+    id: i64,
+    events: Channel<TerminalEvent>,
+    cols: u16,
+    rows: u16,
+) -> Result<()> {
+    let (worktree, env) = tasks.terminal(id)?;
+    shell_path::load().await;
+    terminals.open(id, &worktree, &env, (cols, rows), move |event| {
+        let _ = events.send(event);
+    })
+}
+
+#[tauri::command]
+async fn write_terminal(terminals: State<'_, Terminals>, id: i64, data: String) -> Result<()> {
+    terminals.write(id, &data)
+}
+
+#[tauri::command]
+async fn resize_terminal(
+    terminals: State<'_, Terminals>,
+    id: i64,
+    cols: u16,
+    rows: u16,
+) -> Result<()> {
+    terminals.resize(id, (cols, rows))
+}
+
+#[tauri::command]
+async fn close_terminal(terminals: State<'_, Terminals>, id: i64) -> Result<()> {
+    terminals.close(id);
+    Ok(())
+}
+
+/// Sends what the run command is doing, now and whenever it changes.
 #[tauri::command]
 async fn watch_run(runner: State<'_, Runner>, events: Channel<RunUpdate>) -> Result<()> {
     runner.watch(events);
@@ -241,7 +282,13 @@ async fn stop_run(runner: State<'_, Runner>) -> Result<()> {
 }
 
 #[tauri::command]
-async fn delete_task(tasks: State<'_, Tasks>, runner: State<'_, Runner>, id: i64) -> Result<()> {
+async fn delete_task(
+    tasks: State<'_, Tasks>,
+    runner: State<'_, Runner>,
+    terminals: State<'_, Terminals>,
+    id: i64,
+) -> Result<()> {
+    terminals.close(id);
     if runner.running() == Some(id) {
         runner.stop().await;
     }
@@ -296,6 +343,7 @@ pub fn run() {
             let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
             app.manage(tasks.map_err(|e| format!("{e:?}"))?);
             app.manage(Runner::default());
+            app.manage(Terminals::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -325,12 +373,17 @@ pub fn run() {
             watch_run,
             run_task,
             stop_run,
+            open_terminal,
+            write_terminal,
+            resize_terminal,
+            close_terminal,
             delete_task
         ])
         .build(context)
         .expect("error while building tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                app.state::<Terminals>().close_all();
                 tauri::async_runtime::block_on(app.state::<Runner>().stop());
                 tauri::async_runtime::block_on(app.state::<Tasks>().stop_all());
             }
