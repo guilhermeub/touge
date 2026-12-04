@@ -36,6 +36,9 @@ pub struct Task {
     pub agent: Option<String>,
     #[serde(skip)]
     pub session: Option<String>,
+    /// Which agent runs the task. Tasks from before there was a choice have none.
+    #[serde(skip)]
+    pub kind: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -136,6 +139,11 @@ impl Tasks {
         inner.store.set_commands(&repo.path, commands)
     }
 
+    /// The agent that the user picked for the task.
+    pub fn kind(&self, id: i64) -> Result<Option<String>> {
+        Ok(self.lock().store.task(id)?.kind)
+    }
+
     /// Where and how to run a task's app.
     pub fn run_command(&self, id: i64) -> Result<(PathBuf, Commands)> {
         let inner = self.lock();
@@ -161,14 +169,20 @@ impl Tasks {
     }
 
     /// Creates a task in the open repository and gives `prompt` to its agent.
-    pub fn create(&self, root: &Path, prompt: String, config: AgentConfig) -> Result<i64> {
+    pub fn create(
+        &self,
+        root: &Path,
+        prompt: String,
+        kind: Option<&str>,
+        config: AgentConfig,
+    ) -> Result<i64> {
         let repo = self.lock().repo.clone().ok_or(Error::NotARepository)?;
         let title = prompt.trim().lines().next().unwrap_or_default();
         let (path, branch) = worktree::create(&repo, root, title)?;
         let id = self
             .lock()
             .store
-            .add_task(&repo.path, title, &branch, &path)?;
+            .add_task(&repo.path, title, &branch, &path, kind)?;
         let Commands { setup, env, .. } = self.lock().store.commands(&repo.path)?;
         if setup.trim().is_empty() {
             self.prompt(id, prompt, config)?;

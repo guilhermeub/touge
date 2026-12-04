@@ -12,14 +12,17 @@ mod summary;
 mod tasks;
 mod worktree;
 
+use std::path::PathBuf;
+
 use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::sync::oneshot;
 
+use agent::connect::{self, Status};
 use commands::Commands;
-use config::AgentConfig;
+use config::{AgentConfig, Kind};
 use error::{Error, Result};
 use repo::Repo;
 use review::{Comment, Review};
@@ -77,14 +80,32 @@ async fn open_task(tasks: State<'_, Tasks>, id: i64, events: Channel<Vec<Value>>
     tasks.open(id, events)
 }
 
+/// The agents that a task can use.
 #[tauri::command]
-async fn create_task(app: AppHandle, tasks: State<'_, Tasks>, prompt: String) -> Result<i64> {
-    let config = agent_config(&app).await?;
+async fn agents(app: AppHandle) -> Result<Vec<Kind>> {
+    AgentConfig::kinds(&config_dir(&app)?)
+}
+
+/// Starts an agent to see whether it is ready to work. With `method`, logs in
+/// that way first.
+#[tauri::command]
+async fn check_agent(app: AppHandle, agent: String, method: Option<String>) -> Result<Status> {
+    connect::check(agent_config(&app, Some(&agent)).await?, method).await
+}
+
+#[tauri::command]
+async fn create_task(
+    app: AppHandle,
+    tasks: State<'_, Tasks>,
+    prompt: String,
+    agent: Option<String>,
+) -> Result<i64> {
+    let config = agent_config(&app, agent.as_deref()).await?;
     let home = app
         .path()
         .home_dir()
         .map_err(|e| Error::Config(e.to_string()))?;
-    tasks.create(&home.join(WORKTREES), prompt, config)
+    tasks.create(&home.join(WORKTREES), prompt, agent.as_deref(), config)
 }
 
 #[tauri::command]
@@ -94,7 +115,8 @@ async fn prompt_task(
     id: i64,
     prompt: String,
 ) -> Result<()> {
-    tasks.prompt(id, prompt, agent_config(&app).await?)
+    let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
+    tasks.prompt(id, prompt, config)
 }
 
 #[tauri::command]
@@ -167,7 +189,8 @@ async fn resolve_task(
     id: i64,
     prompt: String,
 ) -> Result<()> {
-    tasks.resolve(id, prompt, agent_config(&app).await?)
+    let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
+    tasks.resolve(id, prompt, config)
 }
 
 /// Sends what the run command is doing, now and whenever it changes.
@@ -201,12 +224,15 @@ async fn delete_task(tasks: State<'_, Tasks>, runner: State<'_, Runner>, id: i64
     tasks.delete(id).await
 }
 
-async fn agent_config(app: &AppHandle) -> Result<AgentConfig> {
-    let dir = app
-        .path()
+fn config_dir(app: &AppHandle) -> Result<PathBuf> {
+    app.path()
         .app_config_dir()
-        .map_err(|e| Error::Config(e.to_string()))?;
-    let mut config = AgentConfig::load(&dir)?;
+        .map_err(|e| Error::Config(e.to_string()))
+}
+
+/// How to start the agent `kind`, with the tools that the user's shell finds.
+async fn agent_config(app: &AppHandle, kind: Option<&str>) -> Result<AgentConfig> {
+    let mut config = AgentConfig::load(&config_dir(app)?, kind)?;
     if let Some(path) = shell_path::load().await {
         config
             .env
@@ -254,6 +280,8 @@ pub fn run() {
             repository_commands,
             set_repository_commands,
             watch_tasks,
+            agents,
+            check_agent,
             open_task,
             create_task,
             prompt_task,

@@ -157,8 +157,39 @@ export const watchTasks = (onChange: (tasks: Task[]) => void) =>
 export const openTask = (id: number, onEvents: (events: TaskEvent[]) => void) =>
   invoke<void>("open_task", { id, events: new Channel(onEvents) });
 
+/** An agent that a task can use. */
+export interface Agent {
+  id: string;
+  name: string;
+}
+
+/** A way to log in that an agent offers. */
+export interface LoginMethod {
+  id: string;
+  name: string;
+  description: string | null;
+  /** For the user to run in a terminal. Without one, Touge can ask the agent to log in. */
+  command: string | null;
+}
+
+/** Whether an agent can start a session, and how to log in to it. */
+export interface AgentStatus {
+  /** The agent's own name. */
+  name: string | null;
+  connected: boolean;
+  methods: LoginMethod[];
+  /** Why no session started, when the reason is not a missing login. */
+  problem: AppError | null;
+}
+
+export const agents = () => invoke<Agent[]>("agents");
+
+/** Starts an agent to see whether it is ready to work. With `method`, logs in that way first. */
+export const checkAgent = (agent: string, method?: string) =>
+  invoke<AgentStatus>("check_agent", { agent, method });
+
 /** Returns the new task's id. */
-export const createTask = (prompt: string) => invoke<number>("create_task", { prompt });
+export const createTask = (prompt: string, agent?: string) => invoke<number>("create_task", { prompt, agent });
 
 export const promptTask = (id: number, prompt: string) =>
   invoke<void>("prompt_task", { id, prompt });

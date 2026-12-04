@@ -1,3 +1,4 @@
+pub mod connect;
 pub mod events;
 mod process;
 mod session;

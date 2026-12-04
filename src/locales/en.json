@@ -10,6 +10,21 @@
     "needsYou": "Needs you",
     "retry": "Try again"
   },
+  "agents": {
+    "open": "Agents",
+    "title": "Agents",
+    "own": "Each agent uses your own account or subscription. Touge starts the login and keeps no credentials.",
+    "choose": "Agent",
+    "checking": "Checking…",
+    "connected": "Connected",
+    "needsLogin": "Needs login",
+    "failed": "Not working",
+    "check": "Check again",
+    "logIn": "Log in: {{method}}",
+    "inTerminal": "{{method}}: run this in a terminal, then check again.",
+    "copy": "Copy",
+    "close": "Close"
+  },
   "tasks": {
     "label": "Tasks",
     "new": "New task",
@@ -174,7 +189,7 @@
     "config": "The agent configuration could not be read.",
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
-    "loginRequired": "The agent needs you to log in. For Claude Code, run this in a terminal and try again:",
+    "loginRequired": "The agent needs you to log in. Open Agents to connect it, then try again.",
     "storage": "Touge could not read or save its data.",
     "unexpected": "Something went wrong."
   }

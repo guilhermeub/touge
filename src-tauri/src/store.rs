@@ -28,7 +28,8 @@ const SCHEMA: &str = "
         status TEXT NOT NULL,
         activity TEXT,
         agent TEXT,
-        session TEXT
+        session TEXT,
+        kind TEXT
     );
     CREATE TABLE IF NOT EXISTS events (
         id INTEGER PRIMARY KEY,
@@ -69,6 +70,13 @@ impl Store {
         db.pragma_update(None, "synchronous", "NORMAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
         db.execute_batch(SCHEMA)?;
+        // Databases from before a task could pick its agent.
+        let has_kind = db
+            .prepare("SELECT 1 FROM pragma_table_info('tasks') WHERE name = 'kind'")?
+            .exists([])?;
+        if !has_kind {
+            db.execute_batch("ALTER TABLE tasks ADD COLUMN kind TEXT")?;
+        }
         Ok(Self(db))
     }
 
@@ -118,15 +126,25 @@ impl Store {
         Ok(())
     }
 
-    pub fn add_task(&self, repo: &Path, title: &str, branch: &str, worktree: &Path) -> Result<i64> {
+    /// `kind` is the agent that the user picked.
+    pub fn add_task(
+        &self,
+        repo: &Path,
+        title: &str,
+        branch: &str,
+        worktree: &Path,
+        kind: Option<&str>,
+    ) -> Result<i64> {
         self.0.execute(
-            "INSERT INTO tasks (repo, title, branch, worktree, status) VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (repo, title, branch, worktree, status, kind)
+             VALUES (?, ?, ?, ?, ?, ?)",
             params![
                 repo.to_string_lossy(),
                 title,
                 branch,
                 worktree.to_string_lossy(),
-                Status::Running
+                Status::Running,
+                kind
             ],
         )?;
         Ok(self.0.last_insert_rowid())
@@ -292,6 +310,7 @@ fn task(row: &Row) -> rusqlite::Result<Task> {
         activity: row.get("activity")?,
         agent: row.get("agent")?,
         session: row.get("session")?,
+        kind: row.get("kind")?,
     })
 }
 
@@ -335,5 +354,36 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
         assert_eq!(store.last_repo().unwrap(), Some("/a".into()));
+    }
+
+    #[test]
+    fn keeps_tasks_from_before_agents_could_be_picked() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("test.db");
+        let old = Connection::open(&file).unwrap();
+        old.execute_batch(
+            "CREATE TABLE repos (path TEXT PRIMARY KEY, opened_at INTEGER NOT NULL);
+             CREATE TABLE tasks (
+                 id INTEGER PRIMARY KEY AUTOINCREMENT, repo TEXT NOT NULL REFERENCES repos,
+                 title TEXT NOT NULL, branch TEXT NOT NULL, worktree TEXT NOT NULL,
+                 status TEXT NOT NULL, activity TEXT, agent TEXT, session TEXT
+             );
+             INSERT INTO repos VALUES ('/a', 1);
+             INSERT INTO tasks (repo, title, branch, worktree, status)
+             VALUES ('/a', 'old', 'task/old', '/w/old', 'review');",
+        )
+        .unwrap();
+        drop(old);
+
+        for _ in 0..2 {
+            let store = Store::open(&file).unwrap();
+            assert_eq!(store.task(1).unwrap().kind, None);
+        }
+        let store = Store::open(&file).unwrap();
+        let (repo, worktree) = (Path::new("/a"), Path::new("/w/new"));
+        let id = store
+            .add_task(repo, "new", "task/new", worktree, Some("codex"))
+            .unwrap();
+        assert_eq!(store.task(id).unwrap().kind.as_deref(), Some("codex"));
     }
 }
