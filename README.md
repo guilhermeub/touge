@@ -54,6 +54,7 @@ Touge starts from that problem.
 - [x] **M6: IDE shell.** The layout of an IDE: title bar, activity bar, sidebar, task tabs, resizable panels and a status bar. No new features.
 - [x] **M7: Commands.** A working command palette and keyboard shortcuts.
 - [x] **M8: Code.** Syntax highlighting, a file editor and an interactive terminal.
+- [x] **M9: Evidence.** Touge runs the tests itself and tells its own check from what the agent says.
 
 ## Running from source
 
@@ -82,7 +83,7 @@ Each task has its own branch, named `task/...`, and its own git worktree in `~/.
 
 Approving a task merges its branch into the branch that is checked out in your repository, or opens a pull request. Pull requests need the [GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
 
-A repository can have a setup command, a run command and environment variables, set under "Commands". The setup command runs in each new worktree before the agent starts, for example `pnpm install`. The run command starts the app from a task's worktree, so that you can try a change before you approve it. Touge keeps them on your computer and never reads commands from the repository.
+A repository can have a setup command, a run command, a test command and environment variables, set under "Commands". The setup command runs in each new worktree before the agent starts, for example `pnpm install`. The run command starts the app from a task's worktree, so that you can try a change before you approve it. The test command lets Touge check a task itself: the review shows its result apart from what the agent says about its tests. Touge keeps them on your computer and never reads commands from the repository.
 
 A development build keeps its own data: its folder ends in `.dev`, its worktrees go to `~/.touge/dev-worktrees` and its window says "Touge (dev)". This way an installed Touge can be used to work on Touge.
 
