@@ -6,9 +6,12 @@ Visual references for Touge screens. These files are static mockups, not applica
 
 | File | Screen | Roadmap |
 |---|---|---|
-| [`review-screen.html`](review-screen.html) | Review: tasks rail, changes grouped by intent, evidence panel | M3 |
+| [`workspace.html`](workspace.html) | The whole window as an IDE shell: title bar, activity bar, sidebar, task tabs, review in three columns, bottom panel, status bar | M6 |
+| [`review-screen.html`](review-screen.html) | Superseded by `workspace.html`. Review: tasks rail, changes grouped by intent, evidence panel | M3 |
 
-Open the HTML file in a browser to see it. It is self-contained apart from Google Fonts.
+Open an HTML file in a browser to see it. Each one is self-contained apart from Google Fonts.
+
+`workspace.html` is the current target. The sections below describe `review-screen.html` and no longer apply where the two differ.
 
 ## Review screen layout
 
