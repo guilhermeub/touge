@@ -19,7 +19,9 @@
     "next": "Próxima mudança",
     "previous": "Mudança anterior",
     "comment": "Comentar uma linha",
-    "terminal": "Mostrar o terminal"
+    "terminal": "Mostrar o terminal",
+    "tests": "Rodar os testes da tarefa",
+    "stopTests": "Parar os testes da tarefa"
   },
   "hints": {
     "move": "próxima, anterior",
@@ -228,12 +230,26 @@
       "stopped": "Parado"
     }
   },
+  "tests": {
+    "start": "Rodar os testes",
+    "stop": "Parar os testes",
+    "empty": "Rode o comando de teste deste repositório na pasta da tarefa. O Touge guarda se passou, e para quais arquivos.",
+    "verdict": {
+      "none": "Não rodou",
+      "running": "Rodando",
+      "passed": "Passou",
+      "failed": "Falhou",
+      "stale": "Desatualizado",
+      "stopped": "Parado"
+    }
+  },
   "panel": {
     "output": "Saída",
     "hide": "Ocultar o painel",
     "show": "Mostrar o painel",
     "label": "Painel",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "tests": "Testes"
   },
   "terminal": {
     "ended": "O shell terminou.",
@@ -267,6 +283,7 @@
     "storage": "O Touge não conseguiu ler ou salvar seus dados.",
     "unexpected": "Algo deu errado.",
     "terminal": "O terminal não funcionou.",
-    "noTerminal": "Esta tarefa não tem um terminal aberto."
+    "noTerminal": "Esta tarefa não tem um terminal aberto.",
+    "noTestCommand": "Este repositório não tem comando de teste. Defina um em Comandos."
   }
 }

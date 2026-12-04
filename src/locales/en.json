@@ -19,7 +19,9 @@
     "next": "Next change",
     "previous": "Previous change",
     "comment": "Comment on a line",
-    "terminal": "Show the terminal"
+    "terminal": "Show the terminal",
+    "tests": "Run the task's tests",
+    "stopTests": "Stop the task's tests"
   },
   "hints": {
     "move": "next, previous",
@@ -228,12 +230,26 @@
       "stopped": "Stopped"
     }
   },
+  "tests": {
+    "start": "Run the tests",
+    "stop": "Stop the tests",
+    "empty": "Run this repository's test command in the task's folder. Touge keeps whether it passed, and for which files.",
+    "verdict": {
+      "none": "Not run",
+      "running": "Running",
+      "passed": "Passed",
+      "failed": "Failed",
+      "stale": "Out of date",
+      "stopped": "Stopped"
+    }
+  },
   "panel": {
     "output": "Output",
     "hide": "Hide the panel",
     "show": "Show the panel",
     "label": "Panel",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "tests": "Tests"
   },
   "terminal": {
     "ended": "The shell ended.",
@@ -267,6 +283,7 @@
     "storage": "Touge could not read or save its data.",
     "unexpected": "Something went wrong.",
     "terminal": "The terminal did not work.",
-    "noTerminal": "This task has no terminal open."
+    "noTerminal": "This task has no terminal open.",
+    "noTestCommand": "This repository has no test command. Set one in Commands."
   }
 }

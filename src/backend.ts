@@ -285,3 +285,25 @@ export const resizeTerminal = (id: number, cols: number, rows: number) =>
   invoke<void>("resize_terminal", { id, cols, rows });
 
 export const closeTerminal = (id: number) => invoke<void>("close_terminal", { id });
+
+/** The last time a task's tests ran. */
+export interface Test {
+  command: string;
+  status: "running" | "passed" | "failed" | "stopped";
+  output: string;
+  /** The snapshot of the task's files that was tested. The result says nothing about later files. */
+  snapshot: string | null;
+  /** Seconds since 1970. */
+  endedAt: number | null;
+}
+
+export type TestUpdate = { type: "state"; test: Test | null } | { type: "output"; text: string };
+
+/** Sends a task's tests, now and whenever they change. */
+export const watchTests = (id: number, onUpdate: (update: TestUpdate) => void) =>
+  invoke<void>("watch_tests", { id, events: new Channel(onUpdate) });
+
+/** Runs the repository's test command in a task's worktree. */
+export const testTask = (id: number) => invoke<void>("test_task", { id });
+
+export const stopTests = (id: number) => invoke<void>("stop_tests", { id });

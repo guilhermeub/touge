@@ -1511,6 +1511,14 @@ button.change[aria-current="true"] {
   color: var(--removed);
 }
 
+.tool-status.passed {
+  color: var(--added);
+}
+
+.tool-status.stale {
+  color: var(--attention);
+}
+
 .waiting .tool-status {
   color: var(--attention);
 }
