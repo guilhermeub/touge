@@ -38,7 +38,8 @@ Touge starts from that problem.
 |---|---|
 | Shell | [Tauri](https://tauri.app) (Rust + webview) |
 | UI | React + TypeScript |
-| Editor and diff | CodeMirror 6 |
+| Diff | Plain HTML |
+| Editor | CodeMirror 6 |
 | Terminal | xterm.js with a PTY in Rust |
 | Agents | ACP over stdio, one process per worktree |
 | Storage | Local SQLite: tasks, steps, changes, evidence |
@@ -47,7 +48,7 @@ Touge starts from that problem.
 
 - [x] **M1: Shell.** Open a repository and talk to one agent over ACP.
 - [x] **M2: Tasks.** Create a task with its own worktree; task list with live status.
-- [ ] **M3: Review.** Diff grouped by agent step; inline comments sent back to the agent as instructions.
+- [x] **M3: Review.** Diff grouped by agent step; inline comments sent back to the agent as instructions.
 - [ ] **M4: Ship.** Merge or open a pull request from a reviewed task.
 - [ ] **M5: Dogfood.** Build Touge using Touge.
 

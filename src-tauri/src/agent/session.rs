@@ -358,6 +358,20 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn summaries_do_not_ask_the_user_for_permission() {
+        let (commands, mut events) = start(None);
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+
+        let hunks = Vec::new();
+        commands.send(Command::Summarize { hunks }).unwrap();
+
+        let summary = None;
+        assert_eq!(events.recv().await, Some(Event::Summary { summary }));
+        // The next prompt can ask again.
+        prompt_until_permission(&commands, &mut events).await;
+    }
+
+    #[tokio::test]
     async fn resumes_the_previous_session_or_starts_a_new_one() {
         for (previous, expected) in [
             (None, ("s1", false)),
