@@ -228,6 +228,12 @@ mod tests {
         terminals
             .start(task, command, dir, &env, (80, 24), send)
             .unwrap();
+        // The Windows console starts by asking where the cursor is, and shows
+        // nothing until it is told. In the app, xterm answers.
+        if cfg!(windows) {
+            wait_for(&rx, String::new(), "\x1b[6n");
+            terminals.write(task, "\x1b[1;1R").unwrap();
+        }
         rx
     }
 
