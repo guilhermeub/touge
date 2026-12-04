@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use agent_client_protocol::v1::schema::{
     PermissionOption, PermissionOptionKind, PlanEntry, PlanEntryStatus, StopReason,
-    ToolCallContent, ToolCallStatus, ToolCallUpdate,
+    ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolKind,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -122,6 +122,9 @@ pub struct Tool {
     pub title: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<ToolCallStatus>,
+    /// What the agent says that the call does: read, edit, search and so on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<ToolKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
     paths: Option<Vec<PathBuf>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -137,6 +140,7 @@ impl Tool {
             id: id.into(),
             title: Some(title.into()),
             status: None,
+            kind: None,
             paths: None,
             input: None,
             content: None,
@@ -151,6 +155,7 @@ impl From<ToolCallUpdate> for Tool {
             id: update.tool_call_id.to_string(),
             title: fields.title,
             status: fields.status,
+            kind: fields.kind,
             paths: fields
                 .locations
                 .map(|locations| locations.into_iter().map(|l| l.path).collect()),
@@ -174,5 +179,27 @@ impl From<PermissionOption> for Choice {
             name: option.name,
             kind: option.kind,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use agent_client_protocol::v1::schema::{ToolCall, ToolCallLocation};
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn keeps_what_a_tool_call_does_and_where() {
+        let call = ToolCall::new("t1", "Read refund.ts")
+            .kind(ToolKind::Read)
+            .locations(vec![ToolCallLocation::new("/repo/src/refund.ts")]);
+        let tool = Tool::from(ToolCallUpdate::from(call));
+        let value = serde_json::to_value(&tool).unwrap();
+        assert_eq!(value["kind"], json!("read"));
+        assert_eq!(value["paths"], json!(["/repo/src/refund.ts"]));
+
+        let later = Tool::titled("t1", "Read refund.ts");
+        assert_eq!(serde_json::to_value(&later).unwrap().get("kind"), None);
     }
 }
