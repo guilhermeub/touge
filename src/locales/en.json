@@ -19,7 +19,9 @@
     "next": "Next change",
     "previous": "Previous change",
     "comment": "Comment on a line",
-    "terminal": "Show the terminal"
+    "terminal": "Show the terminal",
+    "tests": "Run the task's tests",
+    "stopTests": "Stop the task's tests"
   },
   "hints": {
     "move": "next, previous",
@@ -169,7 +171,16 @@
     "passed": "Passed, says the agent",
     "failed": "Failed, says the agent",
     "noRecord": "Touge has no record of this command.",
-    "notCovered": "Not covered"
+    "notCovered": "Not covered",
+    "output": "Output",
+    "checked": {
+      "none": "Touge has not run the tests.",
+      "running": "Touge is running the tests.",
+      "passed": "Passed, checked by Touge",
+      "failed": "Failed, checked by Touge",
+      "stale": "Out of date: the files changed after Touge ran the tests.",
+      "stopped": "The tests were stopped before they ended."
+    }
   },
   "ship": {
     "approve": "Approve",
@@ -189,7 +200,12 @@
     "pushed": "Pull request: Touge commits the same way and pushes {{branch}}, which updates the open pull request.",
     "openPullRequest": "Open pull request",
     "updatePullRequest": "Update pull request",
-    "show": "Open in browser"
+    "show": "Open in browser",
+    "tests": {
+      "failed": "The tests failed when Touge ran them.",
+      "stale": "The files changed after Touge ran the tests.",
+      "running": "The tests are still running."
+    }
   },
   "delete": {
     "open": "Delete",
@@ -206,6 +222,9 @@
     "setupHint": "Runs in each new task's folder before the agent starts, for example to install dependencies.",
     "run": "Run command",
     "runHint": "Starts the app from a task's folder, so that you can try the change.",
+    "test": "Test command",
+    "testHint": "Checks a task's folder. Touge shows whether it passed next to what the agent says about its tests.",
+    "testAfterTurn": "Run it whenever an agent finishes its turn",
     "env": "Environment variables",
     "envHint": "One NAME=value per line. The agent and the commands of this repository's tasks get them.",
     "cancel": "Cancel",
@@ -225,12 +244,31 @@
       "stopped": "Stopped"
     }
   },
+  "tests": {
+    "start": "Run the tests",
+    "stop": "Stop the tests",
+    "empty": "Run this repository's test command in the task's folder. Touge keeps whether it passed, and for which files.",
+    "verdict": {
+      "none": "Not run",
+      "running": "Running",
+      "passed": "Passed",
+      "failed": "Failed",
+      "stale": "Out of date",
+      "stopped": "Stopped"
+    },
+    "again": "Run again"
+  },
+  "log": {
+    "empty": "The agent has not used any tool yet."
+  },
   "panel": {
     "output": "Output",
     "hide": "Hide the panel",
     "show": "Show the panel",
     "label": "Panel",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "tests": "Tests",
+    "log": "Agent log"
   },
   "terminal": {
     "ended": "The shell ended.",
@@ -264,6 +302,7 @@
     "storage": "Touge could not read or save its data.",
     "unexpected": "Something went wrong.",
     "terminal": "The terminal did not work.",
-    "noTerminal": "This task has no terminal open."
+    "noTerminal": "This task has no terminal open.",
+    "noTestCommand": "This repository has no test command. Set one in Commands."
   }
 }

@@ -27,6 +27,8 @@ export default function RepositoryCommands() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [setup, setSetup] = useState("");
   const [run, setRun] = useState("");
+  const [test, setTest] = useState("");
+  const [testAfterTurn, setTestAfterTurn] = useState(false);
   const [env, setEnv] = useState("");
   const [error, setError] = useState<unknown>();
 
@@ -36,6 +38,8 @@ export default function RepositoryCommands() {
       const saved = await repositoryCommands();
       setSetup(saved.setup);
       setRun(saved.run);
+      setTest(saved.test);
+      setTestAfterTurn(saved.test_after_turn);
       setEnv(printEnv(saved.env));
     } catch (e) {
       setError(e);
@@ -48,7 +52,13 @@ export default function RepositoryCommands() {
   async function save() {
     setError(undefined);
     try {
-      await setRepositoryCommands({ setup: setup.trim(), run: run.trim(), env: parseEnv(env) });
+      await setRepositoryCommands({
+        setup: setup.trim(),
+        run: run.trim(),
+        test: test.trim(),
+        test_after_turn: testAfterTurn,
+        env: parseEnv(env),
+      });
       dialog.current?.close();
     } catch (e) {
       setError(e);
@@ -86,6 +96,27 @@ export default function RepositoryCommands() {
             onChange={(event) => setRun(event.target.value)}
           />
           <small>{t("commands.runHint")}</small>
+        </label>
+        <label>
+          {t("commands.test")}
+          <input
+            type="text"
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            value={test}
+            onChange={(event) => setTest(event.target.value)}
+          />
+          <small>{t("commands.testHint")}</small>
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={testAfterTurn}
+            disabled={!test.trim()}
+            onChange={(event) => setTestAfterTurn(event.target.checked)}
+          />
+          {t("commands.testAfterTurn")}
         </label>
         <label>
           {t("commands.env")}

@@ -1,23 +1,11 @@
 import { Check, ChevronRight, Dot } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Item, ToolItem } from "../conversation";
+import type { Item } from "../conversation";
+import { useTests } from "../evidence";
+import ErrorMessage from "./ErrorMessage";
+import Step from "./Step";
 import Splitter, { usePanel } from "./Splitter";
-import { type Change, describe, findCommand, lastSummary, output, planOf, toolItems } from "../review";
-
-/** A tool call that can be opened to see what it returned. */
-function Step({ item }: { item: ToolItem }) {
-  const { t } = useTranslation();
-  const { tool } = item;
-  return (
-    <details className="step">
-      <summary>
-        {describe(item) ?? t("tool.untitled")}
-        {tool.status === "failed" && <b> {t("tool.status.failed")}</b>}
-      </summary>
-      <pre>{[tool.title, output(item)].filter(Boolean).join("\n\n")}</pre>
-    </details>
-  );
-}
+import { type Change, findCommand, lastSummary, planOf, toolItems } from "../review";
 
 interface Props {
   items: Item[];
@@ -32,6 +20,8 @@ export default function EvidencePanel({ items, change }: Props) {
   const own = steps.filter(({ tool }) => change.hunks.some(({ step }) => step === tool.id));
   const summary = lastSummary(items);
   const panel = usePanel("evidence", 280, 200, 560);
+  const tests = useTests();
+  const { test, verdict } = tests;
 
   return (
     <>
@@ -72,12 +62,26 @@ export default function EvidencePanel({ items, change }: Props) {
               </details>
             )}
           </section>
-          {summary && (
-            <>
-              <section>
-                <h3>{t("evidence.tests")}</h3>
-                {summary.tests.length === 0 && <p>{t("evidence.noTests")}</p>}
-                {summary.tests.map(({ command, passed }, i) => {
+          <section>
+            <h3>{t("evidence.tests")}</h3>
+            <div className={`test ${verdict}`}>
+              <b>{t(`evidence.checked.${verdict}`)}</b>
+              {test && <code>{test.command}</code>}
+              {test && !tests.running && test.output && (
+                <details className="step">
+                  <summary>{t("evidence.output")}</summary>
+                  <pre>{test.output}</pre>
+                </details>
+              )}
+              {tests.error !== undefined && <ErrorMessage error={tests.error} />}
+              {!tests.running && (
+                <button type="button" className="small" disabled={tests.busy} onClick={tests.start}>
+                  {t(test ? "tests.again" : "tests.start")}
+                </button>
+              )}
+            </div>
+            {summary?.tests.length === 0 && <p>{t("evidence.noTests")}</p>}
+            {summary?.tests.map(({ command, passed }, i) => {
                   const run = findCommand(items, command);
                   return (
                     <div key={i} className={passed ? "test passed" : "test"}>
@@ -86,17 +90,15 @@ export default function EvidencePanel({ items, change }: Props) {
                       {!run && <p className="muted">{t("evidence.noRecord")}</p>}
                     </div>
                   );
-                })}
-              </section>
-              {summary.notCovered.length > 0 && (
-                <section className="not-covered">
-                  <h3>{t("evidence.notCovered")}</h3>
-                  {summary.notCovered.map((text, i) => (
-                    <p key={i}>{text}</p>
-                  ))}
-                </section>
-              )}
-            </>
+            })}
+          </section>
+          {summary && summary.notCovered.length > 0 && (
+            <section className="not-covered">
+              <h3>{t("evidence.notCovered")}</h3>
+              {summary.notCovered.map((text, i) => (
+                <p key={i}>{text}</p>
+              ))}
+            </section>
           )}
         </div>
       </aside>

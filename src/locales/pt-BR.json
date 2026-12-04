@@ -19,7 +19,9 @@
     "next": "Próxima mudança",
     "previous": "Mudança anterior",
     "comment": "Comentar uma linha",
-    "terminal": "Mostrar o terminal"
+    "terminal": "Mostrar o terminal",
+    "tests": "Rodar os testes da tarefa",
+    "stopTests": "Parar os testes da tarefa"
   },
   "hints": {
     "move": "próxima, anterior",
@@ -169,7 +171,16 @@
     "passed": "Passou, segundo o agente",
     "failed": "Falhou, segundo o agente",
     "noRecord": "O Touge não tem registro deste comando.",
-    "notCovered": "Não coberto"
+    "notCovered": "Não coberto",
+    "output": "Saída",
+    "checked": {
+      "none": "O Touge ainda não rodou os testes.",
+      "running": "O Touge está rodando os testes.",
+      "passed": "Passou, verificado pelo Touge",
+      "failed": "Falhou, verificado pelo Touge",
+      "stale": "Desatualizado: os arquivos mudaram depois que o Touge rodou os testes.",
+      "stopped": "Os testes foram parados antes de terminar."
+    }
   },
   "ship": {
     "approve": "Aprovar",
@@ -189,7 +200,12 @@
     "pushed": "Pull request: o Touge faz o mesmo commit e envia {{branch}}, o que atualiza o pull request aberto.",
     "openPullRequest": "Abrir pull request",
     "updatePullRequest": "Atualizar pull request",
-    "show": "Abrir no navegador"
+    "show": "Abrir no navegador",
+    "tests": {
+      "failed": "Os testes falharam quando o Touge os rodou.",
+      "stale": "Os arquivos mudaram depois que o Touge rodou os testes.",
+      "running": "Os testes ainda estão rodando."
+    }
   },
   "delete": {
     "open": "Excluir",
@@ -206,6 +222,9 @@
     "setupHint": "Roda na pasta de cada tarefa nova antes de o agente começar, por exemplo para instalar dependências.",
     "run": "Comando de execução",
     "runHint": "Inicia o app a partir da pasta de uma tarefa, para você experimentar a mudança.",
+    "test": "Comando de teste",
+    "testHint": "Verifica a pasta de uma tarefa. O Touge mostra se passou, ao lado do que o agente diz sobre os testes.",
+    "testAfterTurn": "Rodar sempre que um agente terminar o turno",
     "env": "Variáveis de ambiente",
     "envHint": "Uma NOME=valor por linha. O agente e os comandos das tarefas deste repositório as recebem.",
     "cancel": "Cancelar",
@@ -225,12 +244,31 @@
       "stopped": "Parado"
     }
   },
+  "tests": {
+    "start": "Rodar os testes",
+    "stop": "Parar os testes",
+    "empty": "Rode o comando de teste deste repositório na pasta da tarefa. O Touge guarda se passou, e para quais arquivos.",
+    "verdict": {
+      "none": "Não rodou",
+      "running": "Rodando",
+      "passed": "Passou",
+      "failed": "Falhou",
+      "stale": "Desatualizado",
+      "stopped": "Parado"
+    },
+    "again": "Rodar de novo"
+  },
+  "log": {
+    "empty": "O agente ainda não usou nenhuma ferramenta."
+  },
   "panel": {
     "output": "Saída",
     "hide": "Ocultar o painel",
     "show": "Mostrar o painel",
     "label": "Painel",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "tests": "Testes",
+    "log": "Log do agente"
   },
   "terminal": {
     "ended": "O shell terminou.",
@@ -264,6 +302,7 @@
     "storage": "O Touge não conseguiu ler ou salvar seus dados.",
     "unexpected": "Algo deu errado.",
     "terminal": "O terminal não funcionou.",
-    "noTerminal": "Esta tarefa não tem um terminal aberto."
+    "noTerminal": "Esta tarefa não tem um terminal aberto.",
+    "noTestCommand": "Este repositório não tem comando de teste. Defina um em Comandos."
   }
 }

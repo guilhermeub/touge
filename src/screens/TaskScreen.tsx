@@ -6,6 +6,7 @@ import { useCommands } from "../commands";
 import ChangedFiles from "../components/ChangedFiles";
 import { type View, views } from "../components/TaskBar";
 import { addEvents } from "../conversation";
+import { EvidenceProvider } from "../evidence";
 import { useRun } from "../run";
 import { useEditor } from "../useEditor";
 import { useReview } from "../useReview";
@@ -93,7 +94,9 @@ export default function TaskScreen({ task, sidebar, status }: Props) {
           />,
           sidebar,
         )}
-      {screen()}
+      <EvidenceProvider task={task} items={items} snapshot={review.data?.snapshot} onTested={review.refresh}>
+        {screen()}
+      </EvidenceProvider>
     </>
   );
 }

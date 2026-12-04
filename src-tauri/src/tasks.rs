@@ -19,6 +19,7 @@ use crate::repo::Repo;
 use crate::review::{self, Change, Comment, Review};
 use crate::ship::{self, Approval};
 use crate::store::Store;
+use crate::tester::Test;
 use crate::worktree;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -69,6 +70,8 @@ struct Inner {
     list: Option<Channel<Vec<Task>>>,
     /// The task on screen. Receives its whole conversation, then each new event.
     open: Option<(i64, Channel<Vec<Value>>)>,
+    /// Called with the task whenever an agent finishes its turn.
+    after_turn: Option<Arc<dyn Fn(i64) + Send + Sync>>,
 }
 
 /// A task with a running agent.
@@ -103,6 +106,7 @@ impl Tasks {
             preparing: HashSet::new(),
             list: None,
             open: None,
+            after_turn: None,
         };
         for id in interrupted {
             inner.record(id, Event::Interrupted)?;
@@ -155,6 +159,48 @@ impl Tasks {
         let task = inner.store.task(id)?;
         let commands = inner.store.commands(task.repo.as_ref())?;
         Ok((task.worktree.into(), commands.env))
+    }
+
+    /// Where and how to run a task's tests, and the snapshot of what they test.
+    pub async fn test_command(&self, id: i64) -> Result<(PathBuf, Commands, Option<String>)> {
+        let (task, commands) = {
+            let inner = self.lock();
+            let task = inner.store.task(id)?;
+            let commands = inner.store.commands(task.repo.as_ref())?;
+            (task, commands)
+        };
+        if commands.test.trim().is_empty() {
+            return Err(Error::NoTestCommand);
+        }
+        let snapshot = self
+            .changes(&task)
+            .await?
+            .pop()
+            .map(|change| change.snapshot);
+        Ok((task.worktree.into(), commands, snapshot))
+    }
+
+    /// Whether the task's repository wants its tests run after each turn.
+    pub fn tests_after_turn(&self, id: i64) -> bool {
+        let inner = self.lock();
+        let commands = inner
+            .store
+            .task(id)
+            .and_then(|task| inner.store.commands(task.repo.as_ref()));
+        commands.is_ok_and(|commands| commands.test_after_turn && !commands.test.trim().is_empty())
+    }
+
+    pub fn test(&self, id: i64) -> Result<Option<Test>> {
+        self.lock().store.test(id)
+    }
+
+    pub fn set_test(&self, id: i64, test: &Test) -> Result<()> {
+        self.lock().store.set_test(id, test)
+    }
+
+    /// Calls `hook` with the task whenever an agent finishes its turn.
+    pub fn after_turn(&self, hook: impl Fn(i64) + Send + Sync + 'static) {
+        self.lock().after_turn = Some(Arc::new(hook));
     }
 
     /// Where and how to run a task's app.
@@ -245,9 +291,19 @@ impl Tasks {
             let tasks = self.clone();
             let emit = Arc::new(move |event| {
                 let ended = matches!(event, Event::TurnEnded { .. });
+                let finished = matches!(
+                    event,
+                    Event::TurnEnded {
+                        reason: StopReason::EndTurn
+                    }
+                );
                 // The task may have been deleted in the meantime.
                 if let Err(e) = tasks.lock().record(id, event) {
                     eprintln!("task {id}: {e:?}");
+                }
+                let hook = tasks.lock().after_turn.clone();
+                if let Some(hook) = hook.filter(|_| finished) {
+                    hook(id);
                 }
                 if ended {
                     let tasks = tasks.clone();

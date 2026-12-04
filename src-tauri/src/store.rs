@@ -9,6 +9,7 @@ use crate::commands::Commands;
 use crate::error::Result;
 use crate::review::{Change, Comment};
 use crate::tasks::{Status, Task};
+use crate::tester::Test;
 
 const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS repos (
@@ -57,6 +58,10 @@ const SCHEMA: &str = "
         removed INTEGER NOT NULL,
         code TEXT NOT NULL,
         text TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tests (
+        task INTEGER PRIMARY KEY REFERENCES tasks ON DELETE CASCADE,
+        test TEXT NOT NULL
     );
 ";
 
@@ -184,6 +189,25 @@ impl Store {
                 task.session,
                 task.id
             ],
+        )?;
+        Ok(())
+    }
+
+    /// The last result of the task's tests, if they ever ran to the end.
+    pub fn test(&self, task: i64) -> Result<Option<Test>> {
+        let saved: Option<String> = self
+            .0
+            .query_row("SELECT test FROM tests WHERE task = ?", [task], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        Ok(saved.map(|test| serde_json::from_str(&test)).transpose()?)
+    }
+
+    pub fn set_test(&self, task: i64, test: &Test) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO tests VALUES (?1, ?2) ON CONFLICT DO UPDATE SET test = excluded.test",
+            params![task, serde_json::to_string(test)?],
         )?;
         Ok(())
     }
@@ -343,6 +367,34 @@ impl FromSql for Status {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_the_last_test_of_a_task_until_the_task_is_deleted() {
+        use crate::tester::{Status, Test};
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).unwrap();
+        store.remember_repo(Path::new("/a")).unwrap();
+        let add = || store.add_task(Path::new("/a"), "t", "task/t", Path::new("/w"), None);
+        let (task, other) = (add().unwrap(), add().unwrap());
+        assert_eq!(store.test(task).unwrap(), None);
+
+        let mut test = Test {
+            command: "pnpm test".into(),
+            status: Status::Failed,
+            output: "1 failed\n".into(),
+            snapshot: Some("abc".into()),
+            ended_at: Some(7),
+        };
+        store.set_test(task, &test).unwrap();
+        test.status = Status::Passed;
+        store.set_test(task, &test).unwrap();
+        assert_eq!(store.test(task).unwrap(), Some(test.clone()));
+        assert_eq!(store.test(other).unwrap(), None);
+
+        store.delete_task(task).unwrap();
+        assert_eq!(store.test(task).unwrap(), None);
+        assert!(store.set_test(task, &test).is_err());
+    }
 
     #[test]
     fn remembers_the_last_opened_repo() {

@@ -12,6 +12,7 @@ mod store;
 mod summary;
 mod tasks;
 mod terminal;
+mod tester;
 mod worktree;
 
 use std::path::PathBuf;
@@ -34,6 +35,7 @@ use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
 use terminal::{TerminalEvent, Terminals};
+use tester::{TestUpdate, Tester};
 
 /// Lets the user pick a folder. Returns `None` if they cancel.
 #[tauri::command]
@@ -281,14 +283,58 @@ async fn stop_run(runner: State<'_, Runner>) -> Result<()> {
     Ok(())
 }
 
+/// Sends a task's tests, now and whenever they change.
+#[tauri::command]
+async fn watch_tests(
+    tasks: State<'_, Tasks>,
+    tester: State<'_, Tester>,
+    id: i64,
+    events: Channel<TestUpdate>,
+) -> Result<()> {
+    tester.watch(id, tasks.test(id)?, move |update| {
+        // Fails only when the window is gone.
+        let _ = events.send(update);
+    });
+    Ok(())
+}
+
+/// Runs the repository's test command in a task's worktree.
+#[tauri::command]
+async fn test_task(tasks: State<'_, Tasks>, tester: State<'_, Tester>, id: i64) -> Result<()> {
+    run_tests(&tasks, &tester, id).await
+}
+
+#[tauri::command]
+async fn stop_tests(tester: State<'_, Tester>, id: i64) -> Result<()> {
+    tester.stop(id).await;
+    Ok(())
+}
+
+async fn run_tests(tasks: &Tasks, tester: &Tester, id: i64) -> Result<()> {
+    let (worktree, commands, snapshot) = tasks.test_command(id).await?;
+    shell_path::load().await;
+    let tasks = tasks.clone();
+    let save = move |test: &tester::Test| {
+        // The task may have been deleted in the meantime.
+        if let Err(e) = tasks.set_test(id, test) {
+            eprintln!("tests of task {id}: {e:?}");
+        }
+    };
+    tester
+        .start(id, commands.test, &worktree, &commands.env, snapshot, save)
+        .await
+}
+
 #[tauri::command]
 async fn delete_task(
     tasks: State<'_, Tasks>,
     runner: State<'_, Runner>,
     terminals: State<'_, Terminals>,
+    tester: State<'_, Tester>,
     id: i64,
 ) -> Result<()> {
     terminals.close(id);
+    tester.forget(id).await;
     if runner.running() == Some(id) {
         runner.stop().await;
     }
@@ -341,7 +387,22 @@ pub fn run() {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
-            app.manage(tasks.map_err(|e| format!("{e:?}"))?);
+            let tasks = tasks.map_err(|e| format!("{e:?}"))?;
+            let tester = Tester::default();
+            let (all, tests) = (tasks.clone(), tester.clone());
+            tasks.after_turn(move |id| {
+                if !all.tests_after_turn(id) {
+                    return;
+                }
+                let (all, tests) = (all.clone(), tests.clone());
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = run_tests(&all, &tests, id).await {
+                        eprintln!("tests of task {id}: {e:?}");
+                    }
+                });
+            });
+            app.manage(tasks);
+            app.manage(tester);
             app.manage(Runner::default());
             app.manage(Terminals::default());
             Ok(())
@@ -373,6 +434,9 @@ pub fn run() {
             watch_run,
             run_task,
             stop_run,
+            watch_tests,
+            test_task,
+            stop_tests,
             open_terminal,
             write_terminal,
             resize_terminal,
@@ -384,6 +448,7 @@ pub fn run() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<Terminals>().close_all();
+                tauri::async_runtime::block_on(app.state::<Tester>().stop_all());
                 tauri::async_runtime::block_on(app.state::<Runner>().stop());
                 tauri::async_runtime::block_on(app.state::<Tasks>().stop_all());
             }

@@ -20,6 +20,8 @@ pub enum Error {
     NoRemote,
     /// The repository has no run command.
     NoRunCommand,
+    /// The repository has no test command.
+    NoTestCommand,
     /// The run command could not start. Holds the system's message.
     Run(String),
     /// A file of a task could not be read or saved. Holds its path and the reason.

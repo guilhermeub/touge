@@ -19,6 +19,10 @@ pub struct Commands {
     pub setup: String,
     /// Starts the app from a task's worktree, for the user to try it.
     pub run: String,
+    /// Checks a task's worktree. Succeeds only if the tests pass.
+    pub test: String,
+    /// Whether Touge runs `test` whenever an agent finishes its turn.
+    pub test_after_turn: bool,
     /// Given to the agent and to every command of the repository's tasks.
     pub env: BTreeMap<String, String>,
 }

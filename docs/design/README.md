@@ -22,12 +22,12 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 - **Task bar (40px):** the view switch (Review, Conversation, Files, Run), the branch and its target, the totals, and the task's actions.
 - **Review:** three columns. The changes by intent with the review's progress (260px), the diff of the chosen change with its reason, and the evidence for it (280px).
 - **Files:** the task's files as a tree (240px) and an editor for one of them.
-- **Bottom panel (168px):** two tabs, what the task's app prints and a terminal in the task's worktree.
+- **Bottom panel (168px):** four tabs: what the task's app prints, the task's tests, the agent's steps and a terminal in the task's worktree.
 - **Status bar (24px):** branch, agent, what the agent is doing, the cursor position and the code's language while a file is open, and the interface language.
 
 The sidebar, the changes, the evidence, the file tree and the bottom panel can be resized.
 
-Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Tests, Agent log and Problems tabs, and unified and split diffs.
+Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Problems tab, and unified and split diffs.
 
 ## Tokens
 

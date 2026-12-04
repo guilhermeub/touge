@@ -100,16 +100,7 @@ impl Runner {
         env: &BTreeMap<String, String>,
     ) -> Result<()> {
         self.stop().await;
-        let mut command = Command::from(commands::shell(&line, dir, env));
-        command
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        // Commands such as `pnpm dev` start the real app as a child. A group of
-        // its own lets `terminate` reach all of them.
-        #[cfg(unix)]
-        command.process_group(0);
-        let mut child = command.spawn().map_err(|e| Error::Run(e.to_string()))?;
+        let mut child = spawn(&line, dir, env)?;
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
 
@@ -216,8 +207,22 @@ impl Inner {
     }
 }
 
+/// Starts `line` in the user's shell, with its output piped.
+pub fn spawn(line: &str, dir: &Path, env: &BTreeMap<String, String>) -> Result<Child> {
+    let mut command = Command::from(commands::shell(line, dir, env));
+    command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    // Commands such as `pnpm dev` start the real app as a child. A group of
+    // its own lets `terminate` reach all of them.
+    #[cfg(unix)]
+    command.process_group(0);
+    command.spawn().map_err(|e| Error::Run(e.to_string()))
+}
+
 /// Stops the command and everything it started.
-async fn terminate(mut child: Child) {
+pub async fn terminate(mut child: Child) {
     #[cfg(unix)]
     if let Some(group) = child
         .id()
@@ -233,7 +238,7 @@ async fn terminate(mut child: Child) {
 
 /// A line as a terminal would end up showing it: without colors, and with only
 /// the last state of a progress bar.
-fn clean(line: &str) -> String {
+pub fn clean(line: &str) -> String {
     let shown = line
         .trim_end_matches('\r')
         .rsplit('\r')
