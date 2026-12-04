@@ -88,7 +88,11 @@ mod tests {
 
         let repo = Repo::open(&sub).unwrap();
 
-        assert_eq!(repo.path, dir.path().canonicalize().unwrap());
+        // Git answers `C:/...` on Windows, where canonicalize gives `\\?\C:\...`.
+        assert_eq!(
+            repo.path.canonicalize().unwrap(),
+            dir.path().canonicalize().unwrap()
+        );
         assert_eq!(repo.branch.as_deref(), Some("trunk"));
     }
 }

@@ -119,7 +119,7 @@ impl Tester {
         inner.show(task);
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn running(&self, task: i64) -> bool {
         self.lock()
             .runs

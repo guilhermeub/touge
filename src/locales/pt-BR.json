@@ -46,6 +46,14 @@
     "needsYou": "Precisa de você",
     "retry": "Tentar de novo"
   },
+  "about": {
+    "title": "Sobre o Touge",
+    "version": "Versão {{version}}",
+    "what": "Um ambiente desktop para trabalhar com agentes de código, feito em torno da revisão.",
+    "local": "Sem conta e sem telemetria. O Touge não procura atualizações e não envia nada a lugar nenhum: o seu código e as suas conversas ficam neste computador, e cada agente fala com o seu próprio serviço.",
+    "source": "Código aberto, sob a licença MIT. As novas versões e o código estão em:",
+    "close": "Fechar"
+  },
   "agents": {
     "open": "Agentes",
     "title": "Agentes",

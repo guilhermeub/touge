@@ -4,7 +4,7 @@
 
 Touge is a lightweight, open source desktop environment for working with AI coding agents. It is built around the part of the job that agents did not make faster: **reviewing what they wrote.**
 
-**Status:** pre-alpha. Nothing to install yet. This repository is being built in public from the first commit.
+**Status:** pre-alpha. Early builds for macOS, Windows and Linux are on the [releases page](https://github.com/guilhermeub/touge/releases); see [Installing](#installing). This repository is being built in public from the first commit.
 
 ## Why
 
@@ -65,6 +65,28 @@ Touge starts from that problem.
 - [x] **M17: Review.** Comments on lines that the task left alone and on whole files, and a review that reads the files again when the user comes back to it.
 - [x] **M18: Problems.** A check command of the repository, a type checker or a linter, whose output becomes a list of problems by file and line, shown in a tab and in the diff.
 - [x] **M19: Branches.** How each task's branch stands next to the branch it goes to, an update of a task that is behind, and the cleanup of delivered tasks.
+- [x] **M20: Release.** Checks on every pull request on macOS, Linux and Windows, installers built when a version tag is pushed, and the version in the app.
+
+## Installing
+
+Download the file for your system from the [releases page](https://github.com/guilhermeub/touge/releases):
+
+| System | File |
+|---|---|
+| macOS, Apple Silicon | `.dmg` ending in `aarch64` |
+| macOS, Intel | `.dmg` ending in `x64` |
+| Windows | `-setup.exe`, or the `.msi` |
+| Linux | `.AppImage`, or the `.deb` for Debian and Ubuntu |
+
+Touge also needs git, and [Node.js](https://nodejs.org) 22 or newer to download and run the agents. Pull requests need the [GitHub CLI](https://cli.github.com).
+
+**The builds are not signed.** Touge has no Apple or Microsoft certificate yet, so each system warns before it opens the app for the first time:
+
+- **macOS:** open Touge once, and close the warning. Then go to System Settings, Privacy & Security, and choose "Open Anyway" next to the line about Touge. If macOS says that the app is damaged, run `xattr -dr com.apple.quarantine /Applications/Touge.app` in a terminal.
+- **Windows:** in the SmartScreen warning, choose "More info" and then "Run anyway".
+- **Linux:** make the AppImage executable with `chmod +x`, or install the `.deb` with `sudo apt install ./<file>.deb`.
+
+Touge does not look for updates. To update it, download the new version and install it over the old one; [`CHANGELOG.md`](CHANGELOG.md) says what changed. "v" and the version, in the status bar, shows which one you have.
 
 ## Running from source
 

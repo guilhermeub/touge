@@ -124,6 +124,8 @@ pub mod tests {
     /// A repository with one commit.
     pub fn repo(dir: &Path) -> Repo {
         git(dir, &["init", "-b", "main"]).unwrap();
+        // Git for Windows turns line endings into CRLF on checkout by default.
+        git(dir, &["config", "core.autocrlf", "false"]).unwrap();
         std::fs::write(dir.join("a.txt"), "a\n").unwrap();
         git(dir, &["add", "."]).unwrap();
         let identity = ["-c", "user.name=t", "-c", "user.email=t@t"];
