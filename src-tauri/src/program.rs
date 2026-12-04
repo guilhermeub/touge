@@ -91,6 +91,12 @@ pub async fn kill_tree(id: u32) {
     let _ = tokio::process::Command::from(command).status().await;
 }
 
+/// A line for the system's shell, which is `cmd` on Windows.
+#[cfg(test)]
+pub fn line<'a>(unix: &'a str, windows: &'a str) -> &'a str {
+    if cfg!(windows) { windows } else { unix }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

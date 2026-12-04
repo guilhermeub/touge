@@ -113,6 +113,16 @@ impl Terminals {
         };
 
         let terminals = self.clone();
+        let ended = std::thread::spawn(move || {
+            let _ = child.wait();
+            let mut inner = terminals.lock();
+            let open = inner.terminals.get(&task).is_some_and(|open| open.id == id);
+            let closed = open.then(|| inner.terminals.remove(&task)).flatten();
+            drop(inner);
+            // Closes Touge's side of the terminal. On Windows the reading
+            // below ends only after this, not when the shell does.
+            drop(closed);
+        });
         std::thread::spawn(move || {
             let mut buffer = [0; 8192];
             let mut pending = Vec::new();
@@ -123,12 +133,7 @@ impl Terminals {
                     send(TerminalEvent::Output { text });
                 }
             }
-            let _ = child.wait();
-            let mut inner = terminals.lock();
-            if inner.terminals.get(&task).is_some_and(|open| open.id == id) {
-                inner.terminals.remove(&task);
-            }
-            drop(inner);
+            let _ = ended.join();
             send(TerminalEvent::Exited);
         });
         Ok(())
@@ -205,12 +210,13 @@ fn take_text(bytes: &mut Vec<u8>) -> String {
     text
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::Duration;
 
     use super::*;
+    use crate::program::line;
 
     const WAIT: Duration = Duration::from_secs(10);
 
@@ -218,7 +224,7 @@ mod tests {
         let (tx, rx) = channel();
         let env = BTreeMap::from([("NAME".to_owned(), "touge".to_owned())]);
         let send = move |event| drop(tx.send(event));
-        let command = CommandBuilder::new("/bin/sh");
+        let command = CommandBuilder::new(line("/bin/sh", "cmd.exe"));
         terminals
             .start(task, command, dir, &env, (80, 24), send)
             .unwrap();
@@ -250,18 +256,25 @@ mod tests {
         let terminals = Terminals::default();
         let events = sh(&terminals, 1, dir.path());
 
-        terminals
-            .write(1, "echo $NAME-$((40 + 2)) > made\n")
-            .unwrap();
-        terminals
-            .write(1, "printf 'did%s\\n' -é-; cat made\n")
-            .unwrap();
+        // What is typed comes back too, so each line differs from what it prints.
+        let typed = line(
+            "echo $NAME-$((40 + 2)) > made\n",
+            "echo %NAME%-42> made\r\n",
+        );
+        terminals.write(1, typed).unwrap();
+        let typed = line(
+            "printf 'did%s\\n' -é-; cat made\n",
+            "echo did%NAME:~0,0%-é-& type made\r\n",
+        );
+        terminals.write(1, typed).unwrap();
         let seen = wait_for(&events, String::new(), "did-é-");
         let seen = wait_for(&events, seen, "touge-42");
         assert!(dir.path().join("made").exists());
         terminals.resize(1, (120, 40)).unwrap();
-        terminals.write(1, "stty size\n").unwrap();
-        wait_for(&events, seen, "40 120");
+        if cfg!(unix) {
+            terminals.write(1, "stty size\n").unwrap();
+            wait_for(&events, seen, "40 120");
+        }
 
         terminals.close(1);
         wait_for_exit(&events);
@@ -278,9 +291,10 @@ mod tests {
         let other = sh(&terminals, 2, dir.path());
         wait_for_exit(&first);
 
-        terminals.write(1, "echo still-$((1 + 1))\n").unwrap();
+        let typed = line("echo still-$((1 + 1))\n", "echo still-%NAME:~0,0%2\r\n");
+        terminals.write(1, typed).unwrap();
         wait_for(&second, String::new(), "still-2");
-        terminals.write(1, "exit\n").unwrap();
+        terminals.write(1, line("exit\n", "exit\r\n")).unwrap();
         wait_for_exit(&second);
         assert_eq!(terminals.write(1, "x"), Err(Error::NoTerminal));
 

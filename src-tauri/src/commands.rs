@@ -75,7 +75,7 @@ fn tail(text: &str) -> String {
     text.chars().skip(skipped).collect()
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -84,16 +84,17 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let env = BTreeMap::from([("NAME".to_owned(), "touge".to_owned())]);
 
-        let (ok, output) = run(
+        let line = program::line(
             "echo $NAME > made; cat made; echo oops >&2",
-            dir.path(),
-            &env,
+            "echo %NAME%> made& type made& echo oops>&2",
         );
+        let (ok, output) = run(line, dir.path(), &env);
         assert!(ok);
-        assert_eq!(output, "touge\noops");
+        assert_eq!(output.replace("\r\n", "\n"), "touge\noops");
         assert!(dir.path().join("made").exists());
 
-        let (ok, output) = run("echo no; exit 3", dir.path(), &env);
+        let line = program::line("echo no; exit 3", "echo no& exit 3");
+        let (ok, output) = run(line, dir.path(), &env);
         assert_eq!((ok, output.as_str()), (false, "no"));
     }
 }

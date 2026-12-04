@@ -281,12 +281,18 @@ mod tests {
         assert_eq!(clean("plain"), "plain");
     }
 
-    #[cfg(unix)]
     #[tokio::test]
     async fn stops_what_the_command_started() {
         let dir = tempfile::tempdir().unwrap();
         let runner = Runner::default();
-        let line = "echo up; sleep 30 & echo $! > child; wait";
+        // The command starts another program and writes its id to a file.
+        let line = crate::program::line(
+            "echo up; sleep 30 & echo $! > child; wait",
+            "powershell -NoProfile -Command \"echo up; \
+             $p = Start-Process ping -ArgumentList '-n','30','127.0.0.1' \
+             -PassThru -NoNewWindow -RedirectStandardOutput ping.log; \
+             Set-Content child $p.Id; $p.WaitForExit()\"",
+        );
         runner
             .start(7, line.into(), dir.path(), &BTreeMap::new())
             .await
@@ -302,12 +308,21 @@ mod tests {
         let run = runner.lock().run.take().unwrap();
         assert_eq!((run.status, run.output.as_str()), (Status::Stopped, "up\n"));
         let pid = std::fs::read_to_string(&child).unwrap();
+        let pid = pid.trim();
+        #[cfg(unix)]
         let alive = || {
             let kill = std::process::Command::new("kill")
-                .args(["-0", pid.trim()])
+                .args(["-0", pid])
                 .stderr(Stdio::null())
                 .status();
             kill.unwrap().success()
+        };
+        #[cfg(windows)]
+        let alive = || {
+            let list = std::process::Command::new("tasklist")
+                .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+                .output();
+            String::from_utf8_lossy(&list.unwrap().stdout).contains(&format!("\"{pid}\""))
         };
         // The signal has been sent, and the system takes a moment to end the process.
         for _ in 0..100 {
@@ -319,12 +334,11 @@ mod tests {
         assert!(!alive());
     }
 
-    #[cfg(unix)]
     #[tokio::test]
     async fn tells_how_the_command_ended() {
         let dir = tempfile::tempdir().unwrap();
         let runner = Runner::default();
-        for (line, status) in [("true", Status::Ended), ("exit 1", Status::Failed)] {
+        for (line, status) in [("exit 0", Status::Ended), ("exit 1", Status::Failed)] {
             runner
                 .start(1, line.into(), dir.path(), &BTreeMap::new())
                 .await
