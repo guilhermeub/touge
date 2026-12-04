@@ -73,13 +73,34 @@
     "review": "finished",
     "summaryRunning_one": "{{count}} agent running",
     "summaryRunning_other": "{{count}} agents running",
-    "summaryNeedsYou_one": "{{count}} needs you",
-    "summaryNeedsYou_other": "{{count}} need you",
     "done": "done"
   },
   "tabs": {
     "label": "Open tasks",
     "close": "Close {{title}}"
+  },
+  "attention": {
+    "title": "Waiting for you",
+    "count_zero": "Nothing waits for you",
+    "count_one": "{{count}} waits for you",
+    "count_other": "{{count}} wait for you",
+    "empty": "Nothing waits for you. Touge tells you when an agent needs a permission, finishes or fails.",
+    "kind": {
+      "permission": "asks for a permission",
+      "stopped": "stopped",
+      "testsFailed": "the tests failed",
+      "review": "ready for review"
+    },
+    "notify": "Notify me when Touge is not in front",
+    "next": "Open the next task that waits for you",
+    "unseen": "(changed)"
+  },
+  "notice": {
+    "permission": "{{task}} needs a permission",
+    "ready": "{{task}} is ready for review",
+    "stopped": "{{task}} stopped",
+    "testsFailed": "{{task}}: the tests failed",
+    "open": "Click to open the task."
   },
   "chat": {
     "message": "Message to the agent",
@@ -303,6 +324,7 @@
     "unexpected": "Something went wrong.",
     "terminal": "The terminal did not work.",
     "noTerminal": "This task has no terminal open.",
-    "noTestCommand": "This repository has no test command. Set one in Commands."
+    "noTestCommand": "This repository has no test command. Set one in Commands.",
+    "notification": "The system refused the notification."
   }
 }

@@ -35,6 +35,8 @@ pub enum Error {
     Terminal(String),
     /// The task has no terminal open.
     NoTerminal,
+    /// The system refused a notification. Holds its message.
+    Notification(String),
     Config(String),
     Agent(String),
     UnsupportedAgent,

@@ -10,8 +10,9 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
-use crate::agent::events::Event;
+use crate::agent::events::{Choice, Event, Tool};
 use crate::agent::{Agent, Command};
+use crate::attention::{self, Kind, Notice};
 use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
@@ -19,7 +20,7 @@ use crate::repo::Repo;
 use crate::review::{self, Change, Comment, Review};
 use crate::ship::{self, Approval};
 use crate::store::Store;
-use crate::tester::Test;
+use crate::tester::{self, Test};
 use crate::worktree;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -40,6 +41,20 @@ pub struct Task {
     /// Which agent runs the task. Tasks from before there was a choice have none.
     #[serde(skip)]
     pub kind: Option<String>,
+    /// The permissions that the agent waits for, oldest first. Not stored:
+    /// filled in when the tasks are shown.
+    pub requests: Vec<Request>,
+    /// Whether Touge's last run of the task's tests failed. Filled in likewise.
+    pub tests_failed: bool,
+}
+
+/// A permission that an agent asked for and nobody answered yet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Request {
+    pub id: String,
+    /// What the agent wants to do.
+    pub tool: Tool,
+    pub options: Vec<Choice>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -72,13 +87,15 @@ struct Inner {
     open: Option<(i64, Channel<Vec<Value>>)>,
     /// Called with the task whenever an agent finishes its turn.
     after_turn: Option<Arc<dyn Fn(i64) + Send + Sync>>,
+    /// Tells the screen what is worth interrupting the user for.
+    notices: Option<Box<dyn Fn(Notice) + Send>>,
 }
 
 /// A task with a running agent.
 struct Live {
     agent: Agent,
     /// Permission requests without an answer.
-    waiting: HashSet<String>,
+    waiting: Vec<Request>,
     snapshots: Sender<Snapshot>,
     /// The agent finished its turn and is about to describe its changes. The
     /// task is saved as ready for review, so nothing is lost if Touge closes.
@@ -107,6 +124,7 @@ impl Tasks {
             list: None,
             open: None,
             after_turn: None,
+            notices: None,
         };
         for id in interrupted {
             inner.record(id, Event::Interrupted)?;
@@ -194,8 +212,21 @@ impl Tasks {
         self.lock().store.test(id)
     }
 
+    /// Keeps the result of the task's tests and shows it with the task.
     pub fn set_test(&self, id: i64, test: &Test) -> Result<()> {
-        self.lock().store.set_test(id, test)
+        let inner = self.lock();
+        inner.store.set_test(id, test)?;
+        inner.show_list()
+    }
+
+    /// Sends what is worth interrupting the user for, from now on.
+    pub fn watch_notices(&self, notices: impl Fn(Notice) + Send + 'static) {
+        self.lock().notices = Some(Box::new(notices));
+    }
+
+    /// Tells the screen about a task, if the task still exists.
+    pub fn notify(&self, id: i64, kind: Kind) {
+        self.lock().notify(id, kind, None);
     }
 
     /// Calls `hook` with the task whenever an agent finishes its turn.
@@ -314,7 +345,7 @@ impl Tasks {
                 Ok(agent) => {
                     let live = Live {
                         agent,
-                        waiting: HashSet::new(),
+                        waiting: Vec::new(),
                         snapshots,
                         summarizing: false,
                         summarized: Vec::new(),
@@ -567,10 +598,15 @@ impl Inner {
         if let (Some(list), Some(repo)) = (&self.list, &self.repo) {
             let mut tasks = self.store.tasks(&repo.path)?;
             for task in &mut tasks {
-                if self.live.get(&task.id).is_some_and(|live| live.summarizing) {
-                    task.status = Status::Running;
-                    task.activity = None;
+                if let Some(live) = self.live.get(&task.id) {
+                    task.requests = live.waiting.clone();
+                    if live.summarizing {
+                        task.status = Status::Running;
+                        task.activity = None;
+                    }
                 }
+                let test = self.store.test(task.id)?;
+                task.tests_failed = test.is_some_and(|test| test.status == tester::Status::Failed);
             }
             // Fails only when the window is gone.
             let _ = list.send(tasks);
@@ -614,15 +650,38 @@ impl Inner {
 
         let before = self.store.task(id)?;
         let mut task = before.clone();
-        let summarized = matches!(event, Event::Summary { .. });
+        // These change what the list shows without changing the stored task.
+        let shown = matches!(
+            event,
+            Event::Summary { .. }
+                | Event::Permission { .. }
+                | Event::Answered { .. }
+                | Event::Cancelled
+        );
+        let notice = attention::kind(before.status, &event);
         self.apply(&mut task, event);
         if task != before {
             self.store.update_task(&task)?;
         }
-        if task != before || summarized {
+        if task != before || shown {
             self.show_list()?;
         }
+        if let Some((kind, detail)) = notice {
+            self.notify(id, kind, detail);
+        }
         Ok(())
+    }
+
+    fn notify(&self, id: i64, kind: Kind, detail: Option<String>) {
+        if let (Some(notices), Ok(task)) = (&self.notices, self.store.task(id)) {
+            let (task, title) = (id, task.title);
+            notices(Notice {
+                task,
+                title,
+                kind,
+                detail,
+            });
+        }
     }
 
     /// Updates the task's state after `event`.
@@ -643,16 +702,16 @@ impl Inner {
             }
             Event::Text { .. } | Event::Plan { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
-            Event::Permission { id, tool, .. } => {
+            Event::Permission { id, tool, options } => {
                 task.status = Status::Approval;
-                task.activity = tool.title.or(task.activity.take());
+                task.activity = tool.title.clone().or(task.activity.take());
                 if let Some(live) = self.live.get_mut(&task.id) {
-                    live.waiting.insert(id);
+                    live.waiting.push(Request { id, tool, options });
                 }
             }
             Event::Answered { id } => {
                 if let Some(live) = self.live.get_mut(&task.id) {
-                    live.waiting.remove(&id);
+                    live.waiting.retain(|request| request.id != id);
                     if live.waiting.is_empty() {
                         task.status = Status::Running;
                     }

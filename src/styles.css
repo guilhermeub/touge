@@ -346,6 +346,78 @@ dialog.palette input[type="text"] {
   white-space: nowrap;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button.attention {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+button.attention:hover {
+  background: var(--hover);
+}
+
+button.attention.waiting {
+  color: var(--attention);
+  font-weight: 600;
+}
+
+dialog.attention-list {
+  width: min(460px, 90vw);
+  max-height: min(560px, 80vh);
+  margin: 44px 8px 0 auto;
+  padding: 12px;
+  gap: 10px;
+  align-items: stretch;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 50%);
+}
+
+dialog.attention-list::backdrop {
+  background: none;
+}
+
+.attention-items {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attention-items section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.attention-items button.row {
+  width: 100%;
+}
+
+.attention-items .permission small,
+.attention-items .stopped small,
+.attention-items .testsFailed small {
+  color: var(--attention);
+}
+
+.row.unseen .name,
+.tab button.unseen {
+  color: var(--bright);
+  font-weight: 600;
+}
+
 .summary b {
   color: var(--attention);
   font-weight: 600;

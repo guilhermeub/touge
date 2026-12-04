@@ -88,6 +88,18 @@ export interface Task {
   /** What the agent is doing, in its own words. */
   activity: string | null;
   agent: string | null;
+  /** The permissions that the agent waits for, oldest first. */
+  requests: Request[];
+  /** Whether Touge's last run of the task's tests failed. */
+  tests_failed: boolean;
+}
+
+/** A permission that an agent asked for and nobody answered yet. */
+export interface Request {
+  id: string;
+  /** What the agent wants to do. */
+  tool: Tool;
+  options: Choice[];
 }
 
 /** Removed lines have no new number, and added lines have no old one. */
@@ -307,3 +319,21 @@ export const watchTests = (id: number, onUpdate: (update: TestUpdate) => void) =
 export const testTask = (id: number) => invoke<void>("test_task", { id });
 
 export const stopTests = (id: number) => invoke<void>("stop_tests", { id });
+
+/** Something worth interrupting the user for. `open` is a click on a task's notification. */
+export interface Notice {
+  task: number;
+  /** The task's title. */
+  title: string;
+  kind: "permission" | "ready" | "stopped" | "testsFailed" | "open";
+  /** The agent's own words for what it wants to do, with `permission`. */
+  detail: string | null;
+}
+
+/** Sends what is worth interrupting the user for, from now on. */
+export const watchNotices = (onNotice: (notice: Notice) => void) =>
+  invoke<void>("watch_notices", { notices: new Channel(onNotice) });
+
+/** Shows a system notification about a task, unless the user is looking at Touge. */
+export const notify = (task: number, title: string, body: string) =>
+  invoke<boolean>("notify", { task, title, body });

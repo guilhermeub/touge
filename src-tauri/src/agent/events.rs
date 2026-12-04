@@ -123,6 +123,20 @@ pub struct Tool {
     content: Option<Vec<ToolCallContent>>,
 }
 
+#[cfg(test)]
+impl Tool {
+    pub fn titled(id: &str, title: &str) -> Self {
+        Self {
+            id: id.into(),
+            title: Some(title.into()),
+            status: None,
+            paths: None,
+            input: None,
+            content: None,
+        }
+    }
+}
+
 impl From<ToolCallUpdate> for Tool {
     fn from(update: ToolCallUpdate) -> Self {
         let fields = update.fields;
