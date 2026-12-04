@@ -36,6 +36,9 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const [search, setSearch] = useState<HTMLElement | null>(null);
   const [sidebar, showSidebar] = useStored("touge.sidebar", true);
   const [panel, setPanel] = useStored<Panel>("touge.sidebar.panel", "tasks");
+  const [unsaved, setUnsaved] = useState<number>();
+  /** The task whose files were last changed from the sidebar, and how many times that happened. */
+  const [changed, setChanged] = useState({ task: 0, times: 0 });
   /** Counts the times that the user asked to search. */
   const [asked, setAsked] = useState(0);
   // A stored tab may be of a task that was deleted since.
@@ -124,12 +127,26 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
             onNew={() => setFront(null)}
             filesRef={setFiles}
             searchRef={setSearch}
+            unsaved={unsaved}
+            onChanged={(task) => setChanged({ task, times: changed.times + 1 })}
           />
         )}
         <div className="main">
           <TaskTabs tasks={tabs} unseen={attention.unseen} selected={selected} onSelect={setFront} onClose={close} />
           <RunProvider>
-            {task ? <TaskScreen key={task.id} task={task} sidebar={files} search={{ slot: search, asked }} status={status} /> : <NewTask onCreated={select} />}
+            {task ? (
+              <TaskScreen
+                key={task.id}
+                task={task}
+                sidebar={files}
+                search={{ slot: search, asked }}
+                status={status}
+                changed={changed.task === task.id ? changed.times : 0}
+                onUnsaved={(dirty) => setUnsaved(dirty ? task.id : undefined)}
+              />
+            ) : (
+              <NewTask onCreated={select} />
+            )}
           </RunProvider>
         </div>
       </div>

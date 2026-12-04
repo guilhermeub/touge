@@ -25,12 +25,18 @@ interface Props {
   search: { slot: HTMLElement | null; asked: number };
   /** Where the status bar shows what the view adds to it. */
   status: HTMLElement | null;
+  /** Grows when the task's files were changed from outside this screen. */
+  changed: number;
+  /** Told whether the editor has changes that are not saved. */
+  onUnsaved: (unsaved: boolean) => void;
 }
 
 /** Shows one task. Needs a `key`, because it loads the task only once. */
-export default function TaskScreen({ task, sidebar, search, status }: Props) {
+export default function TaskScreen({ task, sidebar, search, status, changed: touched, onUnsaved }: Props) {
   const [items, show] = useReducer(addEvents, []);
-  const [view, setView] = useState<View>(task.status === "review" ? "review" : "conversation");
+  const [chosen, setView] = useState<View>(task.status === "review" ? "review" : "conversation");
+  // Without its folder, a task has only its conversation.
+  const view = task.gone ? "conversation" : chosen;
   const review = useReview(task, items);
   const editor = useEditor(task, review.refresh);
   const opened = useRef(false);
@@ -39,6 +45,14 @@ export default function TaskScreen({ task, sidebar, search, status }: Props) {
     if (opened.current && view === "review") review.refresh();
     opened.current = true;
   }, [view]);
+  useEffect(() => {
+    if (touched > 0) review.refresh();
+  }, [touched]);
+  const { dirty } = editor;
+  useEffect(() => {
+    onUnsaved(dirty);
+    return () => onUnsaved(false);
+  }, [dirty]);
   const { id } = task;
   const changed = [...new Set(review.hunks.map(({ file }) => file))];
   // The files are others after each turn and each save, and so is the snapshot.

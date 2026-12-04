@@ -25,6 +25,7 @@
     "stopCheck": "Parar a verificação",
     "toggleSidebar": "Mostrar ou esconder a barra lateral",
     "search": "Buscar nos arquivos da tarefa",
+    "branches": "Mostrar as branches",
     "unified": "Diff: uma coluna",
     "split": "Diff: lado a lado",
     "discard": "Descartar esta mudança"
@@ -84,6 +85,34 @@
   "tabs": {
     "label": "Tarefas abertas",
     "close": "Fechar {{title}}"
+  },
+  "branches": {
+    "label": "Branches",
+    "target": "As tarefas aprovadas vão para",
+    "detached": "O repositório não está em nenhuma branch, então as tarefas não têm para onde ir.",
+    "empty": "Nenhuma tarefa tem branch aqui.",
+    "open": "Em andamento",
+    "delivered": "Entregues",
+    "behind_one": "{{count}} commit atrás",
+    "behind_other": "{{count}} commits atrás",
+    "ahead_one": "{{count}} commit à frente",
+    "ahead_other": "{{count}} commits à frente",
+    "uncommitted": "trabalho sem commit",
+    "same": "nada de novo",
+    "pullRequest": "pull request",
+    "conflicts_one": "Conflito em {{count}} arquivo. Abra a tarefa e aprove para pedir ao agente que resolva.",
+    "conflicts_other": "Conflito em {{count}} arquivos. Abra a tarefa e aprove para pedir ao agente que resolva.",
+    "update": "Atualizar com {{target}}",
+    "unsaved": "Salve antes o arquivo aberto no editor.",
+    "clean": "Apagar pasta e branch",
+    "copy": "Copiar o nome da branch",
+    "reveal": "Mostrar a pasta",
+    "cleanTitle": "Apagar a pasta e a branch desta tarefa?",
+    "cleanWarning": "A tarefa foi entregue, então o trabalho está na branch do repositório ou no pull request. A pasta, a branch local e o histórico das mudanças são apagados. A conversa fica. Isso não pode ser desfeito.",
+    "cleanUncommitted": "A pasta tem mudanças feitas depois da entrega. Elas serão perdidas.",
+    "cleanCancel": "Manter",
+    "cleanConfirm": "Apagar",
+    "gone": "A pasta e a branch desta tarefa foram apagadas depois da entrega. A conversa fica para consulta."
   },
   "attention": {
     "title": "Esperando você",
@@ -286,12 +315,14 @@
       "edits": "Mostrando suas edições entre duas rodadas.",
       "earlier": "Mostrando o que mudou antes da primeira rodada.",
       "since": "Mostrando o que mudou desde o seu último pedido.",
-      "undo": "Mostrando o que você desfez."
+      "undo": "Mostrando o que você desfez.",
+      "update": "Mostrando o que veio da branch do repositório."
     },
     "wholeOnly": "Marcar como revisada e aprovar valem para a tarefa inteira.",
     "whole": "Ver a tarefa inteira",
     "nothing": "Nada mudou aqui.",
     "undo": "Você desfez mudanças",
+    "update": "Atualizada com {{branch}}",
     "undoAction": "Desfazer"
   },
   "undo": {

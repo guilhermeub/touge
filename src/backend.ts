@@ -96,6 +96,8 @@ export interface Task {
   requests: Request[];
   /** Whether Touge's last run of the task's tests failed. */
   tests_failed: boolean;
+  /** Whether the task's folder and branch were deleted after it was delivered. Only its conversation is left. */
+  gone: boolean;
 }
 
 /** A permission that an agent asked for and nobody answered yet. */
@@ -251,9 +253,12 @@ export const reviewTask = (id: number, range?: Range) => invoke<Review>("review_
 
 /** A stretch of a task's history: a turn of the agent, or what changed outside of one. */
 export interface Stretch extends Range {
-  /** `edits` is between turns: mostly the user's own edits. `earlier` is before the first turn that Touge knows. `undo` is the user taking changes back. */
-  kind: "turn" | "edits" | "earlier" | "undo";
-  /** What the agent was asked, in a turn. */
+  /**
+   * `edits` is between turns: mostly the user's own edits. `earlier` is before the first turn that Touge knows.
+   * `undo` is the user taking changes back. `update` is what came from the repository's branch.
+   */
+  kind: "turn" | "edits" | "earlier" | "undo" | "update";
+  /** What the agent was asked, in a turn. The branch that was brought into the task, in an update. */
   prompt: string | null;
   files: number;
   added: number;
@@ -452,6 +457,41 @@ export const watchChecks = (id: number, onUpdate: (update: TestUpdate) => void) 
 export const checkTask = (id: number) => invoke<void>("check_task", { id });
 
 export const stopChecks = (id: number) => invoke<void>("stop_checks", { id });
+
+/** A task's branch and folder, compared with the repository's current branch. */
+export interface Branch {
+  task: number;
+  /** Absent once the folder was deleted, and then the rest says nothing. */
+  folder: string | null;
+  /** Commits of the task that the current branch does not have. */
+  ahead: number;
+  /** Commits of the current branch that the task does not have. */
+  behind: number;
+  /** Whether the folder has changes that are in no commit. A task's work is committed only when it is delivered. */
+  uncommitted: boolean;
+  /** The files that cannot be merged without help. */
+  conflicts: string[];
+  pullRequest: boolean;
+  /** Bytes that the folder takes. Only for a delivered task. */
+  size: number | null;
+}
+
+export interface Branches {
+  /** The repository's current branch, where an approved task goes. Absent when HEAD is detached. */
+  target: string | null;
+  branches: Branch[];
+}
+
+export const listBranches = () => invoke<Branches>("list_branches");
+
+/** Brings the repository's current branch into a task. Fails with `conflicts` if that needs help. */
+export const updateTask = (id: number) => invoke<void>("update_task", { id });
+
+/** Deletes the folder and the branch of a delivered task, and keeps its conversation. */
+export const cleanTask = (id: number) => invoke<void>("clean_task", { id });
+
+/** Shows a task's folder in the system's file manager. */
+export const revealTask = (id: number) => invoke<void>("reveal_task", { id });
 
 /** Something worth interrupting the user for. `open` is a click on a task's notification. */
 export interface Notice {

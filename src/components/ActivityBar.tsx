@@ -1,4 +1,4 @@
-import { FolderOpen, ListTodo, Search } from "lucide-react";
+import { FolderOpen, GitBranch, ListTodo, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type Command, useCommands } from "../commands";
 import Agents from "./Agents";
@@ -19,6 +19,7 @@ export default function ActivityBar({ sidebar, onOpen }: Props) {
     ? [
         { id: "sidebar", label: t("palette.toggleSidebar"), shortcut: "mod+b", run: sidebar.onToggle },
         { id: "search", label: t("palette.search"), shortcut: "mod+shift+f", run: () => sidebar.onShow("search") },
+        { id: "branches", label: t("palette.branches"), run: () => sidebar.onShow("branches") },
       ]
     : [];
   useCommands([...commands, { id: "open", label: t("repository.open"), run: onOpen }]);
@@ -37,6 +38,7 @@ export default function ActivityBar({ sidebar, onOpen }: Props) {
     <nav className="activity" aria-label={t("shell.activity")}>
       {sidebar && button("tasks", t("tasks.label"), ListTodo)}
       {sidebar && button("search", t("search.label"), Search)}
+      {sidebar && button("branches", t("branches.label"), GitBranch)}
       <div className="spacer" />
       <Agents />
       {sidebar && <RepositoryCommands />}
