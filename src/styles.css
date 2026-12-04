@@ -1888,16 +1888,17 @@ dialog.agents {
   min-width: 0;
 }
 
+/* Hidden, not gone: a button that appears under the pointer as it is pressed gets no click. */
 .tree .file button.icon {
-  display: none;
-  width: 22px;
+  width: 20px;
   height: 22px;
   border-radius: 4px;
+  opacity: 0;
 }
 
 .tree .file:hover button.icon,
 .tree .file:focus-within button.icon {
-  display: grid;
+  opacity: 1;
 }
 
 dialog form {
