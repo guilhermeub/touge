@@ -46,6 +46,13 @@
     "needsYou": "Needs you",
     "retry": "Try again"
   },
+  "tools": {
+    "git": "Touge could not find git, which every task needs for its branch and its folder. Install it from",
+    "gitFrom": "https://git-scm.com",
+    "node": "Touge could not find Node.js, which downloads and starts the agents. Install version 22 or newer from",
+    "nodeFrom": "https://nodejs.org",
+    "after": "Touge looks again when you come back to this window. If the program is installed, start Touge from a terminal, or add the program's folder to the PATH of your login shell."
+  },
   "about": {
     "title": "About Touge",
     "version": "Version {{version}}",
@@ -465,6 +472,8 @@
     "sidebar": "Resize the sidebar"
   },
   "errors": {
+    "gitMissing": "Touge could not find git. Install it from https://git-scm.com.",
+    "nodeMissing": "This agent starts with npx, and Touge could not find Node.js. Install version 22 or newer from https://nodejs.org.",
     "notARepository": "That folder is not a git repository. Choose another one.",
     "git": "Git reported a problem.",
     "conflicts": "The task and your branch changed the same parts of these files:",

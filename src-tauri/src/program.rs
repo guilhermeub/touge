@@ -52,6 +52,13 @@ pub fn resolve(name: &str) -> Option<PathBuf> {
     find(name, &path, &extensions())
 }
 
+/// The programs that Touge cannot work without and did not find: `git`, and
+/// `node` for the agents that start with npx.
+pub fn missing() -> Vec<&'static str> {
+    let found = |name: &&str| resolve(name).is_none();
+    ["git", "node"].into_iter().filter(found).collect()
+}
+
 fn extensions() -> Vec<String> {
     if cfg!(not(windows)) {
         return Vec::new();

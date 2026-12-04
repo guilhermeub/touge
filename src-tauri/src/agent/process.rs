@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::io::ErrorKind;
 use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
@@ -52,9 +53,10 @@ impl AgentProcess {
         #[cfg(unix)]
         command.process_group(0);
 
-        let mut child = command
-            .spawn()
-            .map_err(|e| Error::Agent(format!("{}: {e}", config.command)))?;
+        let mut child = command.spawn().map_err(|e| match e.kind() {
+            ErrorKind::NotFound if config.command == "npx" => Error::NodeMissing,
+            _ => Error::Agent(format!("{}: {e}", config.command)),
+        })?;
         let stdin = child.stdin.take().expect("stdin is piped");
         let stdout = child.stdout.take().expect("stdout is piped");
         let mut lines = BufReader::new(child.stderr.take().expect("stderr is piped")).lines();

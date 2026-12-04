@@ -2312,3 +2312,15 @@ dialog.undo .files {
 .statusbar .version:hover {
   color: var(--text);
 }
+
+.notice.missing {
+  color: var(--attention);
+}
+
+.notice.missing p {
+  margin: 2px 0;
+}
+
+.notice.missing .muted {
+  color: var(--muted);
+}

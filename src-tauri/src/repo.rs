@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -54,7 +55,10 @@ fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Output> {
         .envs(shell_path::loaded().map(|path| ("PATH", path)))
         .envs(env.iter().copied())
         .output()
-        .map_err(|e| Error::Git(e.to_string()))
+        .map_err(|e| match e.kind() {
+            ErrorKind::NotFound => Error::GitMissing,
+            _ => Error::Git(e.to_string()),
+        })
 }
 
 /// Runs git with extra environment variables.

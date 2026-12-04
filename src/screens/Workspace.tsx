@@ -10,6 +10,7 @@ import Sidebar, { type Panel } from "../components/Sidebar";
 import StatusBar from "../components/StatusBar";
 import { inGroup, useDoing } from "../components/TaskList";
 import TaskTabs from "../components/TaskTabs";
+import MissingTools from "../components/MissingTools";
 import TitleBar from "../components/TitleBar";
 import { RunProvider } from "../run";
 import { useStored } from "../stored";
@@ -107,6 +108,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
           onOpen={select}
         />
       </TitleBar>
+      <MissingTools />
       {problem !== undefined && (
         <div className="notice">
           <ErrorMessage error={problem} />

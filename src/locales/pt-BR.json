@@ -46,6 +46,13 @@
     "needsYou": "Precisa de você",
     "retry": "Tentar de novo"
   },
+  "tools": {
+    "git": "O Touge não encontrou o git, que cada tarefa usa para a sua branch e a sua pasta. Instale a partir de",
+    "gitFrom": "https://git-scm.com",
+    "node": "O Touge não encontrou o Node.js, que baixa e inicia os agentes. Instale a versão 22 ou mais nova a partir de",
+    "nodeFrom": "https://nodejs.org",
+    "after": "O Touge procura de novo quando você volta a esta janela. Se o programa está instalado, inicie o Touge por um terminal, ou adicione a pasta do programa ao PATH do seu shell de login."
+  },
   "about": {
     "title": "Sobre o Touge",
     "version": "Versão {{version}}",
@@ -465,6 +472,8 @@
     "sidebar": "Redimensionar a barra lateral"
   },
   "errors": {
+    "gitMissing": "O Touge não encontrou o git. Instale a partir de https://git-scm.com.",
+    "nodeMissing": "Este agente é iniciado com o npx, e o Touge não encontrou o Node.js. Instale a versão 22 ou mais nova a partir de https://nodejs.org.",
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
     "git": "O git informou um problema.",
     "conflicts": "A tarefa e a sua branch mudaram os mesmos trechos destes arquivos:",

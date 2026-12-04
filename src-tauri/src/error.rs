@@ -7,6 +7,10 @@ use serde::Serialize;
 #[serde(tag = "code", content = "detail", rename_all = "camelCase")]
 pub enum Error {
     NotARepository,
+    /// Git is not installed, or not where Touge looks for programs.
+    GitMissing,
+    /// Node.js is not installed. The agents of the registry start with npx.
+    NodeMissing,
     Git(String),
     /// The task and the branch it goes to changed the same lines. Holds the files.
     Conflicts(String),
