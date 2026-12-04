@@ -1,0 +1,59 @@
+import { useTranslation } from "react-i18next";
+import { type Change, count } from "../review";
+import Splitter, { usePanel } from "./Splitter";
+import Totals from "./Totals";
+
+interface Props {
+  changes: Change[];
+  /** Whether the agent described the changes, which then come riskiest first. */
+  byIntent: boolean;
+  shown?: Change;
+  isReviewed: (change: Change) => boolean;
+  onSelect: (id: string) => void;
+}
+
+/** The task's changes to pick from, and how many of them are reviewed. */
+export default function ChangeList({ changes, byIntent, shown, isReviewed, onSelect }: Props) {
+  const { t } = useTranslation();
+  const heading = t(byIntent ? "review.byIntent" : "review.byStep");
+  const done = changes.filter(isReviewed).length;
+  const panel = usePanel("changes", 260, 180, 480);
+
+  return (
+    <>
+      <section className="change-list" style={{ width: panel.size }} aria-label={heading}>
+        <div className="panel-head" title={byIntent ? t("review.byRisk") : undefined}>
+          <h2>{heading}</h2>
+          <span>{t("review.progress", { done, total: changes.length })}</span>
+        </div>
+        <progress value={done} max={changes.length} aria-label={t("review.progress", { done, total: changes.length })} />
+        {changes.map((change) => {
+          const { files } = count(change.hunks);
+          const reviewed = isReviewed(change);
+          return (
+            <button
+              key={change.id}
+              type="button"
+              className={reviewed ? "change reviewed" : "change"}
+              aria-current={change === shown}
+              onClick={() => onSelect(change.id)}
+            >
+              <span className="change-top">
+                {reviewed ? (
+                  <b className="reviewed">{t("review.reviewed")}</b>
+                ) : (
+                  change.risk && <b className={change.risk}>{t(`review.risk.${change.risk}`)}</b>
+                )}
+                <span className="spacer" />
+                <Totals hunks={change.hunks} />
+              </span>
+              <span className="title">{change.title ?? t("review.other")}</span>
+              <code>{files === 1 ? change.hunks[0].file : t("review.files", { count: files })}</code>
+            </button>
+          );
+        })}
+      </section>
+      <Splitter label={t("resize.changes")} panel={panel} grows="right" />
+    </>
+  );
+}

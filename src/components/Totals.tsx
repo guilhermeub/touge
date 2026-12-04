@@ -6,7 +6,9 @@ export default function Totals({ hunks }: { hunks: Hunk[] }) {
   const { added, removed } = count(hunks);
   return (
     <span className="totals">
-      <span className="added">+{added}</span> <span className="removed">−{removed}</span>
+      {added > 0 && <span className="added">+{added}</span>}
+      {added > 0 && removed > 0 && " "}
+      {removed > 0 && <span className="removed">−{removed}</span>}
     </span>
   );
 }

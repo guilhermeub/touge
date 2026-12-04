@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import DeleteTask from "./DeleteTask";
 
-export const views = ["review", "conversation", "run"] as const;
+export const views = ["review", "conversation", "files", "run"] as const;
 export type View = (typeof views)[number];
 
 interface Props {
@@ -16,19 +16,12 @@ interface Props {
   actions?: ReactNode;
 }
 
-export default function TaskHeader({ task, view, onView, children, actions }: Props) {
+/** The bar above a task: which view of it is shown, its branch and what can be done with it. */
+export default function TaskBar({ task, view, onView, children, actions }: Props) {
   const { t } = useTranslation();
 
   return (
-    <header className="task-header">
-      <div>
-        <h1>{task.title}</h1>
-        <div className="muted facts">
-          {task.agent && <span>{task.agent}</span>}
-          <code>{task.branch}</code>
-          {children}
-        </div>
-      </div>
+    <header className="taskbar">
       <div className="views">
         {views.map((name) => (
           <button key={name} type="button" aria-pressed={name === view} onClick={() => onView(name)}>
@@ -36,6 +29,9 @@ export default function TaskHeader({ task, view, onView, children, actions }: Pr
           </button>
         ))}
       </div>
+      <code className="muted">{task.branch}</code>
+      {children}
+      <div className="spacer" />
       <DeleteTask task={task} />
       {actions}
     </header>

@@ -3,6 +3,13 @@
   "welcome": {
     "tagline": "Review what your coding agents wrote."
   },
+  "titlebar": {
+    "search": "Search tasks, files and commands"
+  },
+  "shell": {
+    "activity": "Activity bar",
+    "status": "Status bar"
+  },
   "repository": {
     "open": "Open repository"
   },
@@ -28,6 +35,7 @@
   "tasks": {
     "label": "Tasks",
     "new": "New task",
+    "newShort": "New",
     "question": "What should the agent do?",
     "describe": "Describe the task",
     "start": "Start task",
@@ -46,6 +54,10 @@
     "summaryNeedsYou_one": "{{count}} needs you",
     "summaryNeedsYou_other": "{{count}} need you",
     "done": "done"
+  },
+  "tabs": {
+    "label": "Open tasks",
+    "close": "Close {{title}}"
   },
   "chat": {
     "message": "Message to the agent",
@@ -72,7 +84,12 @@
   "views": {
     "review": "Review",
     "conversation": "Conversation",
+    "files": "Files",
     "run": "Run"
+  },
+  "files": {
+    "changed": "Changed files",
+    "hint": "Choose a file to see its changes in the review."
   },
   "review": {
     "byStep": "Changes by step",
@@ -102,11 +119,12 @@
     "byRisk": "ordered by the agent's view of their risk",
     "risk": {
       "high": "High risk",
-      "medium": "Medium",
-      "low": "Low"
+      "medium": "Medium risk",
+      "low": "Low risk"
     },
-    "why": "Why: {{reason}}",
-    "delivered": "Everything in this task has been delivered."
+    "why": "Why",
+    "delivered": "Everything in this task has been delivered.",
+    "you": "You"
   },
   "evidence": {
     "title": "Evidence",
@@ -175,6 +193,17 @@
       "failed": "Failed",
       "stopped": "Stopped"
     }
+  },
+  "panel": {
+    "output": "Output",
+    "hide": "Hide the panel",
+    "show": "Show the panel"
+  },
+  "resize": {
+    "tasks": "Resize the tasks",
+    "changes": "Resize the changes",
+    "evidence": "Resize the evidence",
+    "panel": "Resize the panel"
   },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",

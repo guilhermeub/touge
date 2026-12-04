@@ -14,6 +14,13 @@ export const inGroup = (tasks: Task[], group: (typeof groups)[number]["name"]) =
   return tasks.filter(({ status }) => (statuses as readonly string[]).includes(status));
 };
 
+/** What the task is doing. The activity is the agent's own text, so it is not translated. */
+export function useDoing() {
+  const { t } = useTranslation();
+  return ({ status, activity }: Task) =>
+    status === "running" || status === "approval" ? (activity ?? t("tasks.working")) : t(`tasks.${status}`);
+}
+
 interface Props {
   tasks: Task[];
   selected?: number;
@@ -22,12 +29,7 @@ interface Props {
 
 export default function TaskList({ tasks, selected, onSelect }: Props) {
   const { t } = useTranslation();
-
-  function detail({ agent, status, activity }: Task) {
-    // The activity is the agent's own text, so it is not translated.
-    const doing = status === "running" || status === "approval" ? (activity ?? t("tasks.working")) : t(`tasks.${status}`);
-    return [agent, doing].filter(Boolean).join(" · ");
-  }
+  const doing = useDoing();
 
   return (
     <nav className="tasks" aria-label={t("tasks.label")}>
@@ -36,18 +38,20 @@ export default function TaskList({ tasks, selected, onSelect }: Props) {
         if (members.length === 0) return null;
         return (
           <section key={name} className={name}>
-            <h2>
-              {t(`tasks.groups.${name}`)} · {members.length}
-            </h2>
+            <h3>
+              {t(`tasks.groups.${name}`)} <span>{members.length}</span>
+            </h3>
             {members.map((task) => (
               <button
                 key={task.id}
                 type="button"
+                className="row"
                 aria-current={task.id === selected}
                 onClick={() => onSelect(task.id)}
               >
-                <span>{task.title}</span>
-                <small>{detail(task)}</small>
+                <span className="mark" aria-hidden="true" />
+                <span className="name">{task.title}</span>
+                <small>{doing(task)}</small>
               </button>
             ))}
           </section>

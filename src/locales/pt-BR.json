@@ -3,6 +3,13 @@
   "welcome": {
     "tagline": "Revise o que seus agentes de código escreveram."
   },
+  "titlebar": {
+    "search": "Buscar tarefas, arquivos e comandos"
+  },
+  "shell": {
+    "activity": "Barra de atividades",
+    "status": "Barra de status"
+  },
   "repository": {
     "open": "Abrir repositório"
   },
@@ -28,6 +35,7 @@
   "tasks": {
     "label": "Tarefas",
     "new": "Nova tarefa",
+    "newShort": "Nova",
     "question": "O que o agente deve fazer?",
     "describe": "Descreva a tarefa",
     "start": "Iniciar tarefa",
@@ -46,6 +54,10 @@
     "summaryNeedsYou_one": "{{count}} precisa de você",
     "summaryNeedsYou_other": "{{count}} precisam de você",
     "done": "concluída"
+  },
+  "tabs": {
+    "label": "Tarefas abertas",
+    "close": "Fechar {{title}}"
   },
   "chat": {
     "message": "Mensagem para o agente",
@@ -72,7 +84,12 @@
   "views": {
     "review": "Revisão",
     "conversation": "Conversa",
+    "files": "Arquivos",
     "run": "Execução"
+  },
+  "files": {
+    "changed": "Arquivos alterados",
+    "hint": "Escolha um arquivo para ver as mudanças dele na revisão."
   },
   "review": {
     "byStep": "Mudanças por passo",
@@ -102,11 +119,12 @@
     "byRisk": "em ordem de risco, segundo o agente",
     "risk": {
       "high": "Risco alto",
-      "medium": "Médio",
-      "low": "Baixo"
+      "medium": "Risco médio",
+      "low": "Risco baixo"
     },
-    "why": "Por quê: {{reason}}",
-    "delivered": "Tudo nesta tarefa já foi entregue."
+    "why": "Por quê",
+    "delivered": "Tudo nesta tarefa já foi entregue.",
+    "you": "Você"
   },
   "evidence": {
     "title": "Evidências",
@@ -175,6 +193,17 @@
       "failed": "Falhou",
       "stopped": "Parado"
     }
+  },
+  "panel": {
+    "output": "Saída",
+    "hide": "Ocultar o painel",
+    "show": "Mostrar o painel"
+  },
+  "resize": {
+    "tasks": "Redimensionar as tarefas",
+    "changes": "Redimensionar as mudanças",
+    "evidence": "Redimensionar as evidências",
+    "panel": "Redimensionar o painel"
   },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
