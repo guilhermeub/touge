@@ -22,6 +22,8 @@ export interface Commands {
   test: string;
   /** Whether Touge runs `test` whenever an agent finishes its turn. */
   test_after_turn: boolean;
+  /** Checks a task's worktree in another way: types or lint. Its output is read for problems. */
+  check: string;
   /** Given to the agent and to every command of the repository's tasks. */
   env: Record<string, string>;
 }
@@ -416,6 +418,19 @@ export interface Test {
   snapshot: string | null;
   /** Seconds since 1970. */
   endedAt: number | null;
+  /** What the output says about lines of files. Only a check has them. */
+  problems: Problem[];
+}
+
+/** Something that the repository's checker found at a line of a file. */
+export interface Problem {
+  /** Inside the task's folder. */
+  file: string;
+  line: number;
+  column: number | null;
+  /** Also `error` when the checker does not say. */
+  severity: "error" | "warning";
+  message: string;
 }
 
 export type TestUpdate = { type: "state"; test: Test | null } | { type: "output"; text: string };
@@ -428,6 +443,15 @@ export const watchTests = (id: number, onUpdate: (update: TestUpdate) => void) =
 export const testTask = (id: number) => invoke<void>("test_task", { id });
 
 export const stopTests = (id: number) => invoke<void>("stop_tests", { id });
+
+/** Sends a task's check, now and whenever it changes. */
+export const watchChecks = (id: number, onUpdate: (update: TestUpdate) => void) =>
+  invoke<void>("watch_checks", { id, events: new Channel(onUpdate) });
+
+/** Runs the repository's check command in a task's worktree. */
+export const checkTask = (id: number) => invoke<void>("check_task", { id });
+
+export const stopChecks = (id: number) => invoke<void>("stop_checks", { id });
 
 /** Something worth interrupting the user for. `open` is a click on a task's notification. */
 export interface Notice {

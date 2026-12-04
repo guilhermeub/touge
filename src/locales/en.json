@@ -21,6 +21,8 @@
     "terminal": "Show the terminal",
     "tests": "Run the task's tests",
     "stopTests": "Stop the task's tests",
+    "check": "Check the task for problems",
+    "stopCheck": "Stop the check",
     "toggleSidebar": "Show or hide the sidebar",
     "search": "Search the task's files",
     "unified": "Diff: one column",
@@ -323,7 +325,9 @@
       "running": "The tests are still running."
     },
     "unresolved_one": "{{count}} comment is not resolved.",
-    "unresolved_other": "{{count}} comments are not resolved."
+    "unresolved_other": "{{count}} comments are not resolved.",
+    "problems_one": "The check found {{count}} error on a line that this task changed.",
+    "problems_other": "The check found {{count}} errors on lines that this task changed."
   },
   "delete": {
     "open": "Delete",
@@ -343,6 +347,8 @@
     "test": "Test command",
     "testHint": "Checks a task's folder. Touge shows whether it passed next to what the agent says about its tests.",
     "testAfterTurn": "Run it whenever an agent finishes its turn",
+    "check": "Check command",
+    "checkHint": "A type checker or a linter, for example pnpm exec tsc --noEmit or cargo clippy. Touge reads the files and lines it prints and shows them as problems.",
     "env": "Environment variables",
     "envHint": "One NAME=value per line. The agent and the commands of this repository's tasks get them.",
     "cancel": "Cancel",
@@ -379,6 +385,25 @@
   "log": {
     "empty": "The agent has not used any tool yet."
   },
+  "problems": {
+    "start": "Run the check",
+    "stop": "Stop the check",
+    "empty": "Run this repository's check command in the task's folder: a type checker or a linter. Touge lists the files and lines it complains about. The command is set in Commands.",
+    "stopped": "The check was stopped before it ended.",
+    "stale": "The files changed after the check ran. Lines may have moved.",
+    "none": "The check found no problems.",
+    "unread": "The command failed, and Touge found no file and line in what it printed.",
+    "noneMine": "None of the problems is on a line that this task changed.",
+    "others_one": "{{count}} already existed or is outside the change",
+    "others_other": "{{count}} already existed or are outside the change",
+    "output": "What the command printed",
+    "severity": {
+      "error": "Error",
+      "warning": "Warning"
+    },
+    "fix": "Ask for a fix",
+    "asked": "Asked"
+  },
   "panel": {
     "output": "Output",
     "hide": "Hide the panel",
@@ -386,6 +411,7 @@
     "label": "Panel",
     "terminal": "Terminal",
     "tests": "Tests",
+    "problems": "Problems",
     "log": "Agent log"
   },
   "terminal": {
@@ -423,6 +449,7 @@
     "terminal": "The terminal did not work.",
     "noTerminal": "This task has no terminal open.",
     "noTestCommand": "This repository has no test command. Set one in Commands.",
+    "noCheckCommand": "This repository has no check command. Set one in Commands.",
     "notification": "The system refused the notification.",
     "fileExists": "There already is a file with this name.",
     "pattern": "This regular expression is not valid."

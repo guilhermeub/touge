@@ -4,6 +4,7 @@ mod commands;
 mod config;
 mod error;
 mod files;
+mod problems;
 mod repo;
 mod review;
 mod runner;
@@ -39,7 +40,7 @@ use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
 use terminal::{TerminalEvent, Terminals};
-use tester::{TestUpdate, Tester};
+use tester::{Checker, TestUpdate, Tester};
 
 /// Lets the user pick a folder. Returns `None` if they cancel.
 #[tauri::command]
@@ -430,16 +431,57 @@ async fn run_tests(tasks: &Tasks, tester: &Tester, id: i64, unasked: bool) -> Re
         .await
 }
 
+/// Sends a task's check, now and whenever it changes.
+#[tauri::command]
+async fn watch_checks(
+    tasks: State<'_, Tasks>,
+    checker: State<'_, Checker>,
+    id: i64,
+    events: Channel<TestUpdate>,
+) -> Result<()> {
+    checker.0.watch(id, tasks.last_check(id)?, move |update| {
+        // Fails only when the window is gone.
+        let _ = events.send(update);
+    });
+    Ok(())
+}
+
+/// Runs the repository's check command in a task's worktree.
+#[tauri::command]
+async fn check_task(tasks: State<'_, Tasks>, checker: State<'_, Checker>, id: i64) -> Result<()> {
+    let (worktree, commands, snapshot) = tasks.check_command(id).await?;
+    shell_path::load().await;
+    let tasks = tasks.inner().clone();
+    let save = move |check: &tester::Test| {
+        // The task may have been deleted in the meantime.
+        if let Err(e) = tasks.set_check(id, check) {
+            eprintln!("check of task {id}: {e:?}");
+        }
+    };
+    let checker = &checker.0;
+    checker
+        .start(id, commands.check, &worktree, &commands.env, snapshot, save)
+        .await
+}
+
+#[tauri::command]
+async fn stop_checks(checker: State<'_, Checker>, id: i64) -> Result<()> {
+    checker.0.stop(id).await;
+    Ok(())
+}
+
 #[tauri::command]
 async fn delete_task(
     tasks: State<'_, Tasks>,
     runner: State<'_, Runner>,
     terminals: State<'_, Terminals>,
     tester: State<'_, Tester>,
+    checker: State<'_, Checker>,
     id: i64,
 ) -> Result<()> {
     terminals.close(id);
     tester.forget(id).await;
+    checker.0.forget(id).await;
     if runner.running() == Some(id) {
         runner.stop().await;
     }
@@ -525,6 +567,7 @@ pub fn run() {
             opened.map_err(|e| e.to_string())?;
             app.manage(tasks);
             app.manage(tester);
+            app.manage(Checker::default());
             app.manage(Runner::default());
             app.manage(Terminals::default());
             Ok(())
@@ -571,6 +614,9 @@ pub fn run() {
             watch_tests,
             test_task,
             stop_tests,
+            watch_checks,
+            check_task,
+            stop_checks,
             open_terminal,
             write_terminal,
             resize_terminal,
@@ -583,6 +629,7 @@ pub fn run() {
             if let RunEvent::Exit = event {
                 app.state::<Terminals>().close_all();
                 tauri::async_runtime::block_on(app.state::<Tester>().stop_all());
+                tauri::async_runtime::block_on(app.state::<Checker>().0.stop_all());
                 tauri::async_runtime::block_on(app.state::<Runner>().stop());
                 tauri::async_runtime::block_on(app.state::<Tasks>().stop_all());
             }

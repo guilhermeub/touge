@@ -199,6 +199,28 @@ impl Tasks {
         if commands.test.trim().is_empty() {
             return Err(Error::NoTestCommand);
         }
+        self.at_last_change(task, commands).await
+    }
+
+    /// Where and how to check the task, and the snapshot that holds its files.
+    pub async fn check_command(&self, id: i64) -> Result<(PathBuf, Commands, Option<String>)> {
+        let (task, commands) = {
+            let inner = self.lock();
+            let task = inner.store.task(id)?;
+            let commands = inner.store.commands(task.repo.as_ref())?;
+            (task, commands)
+        };
+        if commands.check.trim().is_empty() {
+            return Err(Error::NoCheckCommand);
+        }
+        self.at_last_change(task, commands).await
+    }
+
+    async fn at_last_change(
+        &self,
+        task: Task,
+        commands: Commands,
+    ) -> Result<(PathBuf, Commands, Option<String>)> {
         let snapshot = self
             .changes(&task)
             .await?
@@ -226,6 +248,15 @@ impl Tasks {
         let inner = self.lock();
         inner.store.set_test(id, test)?;
         inner.show_list()
+    }
+
+    /// The last result of the task's check.
+    pub fn last_check(&self, id: i64) -> Result<Option<Test>> {
+        self.lock().store.check(id)
+    }
+
+    pub fn set_check(&self, id: i64, check: &Test) -> Result<()> {
+        self.lock().store.set_check(id, check)
     }
 
     /// Sends what is worth interrupting the user for, from now on.

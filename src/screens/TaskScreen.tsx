@@ -108,7 +108,14 @@ export default function TaskScreen({ task, sidebar, search, status }: Props) {
           sidebar,
         )}
       {search.slot && createPortal(<SearchPanel search={found} asked={search.asked} onOpen={openFile} />, search.slot)}
-      <EvidenceProvider task={task} items={items} snapshot={review.data?.snapshot} onTested={review.refresh}>
+      <EvidenceProvider
+        task={task}
+        items={items}
+        snapshot={review.data?.snapshot}
+        hunks={review.hunks}
+        onTested={review.refresh}
+        onOpenFile={(path, line, column) => openFile(path, line === undefined ? undefined : { line, column })}
+      >
         {screen()}
       </EvidenceProvider>
     </>
