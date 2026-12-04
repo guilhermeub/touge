@@ -107,8 +107,19 @@
     "run": "Execução"
   },
   "files": {
-    "changed": "Arquivos alterados",
-    "hint": "Escolha um arquivo para ver as mudanças dele na revisão."
+    "changed": "Arquivos alterados"
+  },
+  "editor": {
+    "save": "Salvar",
+    "unsaved": "Não salvo",
+    "choose": "Escolha um arquivo para abrir.",
+    "open": "Abrir no editor",
+    "reload": "Ler o arquivo de novo",
+    "discardTitle": "Descartar suas mudanças?",
+    "discardText": "{{file}} tem mudanças que não foram salvas.",
+    "discard": "Descartar mudanças",
+    "keep": "Continuar editando",
+    "position": "Ln {{line}}, Col {{column}}"
   },
   "review": {
     "byStep": "Mudanças por passo",
@@ -222,7 +233,8 @@
     "tasks": "Redimensionar as tarefas",
     "changes": "Redimensionar as mudanças",
     "evidence": "Redimensionar as evidências",
-    "panel": "Redimensionar o painel"
+    "panel": "Redimensionar o painel",
+    "files": "Redimensionar os arquivos"
   },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",

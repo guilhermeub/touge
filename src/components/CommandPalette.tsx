@@ -14,7 +14,7 @@ const plain = (text: string) =>
 
 const groups = [
   { name: "task", title: "tasks.label" },
-  { name: "file", title: "files.changed" },
+  { name: "file", title: "views.files" },
   { name: undefined, title: "palette.commands" },
 ] as const;
 

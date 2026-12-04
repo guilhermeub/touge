@@ -107,8 +107,19 @@
     "run": "Run"
   },
   "files": {
-    "changed": "Changed files",
-    "hint": "Choose a file to see its changes in the review."
+    "changed": "Changed files"
+  },
+  "editor": {
+    "save": "Save",
+    "unsaved": "Not saved",
+    "choose": "Choose a file to open it.",
+    "open": "Open in editor",
+    "reload": "Read the file again",
+    "discardTitle": "Discard your changes?",
+    "discardText": "{{file}} has changes that were not saved.",
+    "discard": "Discard changes",
+    "keep": "Keep editing",
+    "position": "Ln {{line}}, Col {{column}}"
   },
   "review": {
     "byStep": "Changes by step",
@@ -222,7 +233,8 @@
     "tasks": "Resize the tasks",
     "changes": "Resize the changes",
     "evidence": "Resize the evidence",
-    "panel": "Resize the panel"
+    "panel": "Resize the panel",
+    "files": "Resize the files"
   },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",

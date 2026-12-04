@@ -674,16 +674,58 @@ button.row[aria-current="true"]:hover {
 .files-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 640px;
+}
+
+.tree {
+  flex: 0 1 auto;
+  min-width: 120px;
+  overflow-y: auto;
+  padding: 6px 4px;
+  border-right: 1px solid var(--border);
+}
+
+.tree button.row {
+  width: 100%;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.tree svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.editor {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notice > :first-child {
+  flex: 1;
+  margin: 0;
+}
+
+.editor.empty {
   padding: 12px;
 }
 
-.files-body > p {
-  padding: 0 8px;
+.status-slot {
+  display: flex;
+  gap: 16px;
+}
+
+.taskbar kbd {
+  margin-left: 8px;
 }
 
 .new-task {

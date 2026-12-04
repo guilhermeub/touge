@@ -20,9 +20,11 @@ interface Props {
   items: Item[];
   review: ReviewState;
   onView: (view: View) => void;
+  /** Shows a file in the editor, at a line. */
+  onOpenFile: (path: string, line?: number) => void;
 }
 
-export default function Review({ task, items, review, onView }: Props) {
+export default function Review({ task, items, review, onView, onOpenFile }: Props) {
   const { t } = useTranslation();
   const [sending, setSending] = useState(false);
   const { data, working, error, setError, hunks, summary, changes, comments, outdated, isReviewed, shown } = review;
@@ -134,6 +136,7 @@ export default function Review({ task, items, review, onView }: Props) {
               change={shown}
               reviewed={isReviewed(shown)}
               onReviewed={(reviewed) => review.mark(shown, reviewed)}
+              onOpenFile={onOpenFile}
               comments={comments}
               onComment={review.comment}
               onDeleteComment={review.deleteComment}

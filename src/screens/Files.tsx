@@ -1,38 +1,121 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
+import { printShortcut, useCommands } from "../commands";
 import BottomPanel from "../components/BottomPanel";
-import ChangedFiles from "../components/ChangedFiles";
+import Editor, { type Cursor } from "../components/Editor";
 import ErrorMessage from "../components/ErrorMessage";
+import FileTree from "../components/FileTree";
 import TaskBar, { type View } from "../components/TaskBar";
+import { languageOf } from "../highlight";
+import type { EditorState } from "../useEditor";
 import type { ReviewState } from "../useReview";
 
 interface Props {
   task: Task;
   review: ReviewState;
+  editor: EditorState;
+  /** Where the status bar shows the cursor and the language. */
+  status: HTMLElement | null;
   onView: (view: View) => void;
-  /** Shows the file's changes in the review. */
-  onFile: (file: string) => void;
 }
 
-/** Lists the files that the task changed. */
-export default function Files({ task, review, onView, onFile }: Props) {
+/** The task's files, and an editor for one of them. */
+export default function Files({ task, review, editor, status, onView }: Props) {
   const { t } = useTranslation();
-  const { data, error, hunks } = review;
+  const confirm = useRef<HTMLDialogElement>(null);
+  const [cursor, setCursor] = useState<Cursor>();
+  const { open, dirty, asking } = editor;
+
+  useCommands([{ id: "save", label: t("editor.save"), shortcut: "mod+s", disabled: !dirty, run: editor.save }]);
+
+  useEffect(() => {
+    if (asking) confirm.current?.showModal();
+    else confirm.current?.close();
+  }, [asking]);
 
   return (
     <main className="files-view">
-      <TaskBar task={task} view="files" onView={onView} />
+      <TaskBar
+        task={task}
+        view="files"
+        onView={onView}
+        actions={
+          <button type="button" disabled={!dirty} onClick={editor.save}>
+            {t("editor.save")}
+            <kbd>{printShortcut("mod+s")}</kbd>
+          </button>
+        }
+      />
       <div className="files-body">
-        {error !== undefined && <ErrorMessage error={error} />}
-        {data && hunks.length === 0 && <p className="muted">{t("review.empty")}</p>}
-        {hunks.length > 0 && (
-          <>
-            <p className="muted">{t("files.hint")}</p>
-            <ChangedFiles hunks={hunks} onSelect={onFile} />
-          </>
-        )}
+        <FileTree
+          files={editor.files}
+          hunks={review.hunks}
+          selected={open?.path}
+          onSelect={(path) => editor.show({ path })}
+        />
+        <div className="center">
+          {open && (
+            <div className="pane-head">
+              <code>{open.path}</code>
+              {dirty && <span className="muted">{t("editor.unsaved")}</span>}
+            </div>
+          )}
+          {editor.error !== undefined && (
+            <div className="notice">
+              <ErrorMessage error={editor.error} />
+              {(editor.error as { code?: string }).code === "fileChanged" && (
+                <button type="button" className="small" onClick={editor.reload}>
+                  {t("editor.reload")}
+                </button>
+              )}
+            </div>
+          )}
+          {open?.file ? (
+            <Editor
+              key={`${open.path}:${open.read}`}
+              path={open.path}
+              text={open.file.text}
+              line={open.line}
+              label={open.path}
+              onChange={editor.change}
+              onCursor={setCursor}
+            />
+          ) : (
+            <div className="editor empty">
+              {open?.problem !== undefined ? (
+                <ErrorMessage error={open.problem} />
+              ) : (
+                !open && <p className="muted">{t("editor.choose")}</p>
+              )}
+            </div>
+          )}
+          <BottomPanel task={task} />
+        </div>
       </div>
-      <BottomPanel task={task} />
+      {status &&
+        open?.file &&
+        cursor &&
+        createPortal(
+          <>
+            <span>{t("editor.position", { ...cursor })}</span>
+            {languageOf(open.path) && <span>{languageOf(open.path)!.name}</span>}
+          </>,
+          status,
+        )}
+      <dialog ref={confirm} aria-labelledby="discard-title" onClose={editor.keep}>
+        <h2 id="discard-title">{t("editor.discardTitle")}</h2>
+        <p>{t("editor.discardText", { file: open?.path })}</p>
+        <div className="choices">
+          <button type="button" autoFocus onClick={editor.keep}>
+            {t("editor.keep")}
+          </button>
+          <button type="button" className="danger" onClick={editor.discard}>
+            {t("editor.discard")}
+          </button>
+        </div>
+      </dialog>
     </main>
   );
 }
