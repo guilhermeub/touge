@@ -59,6 +59,7 @@ export type TaskEvent =
   | { type: "turnEnded"; reason: string }
   | { type: "summary"; summary: Summary | null }
   | { type: "merged"; branch: string }
+  | { type: "pullRequest"; url: string }
   | { type: "turnFailed"; error: AppError }
   | { type: "interrupted" }
   | { type: "stopped"; error: AppError };
@@ -165,6 +166,13 @@ export const deleteComments = (comments: number[]) =>
 /** Commits a task and merges it into the repository's current branch. */
 export const approveTask = (id: number, approval: Approval) =>
   invoke<void>("approve_task", { id, approval });
+
+/** Commits a task, sends its branch to GitHub and opens a pull request there. */
+export const openPullRequest = (id: number, approval: Approval) =>
+  invoke<void>("open_pull_request", { id, approval });
+
+/** Shows a task's pull request in the browser. */
+export const showPullRequest = (id: number) => invoke<void>("show_pull_request", { id });
 
 /** Brings the repository's current branch into a task and asks its agent to resolve the conflicts. */
 export const resolveTask = (id: number, prompt: string) =>

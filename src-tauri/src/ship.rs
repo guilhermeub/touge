@@ -1,11 +1,14 @@
 //! Delivers an approved task: commits what is left and merges its branch.
 
+use std::io::ErrorKind;
 use std::path::Path;
+use std::process::Command;
 
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
 use crate::repo::{git, try_git};
+use crate::shell_path;
 
 /// What the user saw and agreed to.
 #[derive(Debug, Deserialize)]
@@ -101,6 +104,85 @@ pub fn merge(repo: &Path, branch: &str, message: &str) -> Result<()> {
     merged.map(drop)
 }
 
+/// Runs the GitHub CLI, which knows the user's login.
+fn gh(repo: &Path, args: &[&str]) -> Result<String> {
+    let output = Command::new("gh")
+        .args(args)
+        .current_dir(repo)
+        // Never wait for an answer that nobody can give.
+        .env("GH_PROMPT_DISABLED", "1")
+        .envs(shell_path::loaded().map(|path| ("PATH", path)))
+        .output()
+        .map_err(|e| match e.kind() {
+            ErrorKind::NotFound => Error::GhMissing,
+            _ => Error::GitHub(e.to_string()),
+        })?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        Err(Error::GitHub(stderr.trim().to_owned()))
+    }
+}
+
+/// Fails if a pull request cannot be opened from here, before anything is sent.
+pub fn check_github(repo: &Path) -> Result<()> {
+    gh(repo, &["auth", "status"])?;
+    remote(repo).map(drop)
+}
+
+/// The remote that receives the task's branch: `origin`, or else the first one.
+fn remote(repo: &Path) -> Result<String> {
+    let remotes = git(repo, &["remote"])?;
+    let mut remotes = remotes.lines();
+    let first = remotes.next().ok_or(Error::NoRemote)?;
+    let origin = remotes.find(|name| *name == "origin");
+    Ok(origin.unwrap_or(first).to_owned())
+}
+
+/// Sends the branch to the remote. Never overwrites what is there.
+pub fn push(repo: &Path, branch: &str) -> Result<()> {
+    let refs = format!("refs/heads/{branch}:refs/heads/{branch}");
+    git(repo, &["push", &remote(repo)?, &refs]).map(drop)
+}
+
+/// Opens a pull request from `branch` into `target`, unless one is open. Returns
+/// its address. The branch must be on the remote.
+pub fn pull_request(repo: &Path, branch: &str, target: &str, message: &str) -> Result<String> {
+    let open = gh(
+        repo,
+        &[
+            "pr", "list", "--head", branch, "--state", "open", "--json", "url", "--jq", ".[].url",
+        ],
+    )?;
+    if let Some(url) = open.lines().next() {
+        return Ok(url.to_owned());
+    }
+    let (title, body) = message.split_once('\n').unwrap_or((message, ""));
+    let created = gh(
+        repo,
+        &[
+            "pr",
+            "create",
+            "--head",
+            branch,
+            "--base",
+            target,
+            "--title",
+            title.trim(),
+            "--body",
+            body.trim(),
+        ],
+    )?;
+    // The address comes last, after any notes.
+    Ok(created.lines().last().unwrap_or_default().to_owned())
+}
+
+/// Shows the branch's pull request in the user's browser.
+pub fn show_pull_request(repo: &Path, branch: &str) -> Result<()> {
+    gh(repo, &["pr", "view", branch, "--web"]).map(drop)
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -139,6 +221,32 @@ mod tests {
         assert_eq!(log, "Merge x\nChange a\na");
         let status = git(dir.path(), &["status", "--porcelain"]).unwrap();
         assert_eq!(status, "?? mine.txt");
+    }
+
+    #[test]
+    fn pushes_the_branch_to_origin() {
+        let (dir, _root, path) = task();
+        assert_eq!(push(dir.path(), "task/x").unwrap_err(), Error::NoRemote);
+        let remotes = tempfile::tempdir().unwrap();
+        for name in ["backup", "origin"] {
+            let bare = remotes.path().join(name);
+            git(dir.path(), &["init", "--bare", &bare.to_string_lossy()]).unwrap();
+            git(
+                dir.path(),
+                &["remote", "add", name, &bare.to_string_lossy()],
+            )
+            .unwrap();
+        }
+
+        commit(&path, "Change a").unwrap();
+        push(dir.path(), "task/x").unwrap();
+
+        let sent = git(
+            &remotes.path().join("origin"),
+            &["log", "--format=%s", "-1", "task/x"],
+        );
+        assert_eq!(sent.unwrap(), "Change a");
+        assert!(git(&remotes.path().join("backup"), &["rev-parse", "task/x"]).is_err());
     }
 
     #[test]

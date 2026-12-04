@@ -612,6 +612,15 @@ main.review {
   margin: 0;
 }
 
+.pull-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
 .outdated {
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
@@ -756,7 +765,8 @@ main.review {
 }
 
 .item.note,
-.item.merged {
+.item.merged,
+.item.pullRequest {
   color: var(--muted);
 }
 

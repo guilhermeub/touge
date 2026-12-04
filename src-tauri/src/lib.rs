@@ -131,6 +131,18 @@ async fn approve_task(tasks: State<'_, Tasks>, id: i64, approval: Approval) -> R
     tasks.approve(id, approval).await
 }
 
+/// Commits a task, sends its branch to GitHub and opens a pull request there.
+#[tauri::command]
+async fn open_pull_request(tasks: State<'_, Tasks>, id: i64, approval: Approval) -> Result<()> {
+    tasks.open_pull_request(id, approval).await
+}
+
+/// Shows a task's pull request in the browser.
+#[tauri::command]
+async fn show_pull_request(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    tasks.show_pull_request(id).await
+}
+
 /// Brings the repository's current branch into a task and asks its agent to
 /// resolve the conflicts.
 #[tauri::command]
@@ -189,6 +201,8 @@ pub fn run() {
             delete_comments,
             approve_task,
             resolve_task,
+            open_pull_request,
+            show_pull_request,
             delete_task
         ])
         .build(tauri::generate_context!())

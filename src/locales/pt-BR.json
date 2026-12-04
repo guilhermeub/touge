@@ -40,7 +40,8 @@
     "endedEarly": "O agente encerrou esta resposta antes do fim.",
     "interrupted": "Esta resposta foi interrompida. Envie uma mensagem para continuar.",
     "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima.",
-    "merged": "Mesclada em {{branch}}."
+    "merged": "Mesclada em {{branch}}.",
+    "pullRequest": "Pull request: {{url}}"
   },
   "tool": {
     "untitled": "Chamada de ferramenta",
@@ -108,7 +109,7 @@
   "ship": {
     "approve": "Aprovar",
     "title": "Aprovar esta tarefa?",
-    "merge": "O Touge faz o commit das mudanças da tarefa em {{branch}} e a mescla em {{target}} no seu repositório. Nada é enviado ao remoto.",
+    "merge": "Mesclar: o Touge faz o commit das mudanças da tarefa em {{branch}} e a mescla em {{target}} no seu repositório. Nada é enviado ao remoto.",
     "unreviewed_one": "{{count}} mudança não está marcada como revisada.",
     "unreviewed_other": "{{count}} mudanças não estão marcadas como revisadas.",
     "message": "Mensagem do commit",
@@ -118,7 +119,12 @@
     "conflicts": "A tarefa e {{target}} mudaram os mesmos trechos destes arquivos:",
     "resolve": "O agente pode trazer {{target}} para a tarefa e resolver os conflitos. O seu repositório não é alterado, e você revisa o resultado antes de qualquer merge.",
     "confirmResolve": "Pedir ao agente para resolver",
-    "resolveRequest": "Mesclei {{target}} nesta branch, e estes arquivos têm conflitos:\n\n{{files}}\n\nResolva os marcadores de conflito neles, mantendo o propósito dos dois lados. Rode os testes, se houver. Não faça commit nem aborte o merge: eu faço o commit depois de revisar."
+    "resolveRequest": "Mesclei {{target}} nesta branch, e estes arquivos têm conflitos:\n\n{{files}}\n\nResolva os marcadores de conflito neles, mantendo o propósito dos dois lados. Rode os testes, se houver. Não faça commit nem aborte o merge: eu faço o commit depois de revisar.",
+    "pullRequest": "Pull request: o Touge faz o mesmo commit, envia {{branch}} ao GitHub e abre um pull request para {{target}}. A primeira linha da mensagem vira o título.",
+    "pushed": "Pull request: o Touge faz o mesmo commit e envia {{branch}}, o que atualiza o pull request aberto.",
+    "openPullRequest": "Abrir pull request",
+    "updatePullRequest": "Atualizar pull request",
+    "show": "Abrir no navegador"
   },
   "delete": {
     "open": "Excluir",
@@ -132,6 +138,9 @@
     "git": "O git informou um problema.",
     "conflicts": "A tarefa e a sua branch mudaram os mesmos trechos destes arquivos:",
     "outdated": "A tarefa ou o seu repositório mudou nesse meio-tempo. Confira a revisão de novo.",
+    "ghMissing": "Abrir um pull request exige a CLI do GitHub (gh), e o Touge não a encontrou.",
+    "gitHub": "A CLI do GitHub informou um problema.",
+    "noRemote": "Este repositório não tem um remoto para onde enviar a branch.",
     "config": "Não foi possível ler a configuração do agente.",
     "agent": "O agente parou.",
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",

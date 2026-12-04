@@ -256,8 +256,8 @@ impl Tasks {
         })
     }
 
-    /// Commits the task and merges it, if it is still what the user approved.
-    pub async fn approve(&self, id: i64, approval: Approval) -> Result<()> {
+    /// Fails unless the task is still what the user approved.
+    async fn check(&self, id: i64, approval: &Approval) -> Result<(Task, Repo)> {
         let task = self.lock().store.task(id)?;
         let changes = self.changes(&task).await?;
         let repo = Repo::open(task.repo.as_ref())?;
@@ -267,6 +267,12 @@ impl Tasks {
         {
             return Err(Error::Outdated);
         }
+        Ok((task, repo))
+    }
+
+    /// Commits the task and merges it into the repository's current branch.
+    pub async fn approve(&self, id: i64, approval: Approval) -> Result<()> {
+        let (task, repo) = self.check(id, &approval).await?;
         let Approval {
             target, message, ..
         } = approval;
@@ -278,6 +284,32 @@ impl Tasks {
         };
         ship::merge(&repo.path, &task.branch, &message)?;
         self.lock().record(id, Event::Merged { branch: target })
+    }
+
+    /// Commits the task, sends its branch to the remote and opens a pull request
+    /// into the repository's current branch, unless it has one.
+    pub async fn open_pull_request(&self, id: i64, approval: Approval) -> Result<()> {
+        let (task, repo) = self.check(id, &approval).await?;
+        let Approval {
+            target, message, ..
+        } = approval;
+        // The network can be slow.
+        let sent = tokio::task::spawn_blocking(move || {
+            ship::check_github(&repo.path)?;
+            ship::commit(task.worktree.as_ref(), &message)?;
+            ship::push(&repo.path, &task.branch)?;
+            ship::pull_request(&repo.path, &task.branch, &target, &message)
+        });
+        let url = sent.await.map_err(|e| Error::GitHub(e.to_string()))??;
+        self.lock().record(id, Event::PullRequest { url })
+    }
+
+    pub async fn show_pull_request(&self, id: i64) -> Result<()> {
+        let task = self.lock().store.task(id)?;
+        let shown = tokio::task::spawn_blocking(move || {
+            ship::show_pull_request(task.repo.as_ref(), &task.branch)
+        });
+        shown.await.map_err(|e| Error::GitHub(e.to_string()))?
     }
 
     /// Brings the repository's current branch into the task and asks the agent,
@@ -488,7 +520,7 @@ impl Inner {
                     live.summarizing = false;
                 }
             }
-            Event::Merged { .. } => task.status = Status::Done,
+            Event::Merged { .. } | Event::PullRequest { .. } => task.status = Status::Done,
             Event::TurnEnded { reason } => {
                 if let Some(live) = self.live.get_mut(&task.id) {
                     live.summarizing = reason == StopReason::EndTurn;

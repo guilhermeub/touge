@@ -8,6 +8,7 @@ import {
   type Review as Data,
   reviewTask,
   setReviewed,
+  showPullRequest,
   type Task,
 } from "../backend";
 import Approve from "../components/Approve";
@@ -62,6 +63,7 @@ export default function Review({ task, items, onView }: Props) {
   const isReviewed = (change: Change) => change.hunks.every((hunk) => data?.reviewed.includes(hunk.id));
   const open = selected === undefined ? changes.find((change) => !isReviewed(change))?.id : selected;
 
+  const pullRequest = items.findLast((item) => item.kind === "pullRequest")?.url;
   const titles = summary?.changes.map(({ title }) => `- ${title}`) ?? [];
   const message = [task.title, ...(titles.length > 1 ? ["", ...titles] : [])].join("\n");
   const shown = changes.find((change) => change.id === open);
@@ -137,6 +139,7 @@ export default function Review({ task, items, onView }: Props) {
               message={message}
               unreviewed={changes.filter((change) => !isReviewed(change)).length}
               disabled={working || sending}
+              hasPullRequest={pullRequest !== undefined}
               onChange={() => setVersion((version) => version + 1)}
               onResolving={() => onView("conversation")}
             />
@@ -152,6 +155,14 @@ export default function Review({ task, items, onView }: Props) {
       <div className="review-body">
         <div className="changes">
           {error !== undefined && <ErrorMessage error={error} />}
+          {pullRequest && (
+            <p className="pull-request">
+              {t("chat.pullRequest", { url: pullRequest })}
+              <button type="button" onClick={() => showPullRequest(id).catch(setError)}>
+                {t("ship.show")}
+              </button>
+            </p>
+          )}
           {working && <p className="muted">{t("review.working")}</p>}
           {data && changes.length === 0 && (
             <p className="muted">{t(status === "done" ? "review.delivered" : "review.empty")}</p>

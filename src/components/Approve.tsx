@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { approveTask, resolveTask, type Review, type Task } from "../backend";
+import { type Approval, approveTask, openPullRequest, resolveTask, type Review, type Task } from "../backend";
 import ErrorMessage from "./ErrorMessage";
 
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
   /** How many changes the user has not marked as reviewed. */
   unreviewed: number;
   disabled: boolean;
+  /** Whether the task's branch has a pull request. */
+  hasPullRequest: boolean;
   /** Called after the task was delivered, and when it turns out to have changed. */
   onChange: () => void;
   /** Called when the agent starts to resolve conflicts. */
@@ -18,7 +20,8 @@ interface Props {
 }
 
 /** A button that delivers the task after the user confirms. */
-export default function Approve({ task, review, message, unreviewed, disabled, onChange, onResolving }: Props) {
+export default function Approve(props: Props) {
+  const { task, review, message, unreviewed, disabled, hasPullRequest, onChange, onResolving } = props;
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
@@ -33,11 +36,11 @@ export default function Approve({ task, review, message, unreviewed, disabled, o
     dialog.current?.showModal();
   }
 
-  async function merge() {
+  async function deliver(how: (id: number, approval: Approval) => Promise<void>) {
     setBusy(true);
     setError(undefined);
     try {
-      await approveTask(task.id, { snapshot: snapshot!, target: target!, message: text.trim() });
+      await how(task.id, { snapshot: snapshot!, target: target!, message: text.trim() });
       dialog.current?.close();
       onChange();
     } catch (e) {
@@ -92,6 +95,7 @@ export default function Approve({ task, review, message, unreviewed, disabled, o
           <>
             <h2 id="approve-title">{t("ship.title")}</h2>
             <p>{t("ship.merge", { branch: task.branch, target })}</p>
+            <p>{t(hasPullRequest ? "ship.pushed" : "ship.pullRequest", { branch: task.branch, target })}</p>
             {unreviewed > 0 && <p className="warning">{t("ship.unreviewed", { count: unreviewed })}</p>}
             <label>
               {t("ship.message")}
@@ -100,7 +104,15 @@ export default function Approve({ task, review, message, unreviewed, disabled, o
             {error !== undefined && <ErrorMessage error={error} />}
             <div className="choices">
               {cancel}
-              <button type="button" className="primary" disabled={busy || text.trim() === ""} onClick={merge}>
+              <button type="button" disabled={busy || text.trim() === ""} onClick={() => deliver(openPullRequest)}>
+                {t(hasPullRequest ? "ship.updatePullRequest" : "ship.openPullRequest")}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy || text.trim() === ""}
+                onClick={() => deliver(approveTask)}
+              >
                 {t("ship.confirmMerge", { target })}
               </button>
             </div>
