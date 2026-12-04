@@ -1,4 +1,5 @@
 mod agent;
+mod attention;
 mod commands;
 mod config;
 mod error;
@@ -21,9 +22,11 @@ use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_notification::NotificationExt;
 use tokio::sync::oneshot;
 
 use agent::connect::{self, Status};
+use attention::Notice;
 use commands::Commands;
 use config::{AgentConfig, Kind};
 use error::{Error, Result};
@@ -283,6 +286,34 @@ async fn stop_run(runner: State<'_, Runner>) -> Result<()> {
     Ok(())
 }
 
+/// Sends what is worth interrupting the user for, from now on.
+#[tauri::command]
+async fn watch_notices(tasks: State<'_, Tasks>, notices: Channel<Notice>) -> Result<()> {
+    tasks.watch_notices(move |notice| {
+        // Fails only when the window is gone.
+        let _ = notices.send(notice);
+    });
+    Ok(())
+}
+
+/// Shows a notification about a task, unless the user is looking at Touge.
+/// Returns whether it was shown. The text comes from the screen, which has
+/// the language.
+#[tauri::command]
+async fn notify(app: AppHandle, task: i64, title: String, body: String) -> Result<bool> {
+    let focused = app
+        .get_webview_window(WINDOW)
+        .is_some_and(|window| window.is_focused().unwrap_or(false));
+    if focused {
+        return Ok(false);
+    }
+    let notification = app.notification().builder();
+    // One notification per task: its id says which task a click is about.
+    let shown = notification.id(task as i32).title(title).body(body).show();
+    shown.map_err(|e| Error::Notification(e.to_string()))?;
+    Ok(true)
+}
+
 /// Sends a task's tests, now and whenever they change.
 #[tauri::command]
 async fn watch_tests(
@@ -301,7 +332,7 @@ async fn watch_tests(
 /// Runs the repository's test command in a task's worktree.
 #[tauri::command]
 async fn test_task(tasks: State<'_, Tasks>, tester: State<'_, Tester>, id: i64) -> Result<()> {
-    run_tests(&tasks, &tester, id).await
+    run_tests(&tasks, &tester, id, false).await
 }
 
 #[tauri::command]
@@ -310,7 +341,8 @@ async fn stop_tests(tester: State<'_, Tester>, id: i64) -> Result<()> {
     Ok(())
 }
 
-async fn run_tests(tasks: &Tasks, tester: &Tester, id: i64) -> Result<()> {
+/// `unasked` is whether Touge starts them by itself, after an agent's turn.
+async fn run_tests(tasks: &Tasks, tester: &Tester, id: i64, unasked: bool) -> Result<()> {
     let (worktree, commands, snapshot) = tasks.test_command(id).await?;
     shell_path::load().await;
     let tasks = tasks.clone();
@@ -318,6 +350,9 @@ async fn run_tests(tasks: &Tasks, tester: &Tester, id: i64) -> Result<()> {
         // The task may have been deleted in the meantime.
         if let Err(e) = tasks.set_test(id, test) {
             eprintln!("tests of task {id}: {e:?}");
+        }
+        if unasked && test.status == tester::Status::Failed {
+            tasks.notify(id, attention::Kind::TestsFailed);
         }
     };
     tester
@@ -359,6 +394,9 @@ async fn agent_config(app: &AppHandle, kind: Option<&str>) -> Result<AgentConfig
     Ok(config)
 }
 
+/// The label of the only window.
+const WINDOW: &str = "main";
+
 /// Where the worktrees go, inside the home folder.
 const WORKTREES: &str = if cfg!(debug_assertions) {
     ".touge/dev-worktrees"
@@ -383,6 +421,7 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -396,11 +435,24 @@ pub fn run() {
                 }
                 let (all, tests) = (all.clone(), tests.clone());
                 tauri::async_runtime::spawn(async move {
-                    if let Err(e) = run_tests(&all, &tests, id).await {
+                    if let Err(e) = run_tests(&all, &tests, id, true).await {
                         eprintln!("tests of task {id}: {e:?}");
                     }
                 });
             });
+            // A click on a notification shows Touge and opens the task.
+            let (clicked, handle) = (tasks.clone(), app.handle().clone());
+            let opened = app.notification().on_action(move |action| {
+                if let Some(window) = handle.get_webview_window(WINDOW) {
+                    let _ = window.unminimize();
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+                if let Some(notification) = action.notification() {
+                    clicked.notify(notification.id().into(), attention::Kind::Open);
+                }
+            });
+            opened.map_err(|e| e.to_string())?;
             app.manage(tasks);
             app.manage(tester);
             app.manage(Runner::default());
@@ -434,6 +486,8 @@ pub fn run() {
             watch_run,
             run_task,
             stop_run,
+            watch_notices,
+            notify,
             watch_tests,
             test_task,
             stop_tests,
