@@ -272,6 +272,7 @@ impl ToSql for Status {
             Self::Approval => "approval",
             Self::Stopped => "stopped",
             Self::Review => "review",
+            Self::Done => "done",
         }
         .into())
     }
@@ -284,6 +285,7 @@ impl FromSql for Status {
             "approval" => Ok(Self::Approval),
             "stopped" => Ok(Self::Stopped),
             "review" => Ok(Self::Review),
+            "done" => Ok(Self::Done),
             _ => Err(FromSqlError::InvalidType),
         }
     }

@@ -4,6 +4,7 @@ mod error;
 mod repo;
 mod review;
 mod shell_path;
+mod ship;
 mod store;
 mod summary;
 mod tasks;
@@ -19,6 +20,7 @@ use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
 use review::{Comment, Review};
+use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
 
@@ -96,7 +98,7 @@ async fn answer_task(
     tasks.answer(id, request, option)
 }
 
-/// Returns what a task has changed until now.
+/// Returns what a task would change in the repository's current branch.
 #[tauri::command]
 async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Review> {
     tasks.review(id).await
@@ -121,6 +123,12 @@ async fn add_comment(tasks: State<'_, Tasks>, id: i64, comment: Comment) -> Resu
 #[tauri::command]
 async fn delete_comments(tasks: State<'_, Tasks>, comments: Vec<i64>) -> Result<()> {
     tasks.delete_comments(&comments)
+}
+
+/// Commits a task and merges it into the repository's current branch.
+#[tauri::command]
+async fn approve_task(tasks: State<'_, Tasks>, id: i64, approval: Approval) -> Result<()> {
+    tasks.approve(id, approval).await
 }
 
 #[tauri::command]
@@ -167,6 +175,7 @@ pub fn run() {
             set_reviewed,
             add_comment,
             delete_comments,
+            approve_task,
             delete_task
         ])
         .build(tauri::generate_context!())
