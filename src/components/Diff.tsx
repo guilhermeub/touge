@@ -5,7 +5,7 @@ import { highlight, type Token } from "../highlight";
 import { changedIn, mark, type Range, rows } from "../lines";
 import { isAt, type Place, place } from "../review";
 import CommentField from "./CommentField";
-import CommentNote from "./CommentNote";
+import CommentNote, { type ThreadActions } from "./CommentNote";
 import ErrorMessage from "./ErrorMessage";
 
 /** Larger hunks, such as lock files, are cut until the user asks for the rest. */
@@ -51,11 +51,10 @@ function Code({ tokens, changed }: { tokens: Token[]; changed?: Range[] }) {
   );
 }
 
-export interface CommentActions {
+export interface CommentActions extends ThreadActions {
   comments: Comment[];
   /** Returns whether the comment was saved. */
   onComment: (at: Place, text: string) => Promise<boolean>;
-  onDeleteComment: (comment: Comment) => void;
 }
 
 /** How to show more of the file around a hunk. */
@@ -79,7 +78,7 @@ interface Props extends CommentActions {
   around?: Around;
 }
 
-export default function Diff({ hunk, showFile, split, canComment, around, comments, onComment, onDeleteComment }: Props) {
+export default function Diff({ hunk, showFile, split, canComment, around, comments, onComment, ...commentActions }: Props) {
   const { t } = useTranslation();
   const [all, showAll] = useState(false);
   const [selected, select] = useState<Line>();
@@ -176,7 +175,7 @@ export default function Diff({ hunk, showFile, split, canComment, around, commen
         {comments
           .filter((comment) => isAt(comment, at))
           .map((comment) => (
-            <CommentNote key={comment.id} comment={comment} onDelete={onDeleteComment} />
+            <CommentNote key={comment.id} comment={comment} {...commentActions} />
           ))}
         {canComment && line === selected && (
           <CommentField

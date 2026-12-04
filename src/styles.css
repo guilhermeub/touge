@@ -2058,3 +2058,39 @@ dialog.undo .files {
   overflow-y: auto;
   list-style: none;
 }
+
+/* A comment with what was said under it. */
+.comment.thread {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.comment .said {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.comment form.said {
+  align-items: center;
+}
+
+.comment small {
+  flex: none;
+  color: var(--muted);
+}
+
+/* What the user is done with takes one line. */
+.comment.resolved p {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.change-list .unresolved {
+  margin: 0;
+  padding: 6px 12px 0;
+  color: var(--secondary);
+}
