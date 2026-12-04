@@ -38,6 +38,12 @@ export default function Welcome({ onOpen, onOpenRecent, error }: Props) {
         <ActivityBar onOpen={onOpen} />
         <main className="welcome">
           <h1>{t("welcome.tagline")}</h1>
+          <ol className="how">
+            <li>{t("welcome.task")}</li>
+            <li>{t("welcome.review")}</li>
+            <li>{t("welcome.ship")}</li>
+          </ol>
+          <p className="muted">{t("welcome.local")}</p>
           <button type="button" className="primary" onClick={onOpen}>
             {t("repository.open")}
           </button>

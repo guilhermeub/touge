@@ -9,7 +9,11 @@
     "tasks_one": "{{count}} tarefa",
     "tasks_other": "{{count}} tarefas",
     "forget": "Tirar {{name}} desta lista",
-    "forgetHint": "Tirar um repositório desta lista mantém as tarefas dele. Ele volta quando você o abre de novo."
+    "forgetHint": "Tirar um repositório desta lista mantém as tarefas dele. Ele volta quando você o abre de novo.",
+    "task": "Você descreve uma tarefa. Um agente a faz em uma branch e em uma pasta só dela, longe dos seus arquivos.",
+    "review": "O Touge mostra o que o agente mudou, agrupado pelo que ele estava fazendo, com o motivo de cada mudança e os testes que o próprio Touge rodou.",
+    "ship": "Você comenta, desfaz ou aprova. Uma tarefa aprovada entra na sua branch ou vira um pull request.",
+    "local": "Sem conta. O seu código fica neste computador, e cada agente usa a sua própria assinatura."
   },
   "titlebar": {
     "search": "Buscar tarefas, arquivos e comandos"

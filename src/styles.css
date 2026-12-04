@@ -2370,3 +2370,19 @@ dialog.undo .files {
   margin: 8px;
   font-size: 11px;
 }
+
+.welcome .how {
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--secondary);
+  text-align: left;
+}
+
+.welcome > p {
+  max-width: 560px;
+  margin: 0;
+}

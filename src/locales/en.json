@@ -9,7 +9,11 @@
     "tasks_one": "{{count}} task",
     "tasks_other": "{{count}} tasks",
     "forget": "Take {{name}} out of this list",
-    "forgetHint": "Taking a repository out of this list keeps its tasks. It comes back when you open it again."
+    "forgetHint": "Taking a repository out of this list keeps its tasks. It comes back when you open it again.",
+    "task": "You describe a task. An agent does it on a branch and in a folder of its own, away from your files.",
+    "review": "Touge shows what the agent changed, grouped by what it was doing, with the reason for each change and the tests that Touge ran itself.",
+    "ship": "You comment, undo or approve. An approved task is merged into your branch or becomes a pull request.",
+    "local": "No account. Your code stays on this computer, and each agent uses your own subscription."
   },
   "titlebar": {
     "search": "Search tasks, files and commands"
