@@ -2,16 +2,18 @@ import { ChevronDown, ChevronUp, Play, Square } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import { useCommands } from "../commands";
-import { useTests } from "../evidence";
+import { useItems, useTests } from "../evidence";
+import { toolItems } from "../review";
 import { useRun } from "../run";
 import { useStored } from "../stored";
 import ErrorMessage from "./ErrorMessage";
 import IconButton from "./IconButton";
 import Output from "./Output";
 import Splitter, { usePanel } from "./Splitter";
+import Step from "./Step";
 import Terminal from "./Terminal";
 
-const tabs = ["output", "tests", "terminal"] as const;
+const tabs = ["output", "tests", "log", "terminal"] as const;
 
 /** The panel below a task's view: what the task's app prints, and a terminal. */
 export default function BottomPanel({ task }: { task: Task }) {
@@ -23,6 +25,7 @@ export default function BottomPanel({ task }: { task: Task }) {
   const output = tab === "output";
   const tests = useTests();
   const { test } = tests;
+  const steps = toolItems(useItems());
 
   function show(tab: (typeof tabs)[number]) {
     setTab(tab);
@@ -104,6 +107,14 @@ export default function BottomPanel({ task }: { task: Task }) {
       {open && tab === "terminal" && (
         <div className="bottom-body">
           <Terminal task={task.id} />
+        </div>
+      )}
+      {open && tab === "log" && (
+        <div className="bottom-body agent-log">
+          {steps.length === 0 && <p className="muted">{t("log.empty")}</p>}
+          {steps.map((item) => (
+            <Step key={item.tool.id} item={item} />
+          ))}
         </div>
       )}
       {open && tab === "tests" && (
