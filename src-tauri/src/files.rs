@@ -233,9 +233,13 @@ mod tests {
         assert!(rename(dir.path(), "lib", "lib2").is_err());
 
         std::fs::create_dir(dir.path().join(".git")).unwrap();
+        let mut paths = vec!["../x", ".git/hooks/pre-commit", ""];
         #[cfg(unix)]
-        std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
-        for path in ["../x", ".git/hooks/pre-commit", "link/x", "link/new/x", ""] {
+        {
+            std::os::unix::fs::symlink(outside.path(), dir.path().join("link")).unwrap();
+            paths.extend(["link/x", "link/new/x"]);
+        }
+        for path in paths {
             assert!(
                 matches!(create(dir.path(), path), Err(Error::File(_))),
                 "{path}"
@@ -287,10 +291,10 @@ mod tests {
     fn opens_only_text_of_a_size_it_can_hold() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("image"), [0xff, 0xd8, 0x00]).unwrap();
-        std::fs::write(dir.path().join("nul"), "a\0b").unwrap();
+        std::fs::write(dir.path().join("zero"), "a\0b").unwrap();
         std::fs::write(dir.path().join("big"), vec![b'a'; MAX_SIZE as usize + 1]).unwrap();
         assert!(matches!(read(dir.path(), "image"), Err(Error::FileBinary)));
-        assert!(matches!(read(dir.path(), "nul"), Err(Error::FileBinary)));
+        assert!(matches!(read(dir.path(), "zero"), Err(Error::FileBinary)));
         assert!(matches!(read(dir.path(), "big"), Err(Error::FileTooLarge)));
     }
 }
