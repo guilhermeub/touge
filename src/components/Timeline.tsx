@@ -63,7 +63,8 @@ export default function Timeline({ task, review }: Props) {
       {stretches && stretches.length > 0 && <h3>{t("timeline.history")}</h3>}
       {stretches?.toReversed().map((stretch, i) => {
         const { kind, from, to, prompt, running } = stretch;
-        const title = kind === "turn" ? brief(prompt) : t(`timeline.${kind}`);
+        const title =
+          kind === "turn" ? brief(prompt) : kind === "update" ? t("timeline.update", { branch: prompt }) : t(`timeline.${kind}`);
         const detail = running ? t("timeline.running") : totals(stretch);
         const { added, removed } = stretch;
         return (
@@ -73,8 +74,9 @@ export default function Timeline({ task, review }: Props) {
             title={kind === "turn" ? (prompt ?? undefined) : undefined}
           >
             {entry({ kind, from, to, prompt: prompt ?? undefined }, title, detail, stretch.files === 0)}
-            {/* The files cannot go back while the agent changes them. */}
-            <button
+            {/* The files cannot go back while the agent changes them. What came from the repository's branch is */}
+            {/* in a merge commit, and taking it out of the files would make the task remove it from that branch. */}
+            {kind !== "update" && <button
               type="button"
               className="icon"
               title={t("timeline.undoAction")}
@@ -83,7 +85,7 @@ export default function Timeline({ task, review }: Props) {
               onClick={() => review.askUndo({ undo: { part: { from, to } }, title, added, removed })}
             >
               <Undo2 size={13} />
-            </button>
+            </button>}
           </div>
         );
       })}

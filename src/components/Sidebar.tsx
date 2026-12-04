@@ -2,11 +2,12 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import { printShortcut } from "../commands";
+import BranchesPanel from "./BranchesPanel";
 import Splitter, { usePanel } from "./Splitter";
 import TaskList from "./TaskList";
 
 /** What the sidebar can show. */
-export type Panel = "tasks" | "search";
+export type Panel = "tasks" | "search" | "branches";
 
 interface Props {
   panel: Panel;
@@ -20,9 +21,14 @@ interface Props {
   filesRef: (element: HTMLElement | null) => void;
   /** Receives the element where the task on screen shows its search. */
   searchRef: (element: HTMLElement | null) => void;
+  /** The task with changes in the editor that are not saved, if there is one. */
+  unsaved?: number;
+  /** Called after a task's files changed from the sidebar. */
+  onChanged: (id: number) => void;
 }
 
-export default function Sidebar({ panel, tasks, unseen, selected, onSelect, onNew, filesRef, searchRef }: Props) {
+export default function Sidebar(props: Props) {
+  const { panel, tasks, unseen, selected, onSelect, onNew, filesRef, searchRef, unsaved, onChanged } = props;
   const { t } = useTranslation();
   const size = usePanel("sidebar", 262, 180, 480);
 
@@ -35,6 +41,20 @@ export default function Sidebar({ panel, tasks, unseen, selected, onSelect, onNe
           </div>
           {selected === undefined && <p className="muted hint">{t("search.noTask")}</p>}
           <div ref={searchRef} />
+        </aside>
+        <Splitter label={t("resize.sidebar")} panel={size} grows="right" />
+      </>
+    );
+  }
+
+  if (panel === "branches") {
+    return (
+      <>
+        <aside className="sidebar" style={{ width: size.size }} aria-label={t("branches.label")}>
+          <div className="panel-head">
+            <h2>{t("branches.label")}</h2>
+          </div>
+          <BranchesPanel tasks={tasks} selected={selected} onSelect={onSelect} unsaved={unsaved} onChanged={onChanged} />
         </aside>
         <Splitter label={t("resize.sidebar")} panel={size} grows="right" />
       </>

@@ -75,6 +75,28 @@ pub fn bring(worktree: &Path, target: &str, message: &str) -> Result<()> {
     }
 }
 
+/// Brings `target` into the worktree's branch with a merge commit, after
+/// committing what the worktree has. Returns whether `target` had anything
+/// new. The caller makes sure that there are no conflicts; if the merge fails
+/// all the same, the files are left as they were.
+pub fn update(worktree: &Path, target: &str, message: &str) -> Result<bool> {
+    commit(worktree, message)?;
+    let target_ref = format!("refs/heads/{target}");
+    let has_it = try_git(
+        worktree,
+        &["merge-base", "--is-ancestor", &target_ref, "HEAD"],
+    )?;
+    if has_it.status.success() {
+        return Ok(false);
+    }
+    let message = format!("Merge branch '{target}'");
+    let merged = git(worktree, &["merge", "--no-ff", "-m", &message, &target_ref]);
+    if merged.is_err() {
+        let _ = git(worktree, &["merge", "--abort"]);
+    }
+    merged.map(|_| true)
+}
+
 /// Commits everything in the worktree. Returns whether there was anything.
 pub fn commit(worktree: &Path, message: &str) -> Result<bool> {
     git(worktree, &["add", "--all"])?;
@@ -221,6 +243,25 @@ mod tests {
         assert_eq!(log, "Merge x\nChange a\na");
         let status = git(dir.path(), &["status", "--porcelain"]).unwrap();
         assert_eq!(status, "?? mine.txt");
+    }
+
+    #[test]
+    fn brings_the_repository_into_a_task() {
+        let (dir, _root, path) = task();
+        fs::write(dir.path().join("b.txt"), "b\n").unwrap();
+        commit(dir.path(), "Add b").unwrap();
+
+        assert!(update(&path, "main", "Change a").unwrap());
+        assert!(!update(&path, "main", "Change a").unwrap());
+
+        assert_eq!(read(&path), "task\n");
+        assert_eq!(fs::read_to_string(path.join("b.txt")).unwrap(), "b\n");
+        let log = git(&path, &["log", "--format=%s", "-1"]).unwrap();
+        assert_eq!(log, "Merge branch 'main'");
+        assert_eq!(git(&path, &["status", "--porcelain"]).unwrap(), "");
+        // Only the task's own change is left to merge.
+        let base = git(dir.path(), &["merge-base", "HEAD", "task/x"]).unwrap();
+        assert_eq!(base, git(dir.path(), &["rev-parse", "HEAD"]).unwrap());
     }
 
     #[test]

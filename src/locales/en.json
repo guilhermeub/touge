@@ -25,6 +25,7 @@
     "stopCheck": "Stop the check",
     "toggleSidebar": "Show or hide the sidebar",
     "search": "Search the task's files",
+    "branches": "Show the branches",
     "unified": "Diff: one column",
     "split": "Diff: side by side",
     "discard": "Discard this change"
@@ -84,6 +85,34 @@
   "tabs": {
     "label": "Open tasks",
     "close": "Close {{title}}"
+  },
+  "branches": {
+    "label": "Branches",
+    "target": "Approved tasks go to",
+    "detached": "The repository is on no branch, so tasks have nowhere to go.",
+    "empty": "No task has a branch here.",
+    "open": "In progress",
+    "delivered": "Delivered",
+    "behind_one": "{{count}} commit behind",
+    "behind_other": "{{count}} commits behind",
+    "ahead_one": "{{count}} commit ahead",
+    "ahead_other": "{{count}} commits ahead",
+    "uncommitted": "work not committed",
+    "same": "nothing new",
+    "pullRequest": "pull request",
+    "conflicts_one": "Conflicts in {{count}} file. Open the task and approve it to ask the agent to resolve.",
+    "conflicts_other": "Conflicts in {{count}} files. Open the task and approve it to ask the agent to resolve.",
+    "update": "Update with {{target}}",
+    "unsaved": "Save the file that is open in the editor first.",
+    "clean": "Delete folder and branch",
+    "copy": "Copy the branch's name",
+    "reveal": "Show the folder",
+    "cleanTitle": "Delete this task's folder and branch?",
+    "cleanWarning": "The task was delivered, so its work is in the repository's branch or in its pull request. The folder, the local branch and the history of its changes are deleted. The conversation stays. This cannot be undone.",
+    "cleanUncommitted": "The folder has changes that were made after the task was delivered. They will be lost.",
+    "cleanCancel": "Keep them",
+    "cleanConfirm": "Delete",
+    "gone": "This task's folder and branch were deleted after it was delivered. The conversation is kept to read."
   },
   "attention": {
     "title": "Waiting for you",
@@ -286,12 +315,14 @@
       "edits": "Showing your edits between two turns.",
       "earlier": "Showing what changed before the first turn.",
       "since": "Showing what changed since your last request.",
-      "undo": "Showing what you undid."
+      "undo": "Showing what you undid.",
+      "update": "Showing what came from the repository's branch."
     },
     "wholeOnly": "Marking as reviewed and approving are for the whole task.",
     "whole": "Show the whole task",
     "nothing": "Nothing changed here.",
     "undo": "You undid changes",
+    "update": "Updated with {{branch}}",
     "undoAction": "Undo"
   },
   "undo": {

@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::agent::events::Event;
 use crate::commands::Commands;
 use crate::error::Result;
-use crate::review::{Change, Comment, Reply, Turn};
+use crate::review::{Change, Comment, Reply, StretchKind, Turn};
 use crate::tasks::{Status, Task};
 use crate::tester::Test;
 
@@ -62,6 +62,14 @@ const SCHEMA: &str = "
         told INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS undos_by_task ON undos (task);
+    CREATE TABLE IF NOT EXISTS updates (
+        id INTEGER PRIMARY KEY,
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        start TEXT NOT NULL,
+        end TEXT NOT NULL,
+        target TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS updates_by_task ON updates (task);
     CREATE TABLE IF NOT EXISTS reviewed (
         task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
         hunk TEXT NOT NULL,
@@ -343,7 +351,7 @@ impl Store {
                 prompt: row.get(0)?,
                 start: row.get(1)?,
                 end: row.get(2)?,
-                undo: false,
+                kind: StretchKind::Turn,
             })
         })?;
         Ok(turns.collect::<rusqlite::Result<_>>()?)
@@ -370,10 +378,47 @@ impl Store {
                 prompt: row.get(0)?,
                 start: row.get(1)?,
                 end: row.get(2)?,
-                undo: true,
+                kind: StretchKind::Undo,
             })
         })?;
         Ok(undos.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Records that `target` was brought into the task, with the snapshots of
+    /// the files before and after it.
+    pub fn add_update(&self, task: i64, start: &str, end: &str, target: &str) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO updates (task, start, end, target) VALUES (?, ?, ?, ?)",
+            params![task, start, end, target],
+        )?;
+        Ok(())
+    }
+
+    /// The times that a branch was brought into the task, in order. Each has
+    /// the branch in place of a prompt.
+    pub fn updates(&self, task: i64) -> Result<Vec<Turn>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT target, start, end FROM updates WHERE task = ? ORDER BY id")?;
+        let updates = query.query_map([task], |row| {
+            Ok(Turn {
+                prompt: row.get(0)?,
+                start: row.get(1)?,
+                end: row.get(2)?,
+                kind: StretchKind::Update,
+            })
+        })?;
+        Ok(updates.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Whether a pull request was ever opened for the task.
+    pub fn has_pull_request(&self, task: i64) -> Result<bool> {
+        let found = self.0.query_row(
+            "SELECT EXISTS (SELECT 1 FROM events WHERE task = ? AND json_extract(event, '$.type') = 'pullRequest')",
+            [task],
+            |row| row.get(0),
+        )?;
+        Ok(found)
     }
 
     /// The files of what was taken back and the agent does not know of yet.
@@ -546,6 +591,7 @@ fn task(row: &Row) -> rusqlite::Result<Task> {
         kind: row.get("kind")?,
         requests: Vec::new(),
         tests_failed: false,
+        gone: false,
     })
 }
 
@@ -694,14 +740,21 @@ mod tests {
             prompt: prompt.into(),
             start: start.into(),
             end: end.map(Into::into),
-            undo: false,
+            kind: StretchKind::Turn,
         };
         store.add_undo(task, "s1", "s2", "a.txt\nb.txt").unwrap();
         assert_eq!(store.untold_undos(task).unwrap(), ["a.txt\nb.txt"]);
         store.tell_undos(task).unwrap();
         assert!(store.untold_undos(task).unwrap().is_empty());
         let undos = store.undos(task).unwrap();
-        assert_eq!((undos.len(), undos[0].undo), (1, true));
+        assert_eq!((undos.len(), undos[0].kind), (1, StretchKind::Undo));
+        store.add_update(task, "s2", "s3", "main").unwrap();
+        let updates = store.updates(task).unwrap();
+        assert_eq!(
+            (updates[0].prompt.as_str(), updates[0].kind),
+            ("main", StretchKind::Update)
+        );
+        assert!(!store.has_pull_request(task).unwrap());
         assert_eq!(
             store.turns(task).unwrap(),
             [

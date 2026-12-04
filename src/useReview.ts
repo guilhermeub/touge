@@ -21,7 +21,7 @@ import { type Change, groupByIntent, groupBySteps, isAt, lastSummary, type Place
 /** A part of the task's history that the review shows in place of the whole task. */
 export interface Part extends Range {
   /** `since` is everything after the user's last request. */
-  kind: "turn" | "edits" | "earlier" | "undo" | "since";
+  kind: "turn" | "edits" | "earlier" | "undo" | "update" | "since";
   /** What the agent was asked, in a turn. */
   prompt?: string;
 }
