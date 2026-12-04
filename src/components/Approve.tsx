@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { printShortcut, useCommands } from "../commands";
-import { useTests } from "../evidence";
+import { useChecks, useTests } from "../evidence";
 import { type Approval, approveTask, openPullRequest, resolveTask, type Review, type Task } from "../backend";
 import ErrorMessage from "./ErrorMessage";
 
@@ -33,6 +33,9 @@ export default function Approve(props: Props) {
   const [error, setError] = useState<unknown>();
   const { verdict } = useTests();
   const doubt = verdict === "failed" || verdict === "stale" || verdict === "running";
+  const checks = useChecks();
+  // Only what the check says about the files as they are, and only what the task itself brought.
+  const errors = checks.fresh ? checks.mine.filter(({ severity }) => severity === "error").length : 0;
   const { snapshot, target, conflicts = [] } = review ?? {};
   const ready = !disabled && !!snapshot && !!target && review!.hunks.length > 0;
 
@@ -108,6 +111,7 @@ export default function Approve(props: Props) {
             {unreviewed > 0 && <p className="warning">{t("ship.unreviewed", { count: unreviewed })}</p>}
             {unresolved > 0 && <p className="warning">{t("ship.unresolved", { count: unresolved })}</p>}
             {doubt && <p className="warning">{t(`ship.tests.${verdict}`)}</p>}
+            {errors > 0 && <p className="warning">{t("ship.problems", { count: errors })}</p>}
             <label>
               {t("ship.message")}
               <textarea rows={5} value={text} onChange={(event) => setText(event.target.value)} />

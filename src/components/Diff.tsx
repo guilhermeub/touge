@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Comment, Context, Hunk, Line } from "../backend";
+import { useChecks } from "../evidence";
 import { highlight, type Token } from "../highlight";
 import { changedIn, mark, type Range, rows } from "../lines";
 import { isAt, lineOf, type Place, place, wholeOf } from "../review";
@@ -85,6 +86,23 @@ export default function Diff({ hunk, showFile, split, canComment, first: leads, 
   const [all, showAll] = useState(false);
   const [selected, select] = useState<Place>();
   const loading = useRef(false);
+  const checks = useChecks();
+  // What the check found in this file. Not in a part of the task, whose lines have the numbers of an earlier time,
+  // and not after the files changed.
+  const problems = useMemo(
+    () =>
+      canComment === true && checks.fresh
+        ? [...checks.mine, ...checks.others].filter((problem) => problem.file === hunk.file)
+        : [],
+    [canComment, checks.fresh, checks.mine, checks.others, hunk.file],
+  );
+  const problemsAt = (at: Place) => (at.removed ? [] : problems.filter((problem) => problem.line === at.line));
+  /** Marks a line that has a problem, by the worst one. */
+  function flag(at: Place) {
+    const found = problemsAt(at);
+    if (found.length === 0) return "";
+    return found.some(({ severity }) => severity === "error") ? " has-error" : " has-warning";
+  }
   // Lines of the file that the hunk does not have, in the order of the file.
   const [above, setAbove] = useState<string[]>([]);
   const [below, setBelow] = useState<string[]>([]);
@@ -152,7 +170,7 @@ export default function Diff({ hunk, showFile, split, canComment, first: leads, 
     // A label and radio buttons let the arrow keys move between lines.
     const Tag = can ? "label" : "div";
     return (
-      <Tag className={`line ${name}`}>
+      <Tag className={`line ${name}${flag(at)}`}>
         {can && choice(at)}
         {side !== "new" && <span className="number">{line.old}</span>}
         {side !== "old" && <span className="number">{line.new}</span>}
@@ -185,7 +203,7 @@ export default function Diff({ hunk, showFile, split, canComment, first: leads, 
   function plainLine(tokens: Token[], numbers: (number | null | undefined)[], at?: Place) {
     const Tag = at && canComment ? "label" : "div";
     return (
-      <Tag className="line">
+      <Tag className={`line${at ? flag(at) : ""}`}>
         {at && canComment && choice(at)}
         {numbers.map((number, i) => (
           <span key={i} className="number">
@@ -201,13 +219,25 @@ export default function Diff({ hunk, showFile, split, canComment, first: leads, 
   /** The comments on a line, and the field for a new one if the line is chosen. */
   function notes(at?: Place) {
     if (!at) return null;
+    const here = comments.filter((comment) => isAt(comment, at));
     return (
       <>
-        {comments
-          .filter((comment) => isAt(comment, at))
-          .map((comment) => (
-            <CommentNote key={comment.id} comment={comment} {...commentActions} />
-          ))}
+        {problemsAt(at).map((problem, i) => (
+          <div key={i} className="comment problem">
+            <b className={problem.severity}>{t(`problems.severity.${problem.severity}`)}</b>
+            <p>{problem.message}</p>
+            {here.some((comment) => comment.text === problem.message) ? (
+              <span className="muted">{t("problems.asked")}</span>
+            ) : (
+              <button type="button" className="small" onClick={() => onComment(at, problem.message)}>
+                {t("problems.fix")}
+              </button>
+            )}
+          </div>
+        ))}
+        {here.map((comment) => (
+          <CommentNote key={comment.id} comment={comment} {...commentActions} />
+        ))}
         {chosen(at) && (
           <CommentField
             line={at.line}
