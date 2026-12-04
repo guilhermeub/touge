@@ -1,0 +1,344 @@
+//! What a task changed, and which of the agent's steps changed it.
+
+use std::collections::HashMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::Result;
+use crate::repo::git;
+
+/// A snapshot of the task's files and the tool call that led to it, if any.
+pub struct Change {
+    pub tool_call: Option<String>,
+    pub snapshot: String,
+}
+
+/// What the user sees when reviewing a task.
+#[derive(Debug, Serialize)]
+pub struct Review {
+    pub hunks: Vec<Hunk>,
+    /// The ids of the hunks that the user has reviewed.
+    pub reviewed: Vec<String>,
+    /// Not sent to the agent yet.
+    pub comments: Vec<Comment>,
+}
+
+/// The user's comment on a line of the diff.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+pub struct Comment {
+    #[serde(default)]
+    pub id: i64,
+    pub file: String,
+    pub line: u32,
+    /// The line number is from before the task.
+    pub removed: bool,
+    /// The line itself, because its number changes when the agent goes on.
+    pub code: String,
+    pub text: String,
+}
+
+/// A part of a file that changed, with some lines around it. Has no lines if
+/// git shows none, as with binary and renamed files.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Hunk {
+    /// Depends only on the content, so it changes when the hunk does.
+    pub id: String,
+    pub file: String,
+    /// The file's earlier name, if it was renamed.
+    pub from: Option<String>,
+    /// The last tool call that changed these lines. `None` if it was something
+    /// else, such as an edit by the user.
+    pub step: Option<String>,
+    pub lines: Vec<Line>,
+}
+
+/// Removed lines have no new number, and added lines have no old one.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Line {
+    pub old: Option<u32>,
+    pub new: Option<u32>,
+    pub text: String,
+}
+
+/// Compares the last snapshot with the files from before the first one.
+/// `changes` must be in order.
+pub fn hunks(repo: &Path, changes: &[Change]) -> Result<Vec<Hunk>> {
+    let (Some(first), Some(last)) = (changes.first(), changes.last()) else {
+        return Ok(Vec::new());
+    };
+    let base = git(repo, &["rev-parse", &format!("{}~", first.snapshot)])?;
+    let diff = |format: &[&str]| {
+        let command = [&["diff-tree", "-r", "-M"], format, &[&base, &last.snapshot]];
+        git(repo, &command.concat())
+    };
+    let names = names(&diff(&["--name-status", "-z"])?);
+    let patch = diff(&["-p", "-U3", "--inter-hunk-context=0"])?;
+    let history = History {
+        repo,
+        range: format!("{base}..{}", last.snapshot),
+        order: changes
+            .iter()
+            .enumerate()
+            .map(|(i, change)| (change.snapshot.as_str(), i))
+            .collect(),
+    };
+
+    let mut hunks = Vec::new();
+    let mut seen = HashMap::new();
+    for ((from, file), patch) in names.iter().zip(files(&patch)) {
+        let mut parts = lines(&patch);
+        if parts.is_empty() {
+            parts.push(Vec::new());
+        }
+        let authors = history.authors(from, file, &parts);
+        for (lines, author) in parts.into_iter().zip(authors) {
+            let id = id(file, &lines);
+            let copies = seen.entry(id.clone()).or_insert(0);
+            *copies += 1;
+            hunks.push(Hunk {
+                id: format!("{id}-{copies}"),
+                file: file.clone(),
+                from: (from != file).then(|| from.clone()),
+                step: author.and_then(|i| changes[i].tool_call.clone()),
+                lines,
+            });
+        }
+    }
+    Ok(hunks)
+}
+
+/// The old and new name of each changed file, in the order of the patch.
+fn names(status: &str) -> Vec<(String, String)> {
+    let mut names = Vec::new();
+    let mut fields = status.split_terminator('\0');
+    while let (Some(kind), Some(from)) = (fields.next(), fields.next()) {
+        let renamed = kind.starts_with(['R', 'C']);
+        let to = if renamed { fields.next() } else { None };
+        let pair = (from.to_owned(), to.unwrap_or(from).to_owned());
+        // Git shows a file that became a link as one removed and one added.
+        if kind == "T" {
+            names.push(pair.clone());
+        }
+        names.push(pair);
+    }
+    names
+}
+
+/// Splits a patch into the lines of each file. No line of a file's content can
+/// look like the header, because those start with a space, a sign or a backslash.
+fn files(patch: &str) -> Vec<Vec<&str>> {
+    let mut files: Vec<Vec<&str>> = Vec::new();
+    for line in patch.split('\n') {
+        if line.starts_with("diff --git ") {
+            files.push(Vec::new());
+        } else if let Some(file) = files.last_mut() {
+            file.push(line);
+        }
+    }
+    files
+}
+
+/// The lines of each hunk in a file's patch.
+fn lines(patch: &[&str]) -> Vec<Vec<Line>> {
+    let mut hunks: Vec<Vec<Line>> = Vec::new();
+    let (mut old, mut new) = (0, 0);
+    for line in patch {
+        if let Some(header) = line.strip_prefix("@@ ") {
+            let mut starts = header.split(' ').map(|range| {
+                let start = range[1..].split(',').next().unwrap_or_default();
+                start.parse().unwrap_or(0)
+            });
+            old = starts.next().unwrap_or(0);
+            new = starts.next().unwrap_or(0);
+            hunks.push(Vec::new());
+            continue;
+        }
+        let Some(hunk) = hunks.last_mut() else {
+            continue;
+        };
+        let Some(sign @ (' ' | '+' | '-')) = line.chars().next() else {
+            continue;
+        };
+        let line = Line {
+            old: (sign != '+').then_some(old),
+            new: (sign != '-').then_some(new),
+            text: line[1..].to_owned(),
+        };
+        old += u32::from(line.old.is_some());
+        new += u32::from(line.new.is_some());
+        hunk.push(line);
+    }
+    hunks
+}
+
+/// FNV-1a, because ids are stored and the standard hash may change.
+fn id(file: &str, lines: &[Line]) -> String {
+    let mut text = file.to_owned();
+    for line in lines {
+        text.push(match (line.old, line.new) {
+            (None, _) => '+',
+            (_, None) => '-',
+            _ => ' ',
+        });
+        text.push_str(&line.text);
+        text.push('\n');
+    }
+    let hash = text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash: u64, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+    });
+    format!("{hash:016x}")
+}
+
+struct History<'a> {
+    repo: &'a Path,
+    range: String,
+    /// The position of each snapshot.
+    order: HashMap<&'a str, usize>,
+}
+
+impl History<'_> {
+    /// The position of the last snapshot that changed each hunk.
+    fn authors(&self, from: &str, file: &str, hunks: &[Vec<Line>]) -> Vec<Option<usize>> {
+        let has = |wanted: fn(&Line) -> bool| hunks.iter().flatten().any(wanted);
+        let added = match has(|line| line.old.is_none()) {
+            true => self.blame(&[], file),
+            false => HashMap::new(),
+        };
+        let removed = match has(|line| line.new.is_none()) {
+            true => self.blame(&["--reverse"], from),
+            false => HashMap::new(),
+        };
+        let author = |line: &Line| match (line.old, line.new) {
+            (None, Some(new)) => self.order.get(added.get(&new)?.as_str()).copied(),
+            // Here git gives the last snapshot that still had the line.
+            (Some(old), None) => {
+                let before = self.order.get(removed.get(&old)?.as_str());
+                Some(before.map_or(0, |i| i + 1)).filter(|i| *i < self.order.len())
+            }
+            _ => None,
+        };
+        hunks
+            .iter()
+            .map(|lines| {
+                let author = lines.iter().filter_map(author).max();
+                author.or_else(|| self.last_change(file))
+            })
+            .collect()
+    }
+
+    /// The snapshot behind each line of a file. Empty if git cannot tell.
+    fn blame(&self, options: &[&str], file: &str) -> HashMap<u32, String> {
+        // A file with revisions to ignore may be configured but missing.
+        let blame = ["-c", "blame.ignoreRevsFile=", "blame", "--incremental"];
+        let command = [&blame, options, &[&self.range, "--", file]].concat();
+        let output = git(self.repo, &command).unwrap_or_default();
+        let mut authors = HashMap::new();
+        let mut starts = true;
+        for line in output.lines() {
+            if starts {
+                let mut fields = line.split(' ');
+                let snapshot = fields.next().unwrap_or_default();
+                let mut numbers = fields.skip(1).map(|n| n.parse().unwrap_or(0));
+                let first: u32 = numbers.next().unwrap_or(0);
+                let count = numbers.next().unwrap_or(0);
+                authors.extend((first..first + count).map(|n| (n, snapshot.to_owned())));
+            }
+            starts = line.starts_with("filename ");
+        }
+        authors
+    }
+
+    fn last_change(&self, file: &str) -> Option<usize> {
+        let log = ["--literal-pathspecs", "log", "-1", "--format=%H"];
+        let command = [&log[..], &[&self.range, "--", file]].concat();
+        let snapshot = git(self.repo, &command).ok()?;
+        self.order.get(snapshot.as_str()).copied()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::worktree::{self, snapshot};
+
+    #[test]
+    fn links_each_hunk_to_the_last_step_that_changed_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let repo = worktree::tests::repo(dir.path());
+        let numbers = |changes: &[(usize, &str)]| {
+            let mut lines: Vec<String> = (1..=40).map(|n| n.to_string()).collect();
+            for (line, text) in changes {
+                lines[line - 1] = (*text).to_owned();
+            }
+            lines.join("\n") + "\n"
+        };
+        for (file, text) in [
+            ("n.txt", numbers(&[])),
+            ("gone.txt", "x\n".into()),
+            ("old é.txt", numbers(&[])),
+        ] {
+            std::fs::write(dir.path().join(file), text).unwrap();
+        }
+        git(dir.path(), &["add", "."]).unwrap();
+        let identity = ["-c", "user.name=t", "-c", "user.email=t@t"];
+        git(
+            dir.path(),
+            &[&identity[..], &["commit", "-m", "b"]].concat(),
+        )
+        .unwrap();
+        let (path, branch) = worktree::create(&repo, root.path(), "x").unwrap();
+        let write = |file: &str, text: &str| std::fs::write(path.join(file), text).unwrap();
+        let mut changes = Vec::new();
+        let mut step = |tool_call: Option<&str>| {
+            changes.push(Change {
+                tool_call: tool_call.map(Into::into),
+                snapshot: snapshot(&path, &branch).unwrap().unwrap(),
+            });
+        };
+
+        write("n.txt", &numbers(&[(2, "two"), (20, "twenty")]));
+        step(Some("one"));
+        // Without the last line.
+        let shorter = numbers(&[(2, "TWO"), (20, "twenty")]);
+        write("n.txt", shorter.strip_suffix("40\n").unwrap());
+        std::fs::rename(path.join("old é.txt"), path.join("new é.txt")).unwrap();
+        step(Some("two"));
+        std::fs::remove_file(path.join("gone.txt")).unwrap();
+        write("image", "\0");
+        step(None);
+
+        let hunks = hunks(&path, &changes).unwrap();
+
+        let found: Vec<_> = hunks
+            .iter()
+            .map(|hunk| (hunk.file.as_str(), hunk.step.as_deref(), hunk.lines.len()))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("gone.txt", None, 1),
+                ("image", None, 0),
+                ("n.txt", Some("two"), 6),
+                ("n.txt", Some("one"), 8),
+                ("n.txt", Some("two"), 4),
+                ("new é.txt", Some("two"), 0),
+            ]
+        );
+        assert_eq!(hunks[5].from.as_deref(), Some("old é.txt"));
+        let line = |old, new, text: &str| Line {
+            old,
+            new,
+            text: text.into(),
+        };
+        assert_eq!(
+            hunks[2].lines[..3],
+            [
+                line(Some(1), Some(1), "1"),
+                line(Some(2), None, "2"),
+                line(None, Some(2), "TWO"),
+            ]
+        );
+    }
+}

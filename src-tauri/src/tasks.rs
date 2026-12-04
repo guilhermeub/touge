@@ -7,6 +7,7 @@ use agent_client_protocol::v1::schema::{StopReason, ToolCallStatus};
 use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::Channel;
+use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
 use crate::agent::events::Event;
@@ -14,6 +15,7 @@ use crate::agent::{Agent, Command};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
+use crate::review::{self, Comment, Review};
 use crate::store::Store;
 use crate::worktree;
 
@@ -65,8 +67,21 @@ struct Live {
     agent: Agent,
     /// Permission requests without an answer.
     waiting: HashSet<String>,
-    /// Asks for a snapshot and says which tool call just ended, if any.
-    snapshots: Sender<Option<String>>,
+    snapshots: Sender<Snapshot>,
+    /// The agent finished its turn and is about to describe its changes. The
+    /// task is saved as ready for review, so nothing is lost if Touge closes.
+    summarizing: bool,
+    /// The hunks in the last summary that Touge asked for.
+    summarized: Vec<String>,
+}
+
+/// Asks for a snapshot of a task's files.
+#[derive(Default)]
+struct Snapshot {
+    /// The tool call that just ended, if any.
+    after: Option<String>,
+    /// Dropped when the snapshot has been taken.
+    _done: Option<oneshot::Sender<()>>,
 }
 
 impl Tasks {
@@ -136,9 +151,14 @@ impl Tasks {
             let snapshots = self.take_snapshots(&task);
             let tasks = self.clone();
             let emit = Arc::new(move |event| {
+                let ended = matches!(event, Event::TurnEnded { .. });
                 // The task may have been deleted in the meantime.
                 if let Err(e) = tasks.lock().record(id, event) {
                     eprintln!("task {id}: {e:?}");
+                }
+                if ended {
+                    let tasks = tasks.clone();
+                    tokio::spawn(async move { tasks.summarize(id).await });
                 }
             });
             match Agent::start(config, task.worktree.as_ref(), task.session, emit) {
@@ -147,6 +167,8 @@ impl Tasks {
                         agent,
                         waiting: HashSet::new(),
                         snapshots,
+                        summarizing: false,
+                        summarized: Vec::new(),
                     };
                     inner.live.insert(id, live);
                 }
@@ -163,18 +185,18 @@ impl Tasks {
 
     /// Starts a thread that takes the task's snapshots, because git can be slow.
     /// It ends when the sender is dropped.
-    fn take_snapshots(&self, task: &Task) -> Sender<Option<String>> {
-        let (sender, requests) = channel::<Option<String>>();
+    fn take_snapshots(&self, task: &Task) -> Sender<Snapshot> {
+        let (sender, requests) = channel::<Snapshot>();
         let tasks = self.clone();
         let task = task.clone();
         std::thread::spawn(move || {
-            for tool_call in requests {
+            for request in requests {
                 let saved =
                     worktree::snapshot(task.worktree.as_ref(), &task.branch).and_then(|snapshot| {
                         match snapshot {
                             Some(commit) => {
                                 let store = &tasks.lock().store;
-                                store.add_change(task.id, tool_call.as_deref(), &commit)
+                                store.add_change(task.id, request.after.as_deref(), &commit)
                             }
                             None => Ok(()),
                         }
@@ -185,6 +207,66 @@ impl Tasks {
             }
         });
         sender
+    }
+
+    /// What the task has changed until now.
+    pub async fn review(&self, id: i64) -> Result<Review> {
+        let task = self.lock().store.task(id)?;
+        let live = self.lock().live.get(&id).map(|live| live.snapshots.clone());
+        let snapshots = live.unwrap_or_else(|| self.take_snapshots(&task));
+        let (done, taken) = oneshot::channel();
+        let _ = snapshots.send(Snapshot {
+            after: None,
+            _done: Some(done),
+        });
+        let _ = taken.await;
+
+        let changes = self.lock().store.changes(id)?;
+        let hunks = review::hunks(task.repo.as_ref(), &changes)?;
+        let store = &self.lock().store;
+        Ok(Review {
+            hunks,
+            reviewed: store.reviewed(id)?,
+            comments: store.comments(id)?,
+        })
+    }
+
+    /// Asks the agent to describe its changes, if there are new ones.
+    async fn summarize(&self, id: i64) {
+        let summarizing = |live: &Live| live.summarizing;
+        if !self.lock().live.get(&id).is_some_and(summarizing) {
+            return;
+        }
+        let review = self.review(id).await;
+        let mut inner = self.lock();
+        let Some(live) = inner.live.get_mut(&id) else {
+            return;
+        };
+        let hunks = review.map(|review| review.hunks).unwrap_or_default();
+        let ids: Vec<_> = hunks.iter().map(|hunk| hunk.id.clone()).collect();
+        if ids.is_empty() || ids == live.summarized {
+            live.summarizing = false;
+            let _ = inner.show_list();
+        } else {
+            live.summarized = ids;
+            live.agent.send(Command::Summarize { hunks });
+        }
+    }
+
+    pub fn set_reviewed(&self, id: i64, hunks: &[String], reviewed: bool) -> Result<()> {
+        let store = &self.lock().store;
+        hunks
+            .iter()
+            .try_for_each(|hunk| store.set_reviewed(id, hunk, reviewed))
+    }
+
+    pub fn add_comment(&self, id: i64, comment: &Comment) -> Result<i64> {
+        self.lock().store.add_comment(id, comment)
+    }
+
+    pub fn delete_comments(&self, comments: &[i64]) -> Result<()> {
+        let store = &self.lock().store;
+        comments.iter().try_for_each(|id| store.delete_comment(*id))
     }
 
     pub fn cancel(&self, id: i64) -> Result<()> {
@@ -237,8 +319,15 @@ impl Tasks {
 impl Inner {
     fn show_list(&self) -> Result<()> {
         if let (Some(list), Some(repo)) = (&self.list, &self.repo) {
+            let mut tasks = self.store.tasks(&repo.path)?;
+            for task in &mut tasks {
+                if self.live.get(&task.id).is_some_and(|live| live.summarizing) {
+                    task.status = Status::Running;
+                    task.activity = None;
+                }
+            }
             // Fails only when the window is gone.
-            let _ = list.send(self.store.tasks(&repo.path)?);
+            let _ = list.send(tasks);
         }
         Ok(())
     }
@@ -261,14 +350,17 @@ impl Inner {
                         Some(ToolCallStatus::Completed | ToolCallStatus::Failed)
                     ) =>
                 {
-                    let _ = live.snapshots.send(Some(tool.id.clone()));
+                    let _ = live.snapshots.send(Snapshot {
+                        after: Some(tool.id.clone()),
+                        ..Default::default()
+                    });
                 }
                 // Catches what the user or a late process changed.
                 Event::Prompt { .. }
                 | Event::TurnEnded { .. }
                 | Event::TurnFailed { .. }
                 | Event::Stopped { .. } => {
-                    let _ = live.snapshots.send(None);
+                    let _ = live.snapshots.send(Snapshot::default());
                 }
                 _ => {}
             }
@@ -276,9 +368,12 @@ impl Inner {
 
         let before = self.store.task(id)?;
         let mut task = before.clone();
+        let summarized = matches!(event, Event::Summary { .. });
         self.apply(&mut task, event);
         if task != before {
             self.store.update_task(&task)?;
+        }
+        if task != before || summarized {
             self.show_list()?;
         }
         Ok(())
@@ -295,7 +390,7 @@ impl Inner {
                 task.status = Status::Running;
                 task.activity = None;
             }
-            Event::Text { .. } => {}
+            Event::Text { .. } | Event::Plan { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
             Event::Permission { id, tool, .. } => {
                 task.status = Status::Approval;
@@ -315,10 +410,20 @@ impl Inner {
             Event::Cancelled => {
                 if let Some(live) = self.live.get_mut(&task.id) {
                     live.waiting.clear();
+                    if !live.summarizing {
+                        task.status = Status::Running;
+                    }
                 }
-                task.status = Status::Running;
+            }
+            Event::Summary { .. } => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.summarizing = false;
+                }
             }
             Event::TurnEnded { reason } => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.summarizing = reason == StopReason::EndTurn;
+                }
                 task.status = match reason {
                     StopReason::EndTurn => Status::Review,
                     _ => Status::Stopped,

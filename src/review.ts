@@ -1,0 +1,105 @@
+import type { Comment, Hunk, Line, PlanStep, Summary } from "./backend";
+import type { Item, ToolItem } from "./conversation";
+
+/** Hunks that are reviewed together. */
+export interface Change {
+  id: string;
+  /** In the agent's own words, like `why`. Absent if it did not describe the change. */
+  title?: string;
+  why?: string;
+  risk?: Summary["changes"][number]["risk"];
+  hunks: Hunk[];
+}
+
+export const toolItems = (items: Item[]) => items.filter((item): item is ToolItem => item.kind === "tool");
+
+/** What a step did: the agent's description, or else the command or file. */
+export function describe({ tool }: ToolItem) {
+  const { description } = (tool.input ?? {}) as { description?: unknown };
+  return typeof description === "string" ? description : tool.title;
+}
+
+export function lastSummary(items: Item[]) {
+  const item = items.findLast((item) => item.kind === "summary");
+  return item?.summary ?? undefined;
+}
+
+/** The agent's last plan. Marks the steps it was at when it made `change`. */
+export function planOf(items: Item[], change: Change) {
+  const at = new Set<string>();
+  let plan: PlanStep[] = [];
+  for (const item of items) {
+    if (item.kind === "plan") plan = item.steps;
+    if (item.kind === "tool" && change.hunks.some(({ step }) => step === item.tool.id)) {
+      plan.filter(({ status }) => status === "in_progress").forEach(({ text }) => at.add(text));
+    }
+  }
+  return plan.map(({ text }) => ({ text, current: at.has(text) }));
+}
+
+/** The last tool call that ran `command`, maybe with others. */
+export const findCommand = (items: Item[], command: string) =>
+  toolItems(items).findLast(({ tool }) => {
+    const { command: ran } = (tool.input ?? {}) as { command?: unknown };
+    return command !== "" && typeof ran === "string" && ran.includes(command);
+  });
+
+/** The text that a tool call returned. */
+export function output({ tool }: ToolItem) {
+  const parts = (tool.content ?? []) as { content?: { text?: string } }[];
+  return parts.map((part) => part.content?.text ?? "").join("\n").trim();
+}
+
+/** Groups hunks by what the agent was trying to do, riskiest first. */
+export function groupByIntent(hunks: Hunk[], { changes }: Summary): Change[] {
+  const risks = ["high", "medium", "low"];
+  const groups = changes
+    .toSorted((a, b) => risks.indexOf(a.risk) - risks.indexOf(b.risk))
+    .map(({ title, why, risk, parts }) => {
+      return { title, why, risk, hunks: hunks.filter(({ id }) => parts.includes(id)) };
+    });
+  const known = new Set(changes.flatMap(({ parts }) => parts));
+  return identify([...groups, { hunks: hunks.filter(({ id }) => !known.has(id)) }]);
+}
+
+function identify(groups: Omit<Change, "id">[]): Change[] {
+  return groups
+    .filter(({ hunks }) => hunks.length > 0)
+    .map((group) => ({ ...group, id: group.hunks[0].id }));
+}
+
+/** Groups hunks by the step that made them, in the order of the steps. */
+export function groupBySteps(hunks: Hunk[], items: Item[]): Change[] {
+  const steps = toolItems(items);
+  const groups = steps.map((step) => ({
+    title: describe(step),
+    hunks: hunks.filter((hunk) => hunk.step === step.tool.id),
+  }));
+  const known = new Set(steps.map(({ tool }) => tool.id));
+  const others = hunks.filter(({ step }) => step === null || !known.has(step));
+  return identify([...groups, { hunks: others }]);
+}
+
+export function count(hunks: Hunk[]) {
+  const lines = hunks.flatMap((hunk) => hunk.lines);
+  return {
+    added: lines.filter((line) => line.old === null).length,
+    removed: lines.filter((line) => line.new === null).length,
+    files: new Set(hunks.map(({ file }) => file)).size,
+  };
+}
+
+/** What identifies a line in comments. */
+export function place(hunk: Hunk, line: Line) {
+  const removed = line.new === null;
+  const file = removed ? (hunk.from ?? hunk.file) : hunk.file;
+  return { file, line: (line.new ?? line.old)!, removed, code: line.text };
+}
+
+export type Place = ReturnType<typeof place>;
+
+export const isAt = (comment: Comment, at: Place) =>
+  comment.file === at.file &&
+  comment.line === at.line &&
+  comment.removed === at.removed &&
+  comment.code === at.code;

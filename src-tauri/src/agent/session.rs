@@ -15,23 +15,35 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::events::Event;
 use crate::error;
+use crate::review::Hunk;
+use crate::summary;
 
 pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// What the user can ask of a running session.
 #[derive(Debug)]
 pub enum Command {
-    Prompt { text: String },
+    Prompt {
+        text: String,
+    },
+    /// Asks for a summary of these changes, outside the conversation.
+    Summarize {
+        hunks: Vec<Hunk>,
+    },
     Cancel,
-    Answer { id: String, option_id: String },
+    Answer {
+        id: String,
+        option_id: String,
+    },
 }
 
 /// Permission requests the user has not answered yet.
 #[derive(Default)]
 struct Permissions {
     waiting: HashMap<String, Responder<RequestPermissionResponse>>,
-    /// Set between a cancel and the next prompt. ACP requires requests that
-    /// arrive in that window to be answered as cancelled.
+    /// Set between a cancel and the next prompt, because ACP requires requests
+    /// that arrive in that window to be answered as cancelled. Also set during
+    /// summaries, which do not need any tools.
     cancelled: bool,
 }
 
@@ -57,14 +69,22 @@ pub async fn run(
     emit: Emit,
 ) -> error::Result<()> {
     let permissions = Arc::new(Mutex::new(Permissions::default()));
+    // The text of the summary that the agent is writing, if it is.
+    let summary = Arc::new(Mutex::new(None::<String>));
     Client
         .v1()
         .name("touge")
         .on_receive_notification(
             {
                 let emit = emit.clone();
+                let summary = summary.clone();
                 async move |notification: SessionNotification, _cx| {
-                    if let Some(event) = translate(notification.update) {
+                    let event = translate(notification.update);
+                    if let Some(Event::Text { text, .. }) = &event
+                        && let Some(summary) = summary.lock().unwrap().as_mut()
+                    {
+                        summary.push_str(text);
+                    } else if let Some(event) = event {
                         emit(event);
                     }
                     Ok(())
@@ -157,6 +177,21 @@ pub async fn run(
                                 Ok(())
                             })?;
                     }
+                    Command::Summarize { hunks } => {
+                        permissions.lock().unwrap().cancelled = true;
+                        *summary.lock().unwrap() = Some(String::new());
+                        let request =
+                            ContentBlock::Text(TextContent::new(summary::request(&hunks)));
+                        let emit = emit.clone();
+                        let summary = summary.clone();
+                        cx.prepare_request(PromptRequest::new(session.clone(), vec![request]))
+                            .on_receiving_result(async move |_| {
+                                let reply = summary.lock().unwrap().take().unwrap_or_default();
+                                let summary = summary::parse(&reply, &hunks);
+                                emit(Event::Summary { summary });
+                                Ok(())
+                            })?;
+                    }
                     Command::Cancel => {
                         cx.send_notification(CancelNotification::new(session.clone()))?;
                         permissions.lock().unwrap().cancel()?;
@@ -177,7 +212,7 @@ pub async fn run(
         .await?
 }
 
-/// Returns `None` for updates that M1 does not show.
+/// Returns `None` for updates that Touge does not show.
 fn translate(update: SessionUpdate) -> Option<Event> {
     match update {
         SessionUpdate::AgentMessageChunk(chunk) => match chunk.content {
@@ -192,6 +227,9 @@ fn translate(update: SessionUpdate) -> Option<Event> {
         }),
         SessionUpdate::ToolCallUpdate(update) => Some(Event::Tool {
             tool: update.into(),
+        }),
+        SessionUpdate::Plan(plan) => Some(Event::Plan {
+            steps: plan.entries.into_iter().map(Into::into).collect(),
         }),
         _ => None,
     }
@@ -315,6 +353,20 @@ mod tests {
 
         let reason = StopReason::Cancelled;
         assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+        // The next prompt can ask again.
+        prompt_until_permission(&commands, &mut events).await;
+    }
+
+    #[tokio::test]
+    async fn summaries_do_not_ask_the_user_for_permission() {
+        let (commands, mut events) = start(None);
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+
+        let hunks = Vec::new();
+        commands.send(Command::Summarize { hunks }).unwrap();
+
+        let summary = None;
+        assert_eq!(events.recv().await, Some(Event::Summary { summary }));
         // The next prompt can ask again.
         prompt_until_permission(&commands, &mut events).await;
     }

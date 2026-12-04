@@ -22,6 +22,7 @@
       "review": "Pronta para revisão",
       "running": "Em execução"
     },
+    "working": "trabalhando",
     "stopped": "parou",
     "review": "terminou",
     "summaryRunning_one": "{{count}} agente em execução",
@@ -48,6 +49,57 @@
       "failed": "Falhou",
       "cancelled": "Cancelada"
     }
+  },
+  "views": {
+    "review": "Revisão",
+    "conversation": "Conversa"
+  },
+  "review": {
+    "byStep": "Mudanças por passo",
+    "progress": "{{done}} de {{total}} revisadas",
+    "inFiles_one": "em {{count}} arquivo",
+    "inFiles_other": "em {{count}} arquivos",
+    "files_one": "{{count}} arquivo",
+    "files_other": "{{count}} arquivos",
+    "other": "Outras mudanças",
+    "noLines": "Este arquivo não tem linhas para mostrar. Ele pode ser binário, estar vazio ou só ter sido renomeado.",
+    "showAll": "Mostrar todas as {{count}} linhas",
+    "reviewed": "Revisada",
+    "mark": "Marcar como revisada",
+    "unmark": "Marcar como não revisada",
+    "working": "O agente está trabalhando. As mudanças são atualizadas quando ele terminar.",
+    "empty": "Esta tarefa não alterou nenhum arquivo.",
+    "comment": "Comentar a linha {{line}}",
+    "addComment": "Adicionar comentário",
+    "deleteComment": "Excluir comentário",
+    "removedLine": "linha removida",
+    "requestChanges_zero": "Pedir mudanças",
+    "requestChanges_one": "Pedir mudanças ({{count}})",
+    "requestChanges_other": "Pedir mudanças ({{count}})",
+    "request": "Revisei suas mudanças. Resolva estes comentários:",
+    "outdated": "Estes comentários são de linhas que mudaram depois. Eles ainda serão enviados.",
+    "byIntent": "Mudanças por intenção",
+    "byRisk": "em ordem de risco, segundo o agente",
+    "risk": {
+      "high": "Risco alto",
+      "medium": "Médio",
+      "low": "Baixo"
+    },
+    "why": "Por quê: {{reason}}"
+  },
+  "evidence": {
+    "title": "Evidências",
+    "plan": "Plano do agente",
+    "steps": "O que o agente fez",
+    "noSteps": "Nenhum passo registrado fez esta mudança.",
+    "allSteps_one": "Todos os passos ({{count}})",
+    "allSteps_other": "Todos os passos ({{count}})",
+    "tests": "Testes",
+    "noTests": "O agente não informou nenhum teste.",
+    "passed": "Passou, segundo o agente",
+    "failed": "Falhou, segundo o agente",
+    "noRecord": "O Touge não tem registro deste comando.",
+    "notCovered": "Não coberto"
   },
   "delete": {
     "open": "Excluir",

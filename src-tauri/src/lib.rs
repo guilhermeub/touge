@@ -2,8 +2,10 @@ mod agent;
 mod config;
 mod error;
 mod repo;
+mod review;
 mod shell_path;
 mod store;
+mod summary;
 mod tasks;
 mod worktree;
 
@@ -16,6 +18,7 @@ use tokio::sync::oneshot;
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
+use review::{Comment, Review};
 use store::Store;
 use tasks::{Task, Tasks};
 
@@ -93,6 +96,33 @@ async fn answer_task(
     tasks.answer(id, request, option)
 }
 
+/// Returns what a task has changed until now.
+#[tauri::command]
+async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Review> {
+    tasks.review(id).await
+}
+
+#[tauri::command]
+async fn set_reviewed(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    hunks: Vec<String>,
+    reviewed: bool,
+) -> Result<()> {
+    tasks.set_reviewed(id, &hunks, reviewed)
+}
+
+/// Saves a comment for later and returns its id.
+#[tauri::command]
+async fn add_comment(tasks: State<'_, Tasks>, id: i64, comment: Comment) -> Result<i64> {
+    tasks.add_comment(id, &comment)
+}
+
+#[tauri::command]
+async fn delete_comments(tasks: State<'_, Tasks>, comments: Vec<i64>) -> Result<()> {
+    tasks.delete_comments(&comments)
+}
+
 #[tauri::command]
 async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
     tasks.delete(id).await
@@ -133,6 +163,10 @@ pub fn run() {
             prompt_task,
             cancel_task,
             answer_task,
+            review_task,
+            set_reviewed,
+            add_comment,
+            delete_comments,
             delete_task
         ])
         .build(tauri::generate_context!())

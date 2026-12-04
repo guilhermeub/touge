@@ -1,11 +1,17 @@
-import type { Choice, TaskEvent, Tool } from "./backend";
+import type { Choice, PlanStep, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
   | { kind: "user"; text: string }
   | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
+  | Evidence
   | ToolItem;
+
+/** Not part of the conversation: the review shows it. */
+export type Evidence =
+  | { kind: "summary"; summary: Summary | null }
+  | { kind: "plan"; steps: PlanStep[] };
 
 /** `options` is set while the tool call waits for the user's permission. */
 export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
@@ -45,6 +51,8 @@ function add(items: Item[], event: TaskEvent): Item[] {
     }
     case "tool":
       return mergeTool(items, event.tool);
+    case "plan":
+      return [...items, { kind: "plan", steps: event.steps }];
     case "permission":
       return mergeTool(items, event.tool, event.options);
     case "answered":
@@ -56,6 +64,8 @@ function add(items: Item[], event: TaskEvent): Item[] {
     case "turnEnded":
       if (event.reason === "end_turn") return items;
       return [...items, { kind: "note", note: event.reason === "cancelled" ? "stopped" : "endedEarly" }];
+    case "summary":
+      return [...items, { kind: "summary", summary: event.summary }];
     case "turnFailed":
       return [...items, { kind: "error", error: event.error }];
     case "interrupted":

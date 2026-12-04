@@ -6,6 +6,7 @@ use serde_json::Value;
 
 use crate::agent::events::Event;
 use crate::error::Result;
+use crate::review::{Change, Comment};
 use crate::tasks::{Status, Task};
 
 const SCHEMA: &str = "
@@ -37,6 +38,20 @@ const SCHEMA: &str = "
         snapshot TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS changes_by_task ON changes (task);
+    CREATE TABLE IF NOT EXISTS reviewed (
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        hunk TEXT NOT NULL,
+        PRIMARY KEY (task, hunk)
+    );
+    CREATE TABLE IF NOT EXISTS comments (
+        id INTEGER PRIMARY KEY,
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        file TEXT NOT NULL,
+        line INTEGER NOT NULL,
+        removed INTEGER NOT NULL,
+        code TEXT NOT NULL,
+        text TEXT NOT NULL
+    );
 ";
 
 /// The local database. See ADR 0003.
@@ -147,6 +162,80 @@ impl Store {
             "INSERT INTO changes (task, tool_call, snapshot) VALUES (?, ?, ?)",
             params![task, tool_call, snapshot],
         )?;
+        Ok(())
+    }
+
+    /// The task's snapshots, in order.
+    pub fn changes(&self, task: i64) -> Result<Vec<Change>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT tool_call, snapshot FROM changes WHERE task = ? ORDER BY id")?;
+        let changes = query.query_map([task], |row| {
+            Ok(Change {
+                tool_call: row.get(0)?,
+                snapshot: row.get(1)?,
+            })
+        })?;
+        Ok(changes.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The ids of the hunks that the user has reviewed.
+    pub fn reviewed(&self, task: i64) -> Result<Vec<String>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT hunk FROM reviewed WHERE task = ?")?;
+        let hunks = query.query_map([task], |row| row.get(0))?;
+        Ok(hunks.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn set_reviewed(&self, task: i64, hunk: &str, reviewed: bool) -> Result<()> {
+        self.0.execute(
+            match reviewed {
+                true => "INSERT OR IGNORE INTO reviewed VALUES (?, ?)",
+                false => "DELETE FROM reviewed WHERE task = ? AND hunk = ?",
+            },
+            params![task, hunk],
+        )?;
+        Ok(())
+    }
+
+    /// The task's comments, oldest first.
+    pub fn comments(&self, task: i64) -> Result<Vec<Comment>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT * FROM comments WHERE task = ? ORDER BY id")?;
+        let comments = query.query_map([task], |row| {
+            Ok(Comment {
+                id: row.get("id")?,
+                file: row.get("file")?,
+                line: row.get("line")?,
+                removed: row.get("removed")?,
+                code: row.get("code")?,
+                text: row.get("text")?,
+            })
+        })?;
+        Ok(comments.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Returns the comment's id.
+    pub fn add_comment(&self, task: i64, comment: &Comment) -> Result<i64> {
+        self.0.execute(
+            "INSERT INTO comments (task, file, line, removed, code, text)
+             VALUES (?, ?, ?, ?, ?, ?)",
+            params![
+                task,
+                comment.file,
+                comment.line,
+                comment.removed,
+                comment.code,
+                comment.text
+            ],
+        )?;
+        Ok(self.0.last_insert_rowid())
+    }
+
+    pub fn delete_comment(&self, id: i64) -> Result<()> {
+        self.0.execute("DELETE FROM comments WHERE id = ?", [id])?;
         Ok(())
     }
 

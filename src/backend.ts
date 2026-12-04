@@ -28,16 +28,36 @@ export interface Choice {
   kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
 }
 
+export interface PlanStep {
+  text: string;
+  status: "pending" | "in_progress" | "completed";
+}
+
+/** What the agent says about its own changes. */
+export interface Summary {
+  changes: {
+    title: string;
+    why: string;
+    risk: "low" | "medium" | "high";
+    /** The ids of the hunks. */
+    parts: string[];
+  }[];
+  tests: { command: string; passed: boolean }[];
+  notCovered: string[];
+}
+
 /** What happens in a task's conversation. */
 export type TaskEvent =
   | { type: "ready"; agent: string | null; forgot: boolean }
   | { type: "prompt"; text: string }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "tool"; tool: Tool }
+  | { type: "plan"; steps: PlanStep[] }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
   | { type: "answered"; id: string }
   | { type: "cancelled" }
   | { type: "turnEnded"; reason: string }
+  | { type: "summary"; summary: Summary | null }
   | { type: "turnFailed"; error: AppError }
   | { type: "interrupted" }
   | { type: "stopped"; error: AppError };
@@ -50,6 +70,45 @@ export interface Task {
   /** What the agent is doing, in its own words. */
   activity: string | null;
   agent: string | null;
+}
+
+/** Removed lines have no new number, and added lines have no old one. */
+export interface Line {
+  old: number | null;
+  new: number | null;
+  text: string;
+}
+
+/** A part of a file that changed. Has no lines if git shows none. */
+export interface Hunk {
+  /** Changes when the content does. */
+  id: string;
+  file: string;
+  /** The file's earlier name, if it was renamed. */
+  from: string | null;
+  /** The last tool call that changed these lines, if it was one. */
+  step: string | null;
+  lines: Line[];
+}
+
+/** The user's comment on a line of the diff. */
+export interface Comment {
+  id: number;
+  file: string;
+  line: number;
+  /** The line number is from before the task. */
+  removed: boolean;
+  /** The line itself, because its number changes when the agent goes on. */
+  code: string;
+  text: string;
+}
+
+export interface Review {
+  hunks: Hunk[];
+  /** The ids of the hunks that the user has reviewed. */
+  reviewed: string[];
+  /** Not sent to the agent yet. */
+  comments: Comment[];
 }
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
@@ -75,6 +134,19 @@ export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
 
 export const answerTask = (id: number, request: string, option: string) =>
   invoke<void>("answer_task", { id, request, option });
+
+/** Returns what a task has changed until now. */
+export const reviewTask = (id: number) => invoke<Review>("review_task", { id });
+
+export const setReviewed = (id: number, hunks: string[], reviewed: boolean) =>
+  invoke<void>("set_reviewed", { id, hunks, reviewed });
+
+/** Saves a comment for later and returns its id. */
+export const addComment = (id: number, comment: Omit<Comment, "id">) =>
+  invoke<number>("add_comment", { id, comment });
+
+export const deleteComments = (comments: number[]) =>
+  invoke<void>("delete_comments", { comments });
 
 /** Deletes a task with its worktree and branch. */
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

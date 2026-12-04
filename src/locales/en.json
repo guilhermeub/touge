@@ -22,6 +22,7 @@
       "review": "Ready for review",
       "running": "Running"
     },
+    "working": "working",
     "stopped": "stopped",
     "review": "finished",
     "summaryRunning_one": "{{count}} agent running",
@@ -48,6 +49,57 @@
       "failed": "Failed",
       "cancelled": "Cancelled"
     }
+  },
+  "views": {
+    "review": "Review",
+    "conversation": "Conversation"
+  },
+  "review": {
+    "byStep": "Changes by step",
+    "progress": "{{done}} of {{total}} reviewed",
+    "inFiles_one": "in {{count}} file",
+    "inFiles_other": "in {{count}} files",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "other": "Other changes",
+    "noLines": "This file has no lines to show. It may be binary, empty or only renamed.",
+    "showAll": "Show all {{count}} lines",
+    "reviewed": "Reviewed",
+    "mark": "Mark reviewed",
+    "unmark": "Mark as not reviewed",
+    "working": "The agent is working. The changes are updated when it finishes.",
+    "empty": "This task has not changed any files.",
+    "comment": "Comment on line {{line}}",
+    "addComment": "Add comment",
+    "deleteComment": "Delete comment",
+    "removedLine": "removed line",
+    "requestChanges_zero": "Request changes",
+    "requestChanges_one": "Request changes ({{count}})",
+    "requestChanges_other": "Request changes ({{count}})",
+    "request": "I reviewed your changes. Please address these comments:",
+    "outdated": "These comments are on lines that have changed since. They will still be sent.",
+    "byIntent": "Changes by intent",
+    "byRisk": "ordered by the agent's view of their risk",
+    "risk": {
+      "high": "High risk",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "why": "Why: {{reason}}"
+  },
+  "evidence": {
+    "title": "Evidence",
+    "plan": "Agent plan",
+    "steps": "What the agent did",
+    "noSteps": "No recorded step made this change.",
+    "allSteps_one": "All {{count}} step",
+    "allSteps_other": "All {{count}} steps",
+    "tests": "Tests",
+    "noTests": "The agent did not report any tests.",
+    "passed": "Passed, says the agent",
+    "failed": "Failed, says the agent",
+    "noRecord": "Touge has no record of this command.",
+    "notCovered": "Not covered"
   },
   "delete": {
     "open": "Delete",

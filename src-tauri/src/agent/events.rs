@@ -1,13 +1,14 @@
 use std::path::PathBuf;
 
 use agent_client_protocol::v1::schema::{
-    PermissionOption, PermissionOptionKind, StopReason, ToolCallContent, ToolCallStatus,
-    ToolCallUpdate,
+    PermissionOption, PermissionOptionKind, PlanEntry, PlanEntryStatus, StopReason,
+    ToolCallContent, ToolCallStatus, ToolCallUpdate,
 };
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::error::Error;
+use crate::summary::Summary;
 
 /// What happens in a task's conversation. These are Touge's own types, so that
 /// a change of ACP version stays inside this module's siblings. They are also
@@ -39,6 +40,10 @@ pub enum Event {
     Tool {
         tool: Tool,
     },
+    /// The agent's whole plan. Replaces the previous one.
+    Plan {
+        steps: Vec<PlanStep>,
+    },
     /// The agent waits until the user picks one of `options`.
     Permission {
         id: String,
@@ -54,6 +59,10 @@ pub enum Event {
     TurnEnded {
         reason: StopReason,
     },
+    /// The agent described its changes, or failed to.
+    Summary {
+        summary: Option<Summary>,
+    },
     /// The turn failed, but the session can go on.
     TurnFailed {
         error: Error,
@@ -64,6 +73,21 @@ pub enum Event {
     Stopped {
         error: Error,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PlanStep {
+    text: String,
+    status: PlanEntryStatus,
+}
+
+impl From<PlanEntry> for PlanStep {
+    fn from(entry: PlanEntry) -> Self {
+        Self {
+            text: entry.content,
+            status: entry.status,
+        }
+    }
 }
 
 /// A tool call. Absent fields keep their previous value.
