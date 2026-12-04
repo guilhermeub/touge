@@ -44,6 +44,9 @@ export type AgentCommand =
 
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
 
+/** Opens the repository of the previous launch, if it is still there. */
+export const reopenRepository = () => invoke<Repo | null>("reopen_repository");
+
 /** Starts the agent in the picked repository, replacing any running one. */
 export function startAgent(onEvent: (event: AgentEvent) => void) {
   const events = new Channel<AgentEvent>(onEvent);

@@ -38,6 +38,7 @@
     "agent": "O agente parou.",
     "unsupportedAgent": "Este agente não é compatível com a versão 1 do Agent Client Protocol.",
     "loginRequired": "O agente precisa que você faça login. Para o Claude Code, rode isto em um terminal e tente de novo:",
+    "storage": "O Touge não conseguiu ler ou salvar seus dados.",
     "unexpected": "Algo deu errado."
   }
 }

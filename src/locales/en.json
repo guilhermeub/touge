@@ -38,6 +38,7 @@
     "agent": "The agent stopped.",
     "unsupportedAgent": "This agent does not support version 1 of the Agent Client Protocol.",
     "loginRequired": "The agent needs you to log in. For Claude Code, run this in a terminal and try again:",
+    "storage": "Touge could not read or save its data.",
     "unexpected": "Something went wrong."
   }
 }

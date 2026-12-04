@@ -3,6 +3,7 @@ mod config;
 mod error;
 mod repo;
 mod shell_path;
+mod store;
 
 use std::sync::{Arc, Mutex};
 
@@ -16,9 +17,10 @@ use agent::{Agent, Command};
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
+use store::Store;
 
-#[derive(Default)]
 struct AppState {
+    store: Mutex<Store>,
     repo: Mutex<Option<Repo>>,
     agent: tokio::sync::Mutex<Option<Agent>>,
 }
@@ -35,8 +37,18 @@ async fn pick_repository(app: AppHandle, state: State<'_, AppState>) -> Result<O
     };
     let folder = folder.into_path().map_err(|e| Error::Git(e.to_string()))?;
     let repo = Repo::open(&folder)?;
+    state.store.lock().unwrap().remember_repo(&repo.path)?;
     *state.repo.lock().unwrap() = Some(repo.clone());
     Ok(Some(repo))
+}
+
+/// Opens the repository of the previous launch, if it is still there.
+#[tauri::command]
+async fn reopen_repository(state: State<'_, AppState>) -> Result<Option<Repo>> {
+    let path = state.store.lock().unwrap().last_repo()?;
+    let repo = path.and_then(|path| Repo::open(&path).ok());
+    *state.repo.lock().unwrap() = repo.clone();
+    Ok(repo)
 }
 
 /// Starts the agent in the picked repository, replacing any running one.
@@ -86,9 +98,20 @@ async fn send_to_agent(state: State<'_, AppState>, command: Command) -> Result<(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .manage(AppState::default())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            let store = Store::open(&dir.join("touge.db")).map_err(|e| format!("{e:?}"))?;
+            app.manage(AppState {
+                store: Mutex::new(store),
+                repo: Mutex::default(),
+                agent: Default::default(),
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             pick_repository,
+            reopen_repository,
             start_agent,
             send_to_agent
         ])
