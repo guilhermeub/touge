@@ -227,8 +227,8 @@ export const reviewTask = (id: number, range?: Range) => invoke<Review>("review_
 
 /** A stretch of a task's history: a turn of the agent, or what changed outside of one. */
 export interface Stretch extends Range {
-  /** `edits` is between turns: mostly the user's own edits. `earlier` is before the first turn that Touge knows. */
-  kind: "turn" | "edits" | "earlier";
+  /** `edits` is between turns: mostly the user's own edits. `earlier` is before the first turn that Touge knows. `undo` is the user taking changes back. */
+  kind: "turn" | "edits" | "earlier" | "undo";
   /** What the agent was asked, in a turn. */
   prompt: string | null;
   files: number;
@@ -237,6 +237,12 @@ export interface Stretch extends Range {
   /** Whether the agent still works on it. */
   running: boolean;
 }
+
+/** What to take back from a task's files: a part of its history, or hunks of the whole task as the review of `snapshot` shows them. */
+export type Undo = { part: Range } | { hunks: { snapshot: string; hunks: string[] } };
+
+/** Puts the task's files back to what they were before some changes. Fails with `cannotUndo` and changes nothing if later changes are in the way. */
+export const undoChanges = (id: number, undo: Undo) => invoke<void>("undo_changes", { id, undo });
 
 /** Returns a task's history, oldest first. */
 export const taskTimeline = (id: number) => invoke<Stretch[]>("task_timeline", { id });

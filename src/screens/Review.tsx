@@ -9,6 +9,7 @@ import CommentNote from "../components/CommentNote";
 import DiffPane from "../components/DiffPane";
 import ErrorMessage from "../components/ErrorMessage";
 import EvidencePanel from "../components/EvidencePanel";
+import UndoDialog from "../components/UndoDialog";
 import TaskBar, { type View } from "../components/TaskBar";
 import Totals from "../components/Totals";
 import type { Item } from "../conversation";
@@ -150,6 +151,18 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
               reviewed={isReviewed(shown)}
               onReviewed={part ? undefined : (reviewed) => review.mark(shown, reviewed)}
               canComment={review.current}
+              onDiscard={
+                part || working || sending || !data?.snapshot
+                  ? undefined
+                  : () =>
+                      review.askUndo({
+                        undo: { hunks: { snapshot: data.snapshot!, hunks: shown.hunks.map(({ id }) => id) } },
+                        title: shown.title ?? t("review.other"),
+                        files: [...new Set(shown.hunks.map(({ file }) => file))],
+                        added: count(shown.hunks).added,
+                        removed: count(shown.hunks).removed,
+                      })
+              }
               onOpenFile={onOpenFile}
               all={review.shownHunks}
               onContext={
@@ -163,7 +176,11 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
           {!shown && <div className="spacer" />}
           <BottomPanel task={task} />
         </div>
-        {data && (hunks.length > 0 || part) && <EvidencePanel task={task} items={items} change={shown} review={review} />}
+        {/* Also after everything was undone, so that it can be brought back. */}
+        {data && (hunks.length > 0 || part || data.snapshot) && <EvidencePanel task={task} items={items} change={shown} review={review} />}
+        {review.undoing && (
+          <UndoDialog key={JSON.stringify(review.undoing.undo)} task={task} undoing={review.undoing} review={review} />
+        )}
       </div>
     </main>
   );

@@ -9,6 +9,8 @@ import {
   reviewTask,
   setReviewed,
   type Task,
+  type Undo,
+  undoChanges,
 } from "./backend";
 import type { Item } from "./conversation";
 import { type Change, groupByIntent, groupBySteps, isAt, lastSummary, type Place, place } from "./review";
@@ -16,9 +18,20 @@ import { type Change, groupByIntent, groupBySteps, isAt, lastSummary, type Place
 /** A part of the task's history that the review shows in place of the whole task. */
 export interface Part extends Range {
   /** `since` is everything after the user's last request. */
-  kind: "turn" | "edits" | "earlier" | "since";
+  kind: "turn" | "edits" | "earlier" | "undo" | "since";
   /** What the agent was asked, in a turn. */
   prompt?: string;
+}
+
+/** Changes that the user is asked whether to take back. */
+export interface Undoing {
+  undo: Undo;
+  /** Says what they are. */
+  title: string;
+  /** Known at once for hunks. Read by the dialog for a part of the history. */
+  files?: string[];
+  added: number;
+  removed: number;
 }
 
 /** A task's changes, and what the user has reviewed and commented on so far. */
@@ -30,6 +43,7 @@ export function useReview(task: Task, items: Item[]) {
   /** Changes to read the review again. */
   const [version, setVersion] = useState(0);
   const [part, setPart] = useState<Part>();
+  const [undoing, setUndoing] = useState<Undoing>();
   /** The hunks of `part`, once they are read. */
   const [partHunks, setPartHunks] = useState<Hunk[]>();
   const { id, status } = task;
@@ -126,6 +140,17 @@ export function useReview(task: Task, items: Item[]) {
     setPart(part?: Part) {
       setPart(part);
       select(undefined);
+    },
+    /** What the user is being asked whether to take back. */
+    undoing,
+    askUndo: setUndoing,
+    /** Takes the changes back from the task's files, and shows the whole task as it is then. */
+    async undo(undo: Undo) {
+      await undoChanges(id, undo);
+      setUndoing(undefined);
+      setPart(undefined);
+      select(undefined);
+      setVersion((version) => version + 1);
     },
     /** Whether the part is still being read. */
     loading: part !== undefined && partHunks === undefined,
