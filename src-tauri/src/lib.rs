@@ -2,6 +2,7 @@ mod agent;
 mod config;
 mod error;
 mod repo;
+mod shell_path;
 
 use std::sync::{Arc, Mutex};
 
@@ -59,7 +60,12 @@ async fn start_agent(
         .path()
         .app_config_dir()
         .map_err(|e| Error::Config(e.to_string()))?;
-    let config = AgentConfig::load(&config_dir)?;
+    let mut config = AgentConfig::load(&config_dir)?;
+    if !config.env.contains_key("PATH")
+        && let Some(path) = shell_path::from_login_shell().await
+    {
+        config.env.insert("PATH".into(), path);
+    }
     let emit = Arc::new(move |event| {
         // Fails only when the window is gone.
         let _ = events.send(event);
