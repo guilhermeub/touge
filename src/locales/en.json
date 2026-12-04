@@ -35,7 +35,7 @@
     "stop": "Stop",
     "stopped": "You stopped this reply.",
     "endedEarly": "The agent ended this reply early.",
-    "interrupted": "Touge was closed during this reply. Send a message to continue.",
+    "interrupted": "This reply was interrupted. Send a message to continue.",
     "forgot": "The agent could not resume its earlier session and does not know the conversation above."
   },
   "tool": {
@@ -48,6 +48,13 @@
       "failed": "Failed",
       "cancelled": "Cancelled"
     }
+  },
+  "delete": {
+    "open": "Delete",
+    "title": "Delete this task?",
+    "warning": "Its conversation, worktree and branch will be deleted, along with every commit and change that exists only there. This cannot be undone.",
+    "cancel": "Keep task",
+    "confirm": "Delete task"
   },
   "errors": {
     "notARepository": "That folder is not a git repository. Choose another one.",

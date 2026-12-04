@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { answerTask, cancelTask, openTask, promptTask, type Task } from "../backend";
 import Composer from "../components/Composer";
+import DeleteTask from "../components/DeleteTask";
 import ErrorMessage from "../components/ErrorMessage";
 import ToolCall from "../components/ToolCall";
 import { addEvents, type Item } from "../conversation";
@@ -68,10 +69,13 @@ export default function Conversation({ task }: { task: Task }) {
   return (
     <main className="conversation">
       <header>
-        <h1>{task.title}</h1>
-        <div className="muted">
-          {task.agent} <code>{task.branch}</code>
+        <div>
+          <h1>{task.title}</h1>
+          <div className="muted">
+            {task.agent} <code>{task.branch}</code>
+          </div>
         </div>
+        <DeleteTask task={task} />
       </header>
       <div className="log" ref={log} onScroll={onScroll}>
         {items.map((item, i) => (

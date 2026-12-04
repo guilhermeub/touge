@@ -75,3 +75,6 @@ export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
 
 export const answerTask = (id: number, request: string, option: string) =>
   invoke<void>("answer_task", { id, request, option });
+
+/** Deletes a task with its worktree and branch. */
+export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

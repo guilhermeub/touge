@@ -58,7 +58,7 @@ pub enum Event {
     TurnFailed {
         error: Error,
     },
-    /// Touge was closed during a turn.
+    /// Touge stopped the agent, or was closed during a turn.
     Interrupted,
     /// The agent is gone and the session cannot continue.
     Stopped {

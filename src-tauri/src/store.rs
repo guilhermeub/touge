@@ -125,6 +125,12 @@ impl Store {
         Ok(())
     }
 
+    /// Deletes a task and everything recorded about it.
+    pub fn delete_task(&self, id: i64) -> Result<()> {
+        self.0.execute("DELETE FROM tasks WHERE id = ?", [id])?;
+        Ok(())
+    }
+
     /// Returns the event as it was saved.
     pub fn add_event(&self, task: i64, event: &Event) -> Result<Value> {
         let event = serde_json::to_value(event)?;
@@ -159,6 +165,7 @@ impl Store {
 fn task(row: &Row) -> rusqlite::Result<Task> {
     Ok(Task {
         id: row.get("id")?,
+        repo: row.get("repo")?,
         title: row.get("title")?,
         branch: row.get("branch")?,
         worktree: row.get("worktree")?,

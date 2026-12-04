@@ -29,6 +29,20 @@ pub fn create(repo: &Repo, root: &Path, title: &str) -> Result<(PathBuf, String)
     Ok((path, branch))
 }
 
+/// Deletes a task's worktree, branch and snapshots. Skips what is already gone.
+pub fn remove(repo: &Path, worktree: &Path, branch: &str) -> Result<()> {
+    if worktree.exists() {
+        let folder = worktree.to_string_lossy();
+        git(repo, &["worktree", "remove", "--force", &folder])?;
+    } else {
+        git(repo, &["worktree", "prune"])?;
+    }
+    for name in [format!("refs/heads/{branch}"), snapshots(branch)] {
+        git(repo, &["update-ref", "-d", &name])?;
+    }
+    Ok(())
+}
+
 /// Where a task's snapshots are kept, so that git does not discard them.
 fn snapshots(branch: &str) -> String {
     format!("refs/touge/{branch}")
@@ -163,5 +177,25 @@ pub mod tests {
         let status = git(&path, &["status", "--porcelain"]).unwrap();
         assert_eq!(status, " M a.txt\n?? new.txt");
         assert_eq!(snapshot(&path, &branch).unwrap(), None);
+    }
+
+    #[test]
+    fn removes_everything_even_if_the_folder_is_gone() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let repo = repo(dir.path());
+        for folder_is_gone in [false, true] {
+            let (path, branch) = create(&repo, root.path(), "x").unwrap();
+            std::fs::write(path.join("new.txt"), "").unwrap();
+            if folder_is_gone {
+                std::fs::remove_dir_all(&path).unwrap();
+            }
+
+            remove(&repo.path, &path, &branch).unwrap();
+
+            assert!(!path.exists());
+            let refs = git(&repo.path, &["for-each-ref", "--format=%(refname)"]);
+            assert_eq!(refs.unwrap(), "refs/heads/main");
+        }
     }
 }

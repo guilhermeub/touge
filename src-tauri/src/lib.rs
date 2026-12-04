@@ -93,6 +93,11 @@ async fn answer_task(
     tasks.answer(id, request, option)
 }
 
+#[tauri::command]
+async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    tasks.delete(id).await
+}
+
 async fn agent_config(app: &AppHandle) -> Result<AgentConfig> {
     let dir = app
         .path()
@@ -127,7 +132,8 @@ pub fn run() {
             create_task,
             prompt_task,
             cancel_task,
-            answer_task
+            answer_task,
+            delete_task
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -20,6 +20,8 @@ use crate::worktree;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Task {
     pub id: i64,
+    #[serde(skip)]
+    pub repo: String,
     pub title: String,
     pub branch: String,
     #[serde(skip)]
@@ -204,6 +206,21 @@ impl Tasks {
             inner.record(id, Event::Answered { id: request })?;
         }
         Ok(())
+    }
+
+    /// Deletes a task with its worktree and branch.
+    pub async fn delete(&self, id: i64) -> Result<()> {
+        let live = self.lock().live.remove(&id);
+        if let Some(live) = live {
+            live.agent.stop().await;
+            // Still right if the task stays because git fails below.
+            self.lock().record(id, Event::Interrupted)?;
+        }
+        let task = self.lock().store.task(id)?;
+        worktree::remove(task.repo.as_ref(), task.worktree.as_ref(), &task.branch)?;
+        let inner = self.lock();
+        inner.store.delete_task(id)?;
+        inner.show_list()
     }
 
     /// Stops every agent and waits until their processes are gone.

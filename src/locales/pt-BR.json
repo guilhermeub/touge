@@ -35,7 +35,7 @@
     "stop": "Parar",
     "stopped": "Você interrompeu esta resposta.",
     "endedEarly": "O agente encerrou esta resposta antes do fim.",
-    "interrupted": "O Touge foi fechado durante esta resposta. Envie uma mensagem para continuar.",
+    "interrupted": "Esta resposta foi interrompida. Envie uma mensagem para continuar.",
     "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima."
   },
   "tool": {
@@ -48,6 +48,13 @@
       "failed": "Falhou",
       "cancelled": "Cancelada"
     }
+  },
+  "delete": {
+    "open": "Excluir",
+    "title": "Excluir esta tarefa?",
+    "warning": "A conversa, a worktree e a branch serão apagadas, junto com todos os commits e mudanças que só existem nelas. Isso não pode ser desfeito.",
+    "cancel": "Manter tarefa",
+    "confirm": "Excluir tarefa"
   },
   "errors": {
     "notARepository": "Essa pasta não é um repositório git. Escolha outra.",
