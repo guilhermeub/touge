@@ -24,7 +24,13 @@ export default function TaskBar({ task, view, onView, children, actions }: Props
     <header className="taskbar">
       <div className="views">
         {views.map((name) => (
-          <button key={name} type="button" aria-pressed={name === view} onClick={() => onView(name)}>
+          <button
+            key={name}
+            type="button"
+            aria-pressed={name === view}
+            disabled={task.gone && name !== "conversation"}
+            onClick={() => onView(name)}
+          >
             {t(`views.${name}`)}
           </button>
         ))}

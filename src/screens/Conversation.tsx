@@ -84,13 +84,17 @@ export default function Conversation({ task, items, onView }: Props) {
             ),
         )}
       </div>
-      <Composer
-        label={t("chat.message")}
-        action={t("chat.send")}
-        onSend={send}
-        onStop={working ? () => cancelTask(id) : undefined}
-      />
-      <BottomPanel task={task} />
+      {task.gone ? (
+        <p className="muted gone">{t("branches.gone")}</p>
+      ) : (
+        <Composer
+          label={t("chat.message")}
+          action={t("chat.send")}
+          onSend={send}
+          onStop={working ? () => cancelTask(id) : undefined}
+        />
+      )}
+      {!task.gone && <BottomPanel task={task} />}
     </main>
   );
 }
