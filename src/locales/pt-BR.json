@@ -49,6 +49,26 @@
       "cancelled": "Cancelada"
     }
   },
+  "views": {
+    "review": "Revisão",
+    "conversation": "Conversa"
+  },
+  "review": {
+    "byStep": "Mudanças por passo",
+    "progress": "{{done}} de {{total}} revisadas",
+    "inFiles_one": "em {{count}} arquivo",
+    "inFiles_other": "em {{count}} arquivos",
+    "files_one": "{{count}} arquivo",
+    "files_other": "{{count}} arquivos",
+    "other": "Outras mudanças",
+    "noLines": "Este arquivo não tem linhas para mostrar. Ele pode ser binário, estar vazio ou só ter sido renomeado.",
+    "showAll": "Mostrar todas as {{count}} linhas",
+    "reviewed": "Revisada",
+    "mark": "Marcar como revisada",
+    "unmark": "Marcar como não revisada",
+    "working": "O agente está trabalhando. As mudanças são atualizadas quando ele terminar.",
+    "empty": "Esta tarefa não alterou nenhum arquivo."
+  },
   "delete": {
     "open": "Excluir",
     "title": "Excluir esta tarefa?",

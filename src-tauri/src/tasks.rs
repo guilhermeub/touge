@@ -15,7 +15,7 @@ use crate::agent::{Agent, Command};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::review::{self, Hunk};
+use crate::review::{self, Review};
 use crate::store::Store;
 use crate::worktree;
 
@@ -198,7 +198,7 @@ impl Tasks {
     }
 
     /// What the task has changed until now.
-    pub async fn review(&self, id: i64) -> Result<Vec<Hunk>> {
+    pub async fn review(&self, id: i64) -> Result<Review> {
         let task = self.lock().store.task(id)?;
         let live = self.lock().live.get(&id).map(|live| live.snapshots.clone());
         let snapshots = live.unwrap_or_else(|| self.take_snapshots(&task));
@@ -210,7 +210,17 @@ impl Tasks {
         let _ = taken.await;
 
         let changes = self.lock().store.changes(id)?;
-        review::hunks(task.repo.as_ref(), &changes)
+        Ok(Review {
+            hunks: review::hunks(task.repo.as_ref(), &changes)?,
+            reviewed: self.lock().store.reviewed(id)?,
+        })
+    }
+
+    pub fn set_reviewed(&self, id: i64, hunks: &[String], reviewed: bool) -> Result<()> {
+        let store = &self.lock().store;
+        hunks
+            .iter()
+            .try_for_each(|hunk| store.set_reviewed(id, hunk, reviewed))
     }
 
     pub fn cancel(&self, id: i64) -> Result<()> {

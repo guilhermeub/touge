@@ -49,6 +49,26 @@
       "cancelled": "Cancelled"
     }
   },
+  "views": {
+    "review": "Review",
+    "conversation": "Conversation"
+  },
+  "review": {
+    "byStep": "Changes by step",
+    "progress": "{{done}} of {{total}} reviewed",
+    "inFiles_one": "in {{count}} file",
+    "inFiles_other": "in {{count}} files",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "other": "Other changes",
+    "noLines": "This file has no lines to show. It may be binary, empty or only renamed.",
+    "showAll": "Show all {{count}} lines",
+    "reviewed": "Reviewed",
+    "mark": "Mark reviewed",
+    "unmark": "Mark as not reviewed",
+    "working": "The agent is working. The changes are updated when it finishes.",
+    "empty": "This task has not changed any files."
+  },
   "delete": {
     "open": "Delete",
     "title": "Delete this task?",

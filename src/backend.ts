@@ -52,6 +52,31 @@ export interface Task {
   agent: string | null;
 }
 
+/** Removed lines have no new number, and added lines have no old one. */
+export interface Line {
+  old: number | null;
+  new: number | null;
+  text: string;
+}
+
+/** A part of a file that changed. Has no lines if git shows none. */
+export interface Hunk {
+  /** Changes when the content does. */
+  id: string;
+  file: string;
+  /** The file's earlier name, if it was renamed. */
+  from: string | null;
+  /** The last tool call that changed these lines, if it was one. */
+  step: string | null;
+  lines: Line[];
+}
+
+export interface Review {
+  hunks: Hunk[];
+  /** The ids of the hunks that the user has reviewed. */
+  reviewed: string[];
+}
+
 export const pickRepository = () => invoke<Repo | null>("pick_repository");
 
 /** Opens the repository of the previous launch, if it is still there. */
@@ -75,6 +100,12 @@ export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
 
 export const answerTask = (id: number, request: string, option: string) =>
   invoke<void>("answer_task", { id, request, option });
+
+/** Returns what a task has changed until now. */
+export const reviewTask = (id: number) => invoke<Review>("review_task", { id });
+
+export const setReviewed = (id: number, hunks: string[], reviewed: boolean) =>
+  invoke<void>("set_reviewed", { id, hunks, reviewed });
 
 /** Deletes a task with its worktree and branch. */
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

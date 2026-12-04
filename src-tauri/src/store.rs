@@ -38,6 +38,11 @@ const SCHEMA: &str = "
         snapshot TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS changes_by_task ON changes (task);
+    CREATE TABLE IF NOT EXISTS reviewed (
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        hunk TEXT NOT NULL,
+        PRIMARY KEY (task, hunk)
+    );
 ";
 
 /// The local database. See ADR 0003.
@@ -163,6 +168,26 @@ impl Store {
             })
         })?;
         Ok(changes.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// The ids of the hunks that the user has reviewed.
+    pub fn reviewed(&self, task: i64) -> Result<Vec<String>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT hunk FROM reviewed WHERE task = ?")?;
+        let hunks = query.query_map([task], |row| row.get(0))?;
+        Ok(hunks.collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn set_reviewed(&self, task: i64, hunk: &str, reviewed: bool) -> Result<()> {
+        self.0.execute(
+            match reviewed {
+                true => "INSERT OR IGNORE INTO reviewed VALUES (?, ?)",
+                false => "DELETE FROM reviewed WHERE task = ? AND hunk = ?",
+            },
+            params![task, hunk],
+        )?;
+        Ok(())
     }
 
     /// Everything that happened in a task, in order.

@@ -14,6 +14,14 @@ pub struct Change {
     pub snapshot: String,
 }
 
+/// What the user sees when reviewing a task.
+#[derive(Debug, Serialize)]
+pub struct Review {
+    pub hunks: Vec<Hunk>,
+    /// The ids of the hunks that the user has reviewed.
+    pub reviewed: Vec<String>,
+}
+
 /// A part of a file that changed, with some lines around it. Has no lines if
 /// git shows none, as with binary and renamed files.
 #[derive(Debug, Clone, PartialEq, Serialize)]

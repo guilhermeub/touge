@@ -4,8 +4,8 @@ import { type Repo, type Task, watchTasks } from "../backend";
 import ErrorMessage from "../components/ErrorMessage";
 import TaskList, { inGroup } from "../components/TaskList";
 import TopBar from "../components/TopBar";
-import Conversation from "./Conversation";
 import NewTask from "./NewTask";
+import TaskScreen from "./TaskScreen";
 
 interface Props {
   repo: Repo;
@@ -56,7 +56,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
       )}
       <div className="workspace">
         {tasks.length > 0 && <TaskList tasks={tasks} selected={selected} onSelect={select} />}
-        {task ? <Conversation key={task.id} task={task} /> : <NewTask onCreated={select} />}
+        {task ? <TaskScreen key={task.id} task={task} /> : <NewTask onCreated={select} />}
       </div>
     </div>
   );

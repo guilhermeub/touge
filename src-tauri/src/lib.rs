@@ -17,7 +17,7 @@ use tokio::sync::oneshot;
 use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
-use review::Hunk;
+use review::Review;
 use store::Store;
 use tasks::{Task, Tasks};
 
@@ -97,8 +97,18 @@ async fn answer_task(
 
 /// Returns what a task has changed until now.
 #[tauri::command]
-async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<Hunk>> {
+async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Review> {
     tasks.review(id).await
+}
+
+#[tauri::command]
+async fn set_reviewed(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    hunks: Vec<String>,
+    reviewed: bool,
+) -> Result<()> {
+    tasks.set_reviewed(id, &hunks, reviewed)
 }
 
 #[tauri::command]
@@ -142,6 +152,7 @@ pub fn run() {
             cancel_task,
             answer_task,
             review_task,
+            set_reviewed,
             delete_task
         ])
         .build(tauri::generate_context!())
