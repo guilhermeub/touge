@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Repo, type Task, watchTasks } from "../backend";
-import Agents from "../components/Agents";
+import ActivityBar from "../components/ActivityBar";
 import ErrorMessage from "../components/ErrorMessage";
-import Language from "../components/Language";
-import RepositoryCommands from "../components/RepositoryCommands";
-import TaskList, { inGroup } from "../components/TaskList";
+import Sidebar from "../components/Sidebar";
+import StatusBar from "../components/StatusBar";
+import { inGroup } from "../components/TaskList";
 import TitleBar from "../components/TitleBar";
+import { useStored } from "../stored";
 import NewTask from "./NewTask";
 import TaskScreen from "./TaskScreen";
 
@@ -22,6 +23,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selected, select] = useState<number>();
   const [error, setError] = useState<unknown>();
+  const [sidebar, showSidebar] = useStored("touge.sidebar", true);
   const task = tasks.find(({ id }) => id === selected);
   const running = inGroup(tasks, "running").length;
   const needsYou = inGroup(tasks, "needsYou").length;
@@ -38,15 +40,6 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
           {running > 0 && <span>{t("tasks.summaryRunning", { count: running })}</span>}
           {needsYou > 0 && <b>{t("tasks.summaryNeedsYou", { count: needsYou })}</b>}
         </span>
-        <Language />
-        <Agents />
-        <RepositoryCommands />
-        <button type="button" onClick={onOpen}>
-          {t("repository.open")}
-        </button>
-        <button type="button" onClick={() => select(undefined)}>
-          {t("tasks.new")}
-        </button>
       </TitleBar>
       {problem !== undefined && (
         <div className="notice">
@@ -54,9 +47,13 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
         </div>
       )}
       <div className="workspace">
-        {tasks.length > 0 && <TaskList tasks={tasks} selected={selected} onSelect={select} />}
+        <ActivityBar tasks={{ shown: sidebar, onToggle: () => showSidebar(!sidebar) }} onOpen={onOpen} />
+        {sidebar && (
+          <Sidebar tasks={tasks} selected={selected} onSelect={select} onNew={() => select(undefined)} />
+        )}
         {task ? <TaskScreen key={task.id} task={task} /> : <NewTask onCreated={select} />}
       </div>
+      <StatusBar repo={repo} task={task} />
     </div>
   );
 }

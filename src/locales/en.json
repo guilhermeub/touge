@@ -6,6 +6,10 @@
   "titlebar": {
     "search": "Search tasks, files and commands"
   },
+  "shell": {
+    "activity": "Activity bar",
+    "status": "Status bar"
+  },
   "repository": {
     "open": "Open repository"
   },
@@ -31,6 +35,7 @@
   "tasks": {
     "label": "Tasks",
     "new": "New task",
+    "newShort": "New",
     "question": "What should the agent do?",
     "describe": "Describe the task",
     "start": "Start task",

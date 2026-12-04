@@ -1,7 +1,9 @@
+import { SquareTerminal } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { repositoryCommands, setRepositoryCommands } from "../backend";
 import ErrorMessage from "./ErrorMessage";
+import IconButton from "./IconButton";
 
 /** One `NAME=value` per line. Lines without a name are dropped. */
 function parseEnv(text: string): Record<string, string> {
@@ -52,9 +54,9 @@ export default function RepositoryCommands() {
 
   return (
     <>
-      <button type="button" onClick={open}>
-        {t("commands.open")}
-      </button>
+      <IconButton label={t("commands.open")} onClick={open}>
+        <SquareTerminal aria-hidden="true" size={17} />
+      </IconButton>
       <dialog ref={dialog} aria-labelledby="commands-title">
         <h2 id="commands-title">{t("commands.title")}</h2>
         <p>{t("commands.local")}</p>

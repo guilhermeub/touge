@@ -6,6 +6,10 @@
   "titlebar": {
     "search": "Buscar tarefas, arquivos e comandos"
   },
+  "shell": {
+    "activity": "Barra de atividades",
+    "status": "Barra de status"
+  },
   "repository": {
     "open": "Abrir repositório"
   },
@@ -31,6 +35,7 @@
   "tasks": {
     "label": "Tarefas",
     "new": "Nova tarefa",
+    "newShort": "Nova",
     "question": "O que o agente deve fazer?",
     "describe": "Descreva a tarefa",
     "start": "Iniciar tarefa",

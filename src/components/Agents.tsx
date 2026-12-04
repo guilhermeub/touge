@@ -1,7 +1,9 @@
+import { Bot } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Agent, type AgentStatus, agents, checkAgent } from "../backend";
 import ErrorMessage from "./ErrorMessage";
+import IconButton from "./IconButton";
 
 /** `undefined` while the agent is being asked. */
 type Answer = { status: AgentStatus } | { error: unknown } | undefined;
@@ -76,9 +78,9 @@ export default function Agents() {
 
   return (
     <>
-      <button type="button" onClick={open}>
-        {t("agents.open")}
-      </button>
+      <IconButton label={t("agents.open")} onClick={open}>
+        <Bot aria-hidden="true" size={17} />
+      </IconButton>
       <dialog ref={dialog} className="agents" aria-labelledby="agents-title">
         <h2 id="agents-title">{t("agents.title")}</h2>
         <p>{t("agents.own")}</p>

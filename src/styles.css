@@ -273,12 +273,114 @@ pre {
 
 .language select {
   appearance: none;
-  height: 26px;
-  padding: 0 10px 0 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  height: 20px;
+  padding: 0 4px 0 22px;
+  border: 0;
+  border-radius: 4px;
   background: transparent;
   cursor: pointer;
+}
+
+.language select:hover {
+  background: var(--hover);
+}
+
+.spacer {
+  flex: 1;
+}
+
+button.icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+}
+
+button.icon:hover:not(:disabled),
+button.icon[aria-pressed="true"] {
+  color: var(--text);
+}
+
+button.small {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 4px;
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.activity {
+  flex: none;
+  width: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.activity [aria-pressed="true"] {
+  background: var(--hover);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.statusbar {
+  flex: none;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.statusbar code {
+  font-size: 11px;
+}
+
+.sidebar {
+  flex: none;
+  width: 262px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.panel-head {
+  flex: none;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  color: var(--muted);
+}
+
+.panel-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.panel-head h2 span {
+  margin-left: 6px;
+  font-weight: 400;
 }
 
 .notice {
@@ -297,22 +399,22 @@ pre {
 }
 
 .tasks {
-  flex: 0 0 250px;
-  overflow-y: auto;
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 18px 14px;
-  border-right: 1px solid var(--border);
+  gap: 6px;
+  padding: 0 4px 8px;
 }
 
 .tasks section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
-.tasks h2 {
+.tasks h3 {
+  height: 24px;
+  display: flex;
+  align-items: center;
   margin: 0;
   padding: 0 8px;
   color: var(--muted);
@@ -320,43 +422,84 @@ pre {
   font-weight: 600;
 }
 
-.tasks .needsYou h2 {
+.tasks h3 span {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tasks .needsYou h3 {
   color: var(--attention);
 }
 
-.tasks small {
-  color: var(--muted);
-  font-size: 11.5px;
-}
-
-.tasks button {
+button.row {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
   min-height: 28px;
-  padding: 8px 10px;
-  border-color: transparent;
-  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
   text-align: left;
 }
 
-.tasks button > * {
-  width: 100%;
+button.row[aria-current="true"],
+button.row[aria-current="true"]:hover {
+  background: var(--selected);
+  color: var(--bright);
+}
+
+.row .name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tasks button[aria-current="true"] {
-  border-color: var(--border-strong);
-  background: var(--raised);
-  box-shadow: inset 3px 0 0 var(--accent);
+.row small {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tasks [aria-current="true"] .name {
+  font-weight: 500;
+}
+
+/* The shape says the state too, so that it does not depend on color alone. */
+.mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.needsYou .mark {
+  background: var(--attention);
+}
+
+.review .mark {
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.running .mark {
+  border: 1.5px solid var(--added);
+}
+
+.done .mark {
+  border: 1.5px solid var(--border-strong);
 }
 
 .new-task {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
