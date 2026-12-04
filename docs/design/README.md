@@ -11,47 +11,58 @@ Visual references for Touge screens. These files are static mockups, not applica
 
 Open an HTML file in a browser to see it. Each one is self-contained apart from Google Fonts.
 
-`workspace.html` is the current target. The sections below describe `review-screen.html` and no longer apply where the two differ.
+`workspace.html` is the current target. `review-screen.html` is kept only to show where the design came from.
 
-## Review screen layout
+## Workspace layout
 
-- **Top bar:** logo, repository and branch, agent status summary, language switcher, new task.
-- **Left rail:** tasks grouped by state, in this order: needs you, ready for review, running, done.
-- **Center:** task header (agent, branch, totals, test result) with "Request changes" and "Approve and merge". Below it, changes grouped by intent and ordered by risk. The riskiest unreviewed change is expanded: reason, diff, and a comment field that is sent back to the agent as an instruction.
-- **Right panel:** evidence for the selected change: agent plan with the current step highlighted, tool calls, tests, and what is not covered.
+- **Title bar (40px):** logo, wordmark, the search field in the center, and how many tasks run and need the user. On macOS it leaves 84px for the window buttons.
+- **Activity bar (46px):** what the sidebar shows, then the settings at the bottom.
+- **Sidebar (262px):** tasks grouped by state, in this order: needs you, ready for review, running, done. Below them, the files that the open task changed.
+- **Task tabs (34px):** the open tasks.
+- **Task bar (40px):** the view switch (Review, Conversation, Files, Run), the branch and its target, the totals, and the task's actions.
+- **Review:** three columns. The changes by intent with the review's progress (260px), the diff of the chosen change with its reason, and the evidence for it (280px).
+- **Bottom panel (168px):** what the task's app prints.
+- **Status bar (24px):** branch, agent, what the agent is doing, and the language.
+
+The sidebar, the changes, the evidence and the bottom panel can be resized.
+
+Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, the Timeline and Context tabs, the Tests, Agent log and Problems tabs, unified and split diffs, "Open in editor", the cursor position, shortcut hints and syntax colors. The search field is the one exception: it is shown, and does nothing until the command palette exists.
 
 ## Tokens
 
 | Token | Value | Use |
 |---|---|---|
-| Ground | `#0E1012` | App background, code background |
-| Surface | `#15181C` | Cards, inputs, chips |
-| Surface raised | `#1A1E23` | Selected task, secondary buttons |
-| Border | `#23272D` | Dividers, card borders |
-| Border strong | `#2E343B` | Inputs, buttons |
-| Text | `#E6E8EB` | Body text |
-| Text secondary | `#C9CED4` | Supporting text |
-| Text muted | `#9AA1AA` | Labels, metadata |
-| Line numbers | `#7F8791` | Diff gutters |
+| Ground | `#1B1B1D` | Window background, code, inputs |
+| Surface | `#232325` | Bars, sidebar, evidence panel, dialogs |
+| Hover | `#2E2E31` | Pointer over a control, chosen change |
+| Selected | `#38383C` | Selected row, chosen view |
+| Raised | `#2A2A2D` | Comments in the diff |
+| Border | `#303033` | Dividers |
+| Border strong | `#3D3D41` | Inputs, buttons |
+| Text | `#E4E4E6` | Body text |
+| Bright | `#FFFFFF` | Selected text |
+| Text secondary | `#C4C4C8` | Supporting text |
+| Text muted | `#98989F` | Labels, metadata |
+| Line numbers | `#86868E` | Diff gutters |
 | Accent | `#F5A524` | Primary action, selection marker, logo |
-| Attention | `#F5C56B` | "Needs you", high risk |
-| Added | `#56C79A` on `rgba(63,182,139,0.14)` | Diff additions, passed tests |
-| Removed | `#F08A75` on `rgba(229,103,79,0.16)` | Diff removals |
+| Attention | `#E8C547` | "Needs you", high risk, not covered |
+| Added | `#56C79A` on `rgba(63,182,139,0.14)` | Diff additions, passed tests, reviewed |
+| Removed | `#F08A75` on `rgba(229,103,79,0.16)` | Diff removals, failures |
 
-Additions and removals are never told apart by color alone: every diff line carries a `+` or `−` sign.
-
-## Type
+## Type and sizes
 
 | Role | Family |
 |---|---|
-| Headings, wordmark | Space Grotesk 500/600 |
-| Interface | Inter 400/500/600 |
-| Code, paths, branches | JetBrains Mono 400/500 |
+| Interface | The system's font: San Francisco, Segoe UI, then Inter |
+| Code, paths, branches | IBM Plex Mono 400/500 |
 
-Base size is 14px. Controls are at least 44px tall.
+The interface is 12.5px. Labels are 11px at weight 600. Code is 11.5px, and 12px on 20px lines in the diff. Rows are 28px tall, file rows 24px, buttons 26px.
 
 ## Rules for implementation
 
+- The interface is gray. Color is for the diff, for tests and for what needs the user.
+- No colored chips and no uppercase labels. A state is a word, with a color only when the rule above gives it one.
+- Nothing is told apart by color alone: diff lines carry a `+` or `−` sign, and task states have different marks.
 - Every UI string goes through i18n (en and pt-BR). Agent output and code are never translated.
 - Use real `<button>`, `<a>`, `<input>` and `<select>` elements, as in the mockup.
-- The layout wraps: the rail and the evidence panel stack under the center column on narrow windows.
+- Icons come from Lucide. The logo is the only drawing of our own.
