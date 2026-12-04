@@ -1,7 +1,19 @@
 {
   "language": "Idioma da interface",
   "welcome": {
-    "tagline": "Revise o que seus agentes de código escreveram."
+    "tagline": "Revise o que seus agentes de código escreveram.",
+    "recent": "Repositórios recentes",
+    "gone": "pasta não encontrada",
+    "waiting_one": "{{count}} espera você",
+    "waiting_other": "{{count}} esperam você",
+    "tasks_one": "{{count}} tarefa",
+    "tasks_other": "{{count}} tarefas",
+    "forget": "Tirar {{name}} desta lista",
+    "forgetHint": "Tirar um repositório desta lista mantém as tarefas dele. Ele volta quando você o abre de novo.",
+    "task": "Você descreve uma tarefa. Um agente a faz em uma branch e em uma pasta só dela, longe dos seus arquivos.",
+    "review": "O Touge mostra o que o agente mudou, agrupado pelo que ele estava fazendo, com o motivo de cada mudança e os testes que o próprio Touge rodou.",
+    "ship": "Você comenta, desfaz ou aprova. Uma tarefa aprovada entra na sua branch ou vira um pull request.",
+    "local": "Sem conta. O seu código fica neste computador, e cada agente usa a sua própria assinatura."
   },
   "titlebar": {
     "search": "Buscar tarefas, arquivos e comandos"
@@ -40,7 +52,9 @@
     "status": "Barra de status"
   },
   "repository": {
-    "open": "Abrir repositório"
+    "open": "Abrir repositório",
+    "close": "Fechar repositório",
+    "openRecent": "Abrir recente: {{name}}"
   },
   "agent": {
     "needsYou": "Precisa de você",
@@ -61,6 +75,17 @@
     "source": "Código aberto, sob a licença MIT. As novas versões e o código estão em:",
     "close": "Fechar"
   },
+  "first": {
+    "title": "Primeiros passos",
+    "agent": "Conectar {{agent}}",
+    "agentHint": "Cada agente usa a sua própria conta. Abra este passo para entrar ou para ver os outros.",
+    "commands": "Definir os comandos",
+    "set": "definidos",
+    "optional": "opcional",
+    "commandsHint": "Um comando de preparo, como uma instalação, e os testes que o próprio Touge roda.",
+    "task": "Iniciar a primeira tarefa",
+    "taskHint": "Descreva-a à direita. Estes passos somem quando o repositório tem uma tarefa."
+  },
   "agents": {
     "open": "Agentes",
     "title": "Agentes",
@@ -74,7 +99,8 @@
     "logIn": "Entrar: {{method}}",
     "inTerminal": "{{method}}: rode isto em um terminal e depois verifique de novo.",
     "copy": "Copiar",
-    "close": "Fechar"
+    "close": "Fechar",
+    "before": "Este agente não está pronto, então uma tarefa dada a ele pararia logo."
   },
   "tasks": {
     "label": "Tarefas",

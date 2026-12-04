@@ -67,6 +67,7 @@ Touge starts from that problem.
 - [x] **M19: Branches.** How each task's branch stands next to the branch it goes to, an update of a task that is behind, and the cleanup of delivered tasks.
 - [x] **M20: Release.** Checks on every pull request on macOS, Linux and Windows, installers built when a version tag is pushed, and the version in the app.
 - [x] **M21: Other systems.** Windows and Linux: starting and stopping agents and commands the way Windows does, the tests on the three systems, and a message when git or Node.js is missing.
+- [x] **M22: First run.** Recent repositories and what Touge does on the first screen, first steps in a repository with no task, and whether the agent is connected before a task starts.
 
 ## Installing
 

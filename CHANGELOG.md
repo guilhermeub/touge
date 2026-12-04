@@ -2,6 +2,21 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
+## 0.2.0 (not released yet)
+
+The first minutes with Touge.
+
+### Added
+
+- The screen with no repository says what Touge does and lists the repositories that were opened before, with how many tasks wait for you in each. A repository can be taken out of the list, and its tasks are kept.
+- The command palette opens a recent repository and closes the open one.
+- A repository with no task shows three first steps where its tasks will be: connect the agent, set the commands, start a task.
+- The new task screen says whether the chosen agent is connected, and offers its login there.
+
+### Changed
+
+- The agent of the next task is asked whether it is ready once in each launch, when the new task screen is shown. Before, an agent was only started by a task or by the agents dialog.
+
 ## 0.1.1 (2026-12-04)
 
 Touge on Windows and Linux. Nobody has used it there yet: this version fixes what the code and the tests could show.

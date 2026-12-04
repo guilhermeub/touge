@@ -185,6 +185,25 @@ export const pickRepository = () => invoke<Repo | null>("pick_repository");
 /** Opens the repository of the previous launch, if it is still there. */
 export const reopenRepository = () => invoke<Repo | null>("reopen_repository");
 
+/** A repository that was opened before. */
+export interface Recent {
+  path: string;
+  name: string;
+  /** Whether its folder is still there. */
+  found: boolean;
+  tasks: number;
+  /** How many of its tasks wait for the user. */
+  waiting: number;
+}
+
+/** The repositories that were opened before, the last one first. */
+export const recentRepositories = () => invoke<Recent[]>("recent_repositories");
+
+export const openRepository = (path: string) => invoke<Repo>("open_repository", { path });
+
+/** Takes a repository out of the recent ones. Its tasks are kept. */
+export const forgetRepository = (path: string) => invoke<void>("forget_repository", { path });
+
 /** The commands of the open repository. */
 export const repositoryCommands = () => invoke<Commands>("repository_commands");
 

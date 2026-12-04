@@ -40,7 +40,7 @@ use review::{Comment, Range, Review, Stretch, Undo};
 use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
-use tasks::{Task, Tasks};
+use tasks::{Recent, Task, Tasks};
 use terminal::{TerminalEvent, Terminals};
 use tester::{Checker, TestUpdate, Tester};
 
@@ -68,6 +68,30 @@ async fn reopen_repository(tasks: State<'_, Tasks>) -> Result<Option<Repo>> {
         tasks.open_repo(repo)?;
     }
     Ok(repo)
+}
+
+/// The repositories that were opened before, the last one first.
+#[tauri::command]
+async fn recent_repositories(tasks: State<'_, Tasks>) -> Result<Vec<Recent>> {
+    tasks.recent_repos()
+}
+
+/// Opens a repository that was opened before.
+#[tauri::command]
+async fn open_repository(tasks: State<'_, Tasks>, path: PathBuf) -> Result<Repo> {
+    shell_path::load().await;
+    if !path.is_dir() {
+        return Err(Error::NotARepository);
+    }
+    let repo = Repo::open(&path)?;
+    tasks.open_repo(&repo)?;
+    Ok(repo)
+}
+
+/// Takes a repository out of the recent ones. Its tasks are kept.
+#[tauri::command]
+async fn forget_repository(tasks: State<'_, Tasks>, path: PathBuf) -> Result<()> {
+    tasks.forget_repo(&path)
 }
 
 /// The commands of the open repository.
@@ -637,6 +661,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             pick_repository,
             reopen_repository,
+            recent_repositories,
+            open_repository,
+            forget_repository,
             repository_commands,
             set_repository_commands,
             watch_tasks,

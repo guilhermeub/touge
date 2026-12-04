@@ -105,3 +105,12 @@ export function useCommands(commands: Command[]) {
 }
 
 export const useOpenPalette = () => useContext(RegistryContext)?.openPalette;
+
+/** Runs a command that some component on screen offers, by its id. */
+export function useRun() {
+  const registry = useContext(RegistryContext);
+  return (id: string) => {
+    const command = [...(registry?.lists.values() ?? [])].flat().find((command) => command.id === id);
+    if (command && !command.disabled) command.run();
+  };
+}

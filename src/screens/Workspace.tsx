@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Repo, type Task, watchTasks } from "../backend";
+import { type Recent, recentRepositories, type Repo, type Task, watchTasks } from "../backend";
 import { type Command, useCommands } from "../commands";
 import { useAttention } from "../attention";
 import ActivityBar from "../components/ActivityBar";
@@ -20,14 +20,19 @@ import TaskScreen from "./TaskScreen";
 interface Props {
   repo: Repo;
   onOpen: () => void;
+  onOpenRecent: (path: string) => void;
+  /** Goes back to the list of repositories. */
+  onClose: () => void;
   openError?: unknown;
 }
 
 /** Shows one repository's tasks. Needs a `key`, because it loads them only once. */
-export default function Workspace({ repo, onOpen, openError }: Props) {
+export default function Workspace({ repo, onOpen, onOpenRecent, onClose, openError }: Props) {
   const { t } = useTranslation();
   const doing = useDoing();
   const [tasks, setTasks] = useState<Task[]>([]);
+  /** Whether the tasks were read, so that none yet is not taken for none at all. */
+  const [loaded, setLoaded] = useState(false);
   // The open tabs and the one in front are kept for each repository.
   const [opened, setOpened] = useStored<number[]>(`touge.tabs.${repo.path}`, []);
   const [front, setFront] = useStored<number | null>(`touge.tab.${repo.path}`, null);
@@ -49,8 +54,16 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
   const running = inGroup(tasks, "running").length;
   const problem = openError ?? error;
 
+  const [recents, setRecents] = useState<Recent[]>([]);
+
   useEffect(() => {
-    watchTasks(setTasks).catch(setError);
+    const show = (tasks: Task[]) => {
+      setTasks(tasks);
+      setLoaded(true);
+    };
+    watchTasks(show).catch(setError);
+    // For the palette. A list that fails to load only leaves it shorter.
+    recentRepositories().then(setRecents, () => {});
   }, []);
 
   function select(id: number) {
@@ -90,6 +103,13 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
     { id: "new-task", label: t("tasks.new"), shortcut: "mod+n", run: () => setFront(null) },
     ...closeTab,
     { id: "next-pending", label: t("attention.next"), shortcut: "mod+i", disabled: pending.length === 0, run: next },
+    { id: "close-repository", label: t("repository.close"), run: onClose },
+    ...recents
+      .filter((recent) => recent.found && recent.path !== repo.path)
+      .map((recent): Command => {
+        const label = t("repository.openRecent", { name: recent.name });
+        return { id: `recent-${recent.path}`, label, detail: recent.path, run: () => onOpenRecent(recent.path) };
+      }),
     ...tasks.map((task): Command => {
       return { id: `task-${task.id}`, group: "task", label: task.title, detail: doing(task), run: () => select(task.id) };
     }),
@@ -127,6 +147,7 @@ export default function Workspace({ repo, onOpen, openError }: Props) {
             selected={selected}
             onSelect={select}
             onNew={() => setFront(null)}
+            first={loaded && tasks.length === 0}
             filesRef={setFiles}
             searchRef={setSearch}
             unsaved={unsaved}

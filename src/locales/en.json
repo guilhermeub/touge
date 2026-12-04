@@ -1,7 +1,19 @@
 {
   "language": "Interface language",
   "welcome": {
-    "tagline": "Review what your coding agents wrote."
+    "tagline": "Review what your coding agents wrote.",
+    "recent": "Recent repositories",
+    "gone": "folder not found",
+    "waiting_one": "{{count}} waits for you",
+    "waiting_other": "{{count}} wait for you",
+    "tasks_one": "{{count}} task",
+    "tasks_other": "{{count}} tasks",
+    "forget": "Take {{name}} out of this list",
+    "forgetHint": "Taking a repository out of this list keeps its tasks. It comes back when you open it again.",
+    "task": "You describe a task. An agent does it on a branch and in a folder of its own, away from your files.",
+    "review": "Touge shows what the agent changed, grouped by what it was doing, with the reason for each change and the tests that Touge ran itself.",
+    "ship": "You comment, undo or approve. An approved task is merged into your branch or becomes a pull request.",
+    "local": "No account. Your code stays on this computer, and each agent uses your own subscription."
   },
   "titlebar": {
     "search": "Search tasks, files and commands"
@@ -40,7 +52,9 @@
     "status": "Status bar"
   },
   "repository": {
-    "open": "Open repository"
+    "open": "Open repository",
+    "close": "Close repository",
+    "openRecent": "Open recent: {{name}}"
   },
   "agent": {
     "needsYou": "Needs you",
@@ -61,6 +75,17 @@
     "source": "Open source, under the MIT license. New versions and the code are at:",
     "close": "Close"
   },
+  "first": {
+    "title": "First steps",
+    "agent": "Connect {{agent}}",
+    "agentHint": "Each agent uses your own account. Open this step to log in or to see the others.",
+    "commands": "Set the commands",
+    "set": "set",
+    "optional": "optional",
+    "commandsHint": "A setup command such as an install, and the tests that Touge runs itself.",
+    "task": "Start the first task",
+    "taskHint": "Describe it on the right. These steps go away when the repository has a task."
+  },
   "agents": {
     "open": "Agents",
     "title": "Agents",
@@ -74,7 +99,8 @@
     "logIn": "Log in: {{method}}",
     "inTerminal": "{{method}}: run this in a terminal, then check again.",
     "copy": "Copy",
-    "close": "Close"
+    "close": "Close",
+    "before": "This agent is not ready, so a task given to it would stop at once."
   },
   "tasks": {
     "label": "Tasks",

@@ -1,44 +1,49 @@
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type Agent, agents, createTask } from "../backend";
+import { check, choose, connected, useReadyAgent } from "../agents";
+import { createTask } from "../backend";
+import { AgentLogin, AgentWord } from "../components/AgentState";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
 
-const STORAGE_KEY = "touge.agent";
-
 export default function NewTask({ onCreated }: { onCreated: (id: number) => void }) {
   const { t } = useTranslation();
-  const [choices, setChoices] = useState<Agent[]>([]);
-  const [chosen, setChosen] = useState(() => localStorage.getItem(STORAGE_KEY));
-  const [error, setError] = useState<unknown>();
-  // The one used last, if it still exists.
-  const agent = choices.find(({ id }) => id === chosen) ?? choices.at(0);
-
-  useEffect(() => {
-    agents().then(setChoices, setError);
-  }, []);
-
-  function choose(id: string) {
-    localStorage.setItem(STORAGE_KEY, id);
-    setChosen(id);
-  }
+  const { list, error, agent, asked, answer } = useReadyAgent();
 
   return (
     <main className="new-task">
       <h1>{t("tasks.question")}</h1>
       <p className="muted">{t("tasks.isolated")}</p>
       {error !== undefined && <ErrorMessage error={error} />}
-      {choices.length > 1 && (
-        <label className="agent-choice">
-          {t("agents.choose")}
-          <select value={agent?.id} onChange={(event) => choose(event.target.value)}>
-            {choices.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {agent && (
+        <div className="agent-choice">
+          {list.length > 1 ? (
+            <label>
+              {t("agents.choose")}
+              <select value={agent.id} onChange={(event) => choose(event.target.value)}>
+                {list.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span>
+              {t("agents.choose")} <b>{agent.name}</b>
+            </span>
+          )}
+          {/* Said before the task starts, so that a missing login is not found by a task that fails. */}
+          {asked && <AgentWord answer={answer} />}
+        </div>
+      )}
+      {agent && asked && answer && !connected(answer) && (
+        <div className="agent-login" role="status">
+          <p>{t("agents.before")}</p>
+          <AgentLogin id={agent.id} answer={answer} />
+          <button type="button" onClick={() => check(agent.id)}>
+            {t("agents.check")}
+          </button>
+        </div>
       )}
       <Composer
         label={t("tasks.describe")}
