@@ -31,6 +31,8 @@ export default function Workspace({ repo, onOpen, onOpenRecent, onClose, openErr
   const { t } = useTranslation();
   const doing = useDoing();
   const [tasks, setTasks] = useState<Task[]>([]);
+  /** Whether the tasks were read, so that none yet is not taken for none at all. */
+  const [loaded, setLoaded] = useState(false);
   // The open tabs and the one in front are kept for each repository.
   const [opened, setOpened] = useStored<number[]>(`touge.tabs.${repo.path}`, []);
   const [front, setFront] = useStored<number | null>(`touge.tab.${repo.path}`, null);
@@ -55,7 +57,11 @@ export default function Workspace({ repo, onOpen, onOpenRecent, onClose, openErr
   const [recents, setRecents] = useState<Recent[]>([]);
 
   useEffect(() => {
-    watchTasks(setTasks).catch(setError);
+    const show = (tasks: Task[]) => {
+      setTasks(tasks);
+      setLoaded(true);
+    };
+    watchTasks(show).catch(setError);
     // For the palette. A list that fails to load only leaves it shorter.
     recentRepositories().then(setRecents, () => {});
   }, []);
@@ -141,6 +147,7 @@ export default function Workspace({ repo, onOpen, onOpenRecent, onClose, openErr
             selected={selected}
             onSelect={select}
             onNew={() => setFront(null)}
+            first={loaded && tasks.length === 0}
             filesRef={setFiles}
             searchRef={setSearch}
             unsaved={unsaved}

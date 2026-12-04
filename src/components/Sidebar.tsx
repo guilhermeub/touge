@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Task } from "../backend";
 import { printShortcut } from "../commands";
 import BranchesPanel from "./BranchesPanel";
+import FirstSteps from "./FirstSteps";
 import Splitter, { usePanel } from "./Splitter";
 import TaskList from "./TaskList";
 
@@ -17,6 +18,8 @@ interface Props {
   selected?: number;
   onSelect: (id: number) => void;
   onNew: () => void;
+  /** Whether the repository has no task yet. */
+  first: boolean;
   /** Receives the element where the task on screen shows its files. */
   filesRef: (element: HTMLElement | null) => void;
   /** Receives the element where the task on screen shows its search. */
@@ -28,7 +31,7 @@ interface Props {
 }
 
 export default function Sidebar(props: Props) {
-  const { panel, tasks, unseen, selected, onSelect, onNew, filesRef, searchRef, unsaved, onChanged } = props;
+  const { panel, tasks, unseen, selected, onSelect, onNew, first, filesRef, searchRef, unsaved, onChanged } = props;
   const { t } = useTranslation();
   const size = usePanel("sidebar", 262, 180, 480);
 
@@ -72,6 +75,7 @@ export default function Sidebar(props: Props) {
           <kbd>{printShortcut("mod+n")}</kbd>
           </button>
         </div>
+        {first && <FirstSteps onNew={onNew} />}
         <TaskList tasks={tasks} unseen={unseen} selected={selected} onSelect={onSelect} />
         <div ref={filesRef} />
       </aside>

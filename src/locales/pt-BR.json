@@ -75,6 +75,17 @@
     "source": "Código aberto, sob a licença MIT. As novas versões e o código estão em:",
     "close": "Fechar"
   },
+  "first": {
+    "title": "Primeiros passos",
+    "agent": "Conectar {{agent}}",
+    "agentHint": "Cada agente usa a sua própria conta. Abra este passo para entrar ou para ver os outros.",
+    "commands": "Definir os comandos",
+    "set": "definidos",
+    "optional": "opcional",
+    "commandsHint": "Um comando de preparo, como uma instalação, e os testes que o próprio Touge roda.",
+    "task": "Iniciar a primeira tarefa",
+    "taskHint": "Descreva-a à direita. Estes passos somem quando o repositório tem uma tarefa."
+  },
   "agents": {
     "open": "Agentes",
     "title": "Agentes",
@@ -88,7 +99,8 @@
     "logIn": "Entrar: {{method}}",
     "inTerminal": "{{method}}: rode isto em um terminal e depois verifique de novo.",
     "copy": "Copiar",
-    "close": "Fechar"
+    "close": "Fechar",
+    "before": "Este agente não está pronto, então uma tarefa dada a ele pararia logo."
   },
   "tasks": {
     "label": "Tarefas",

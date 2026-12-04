@@ -75,6 +75,17 @@
     "source": "Open source, under the MIT license. New versions and the code are at:",
     "close": "Close"
   },
+  "first": {
+    "title": "First steps",
+    "agent": "Connect {{agent}}",
+    "agentHint": "Each agent uses your own account. Open this step to log in or to see the others.",
+    "commands": "Set the commands",
+    "set": "set",
+    "optional": "optional",
+    "commandsHint": "A setup command such as an install, and the tests that Touge runs itself.",
+    "task": "Start the first task",
+    "taskHint": "Describe it on the right. These steps go away when the repository has a task."
+  },
   "agents": {
     "open": "Agents",
     "title": "Agents",
@@ -88,7 +99,8 @@
     "logIn": "Log in: {{method}}",
     "inTerminal": "{{method}}: run this in a terminal, then check again.",
     "copy": "Copy",
-    "close": "Close"
+    "close": "Close",
+    "before": "This agent is not ready, so a task given to it would stop at once."
   },
   "tasks": {
     "label": "Tasks",
