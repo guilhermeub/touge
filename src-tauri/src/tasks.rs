@@ -433,6 +433,25 @@ impl Tasks {
         })
     }
 
+    /// Lines of a file that the diff leaves out, as the reviewed snapshot has them.
+    pub async fn context(
+        &self,
+        id: i64,
+        snapshot: &str,
+        file: &str,
+        from: u32,
+        to: u32,
+    ) -> Result<review::Context> {
+        let task = self.lock().store.task(id)?;
+        let changes = self.changes(&task).await?;
+        // Only what the review is about, not whatever else the repository has.
+        if !changes.iter().any(|change| change.snapshot == snapshot) {
+            return Err(Error::Outdated);
+        }
+        let repo = Repo::open(task.repo.as_ref())?;
+        review::context(&repo.path, snapshot, file, from, to)
+    }
+
     /// Fails unless the task is still what the user approved.
     async fn check(&self, id: i64, approval: &Approval) -> Result<(Task, Repo)> {
         let task = self.lock().store.task(id)?;

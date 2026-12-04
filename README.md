@@ -57,6 +57,7 @@ Touge starts from that problem.
 - [x] **M9: Evidence.** Touge runs the tests itself and tells its own check from what the agent says.
 - [x] **M10: Attention.** Notifications, one list of what waits for the user in every task, and marks on tasks that changed unseen.
 - [x] **M11: Search.** Search in the open task's files, and create, rename and delete files from the file tree.
+- [x] **M12: Diff.** Unified and side-by-side diffs, the words that changed inside a line, and more of the file around a change.
 
 ## Running from source
 

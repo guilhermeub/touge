@@ -22,7 +22,9 @@
     "tests": "Run the task's tests",
     "stopTests": "Stop the task's tests",
     "toggleSidebar": "Show or hide the sidebar",
-    "search": "Search the task's files"
+    "search": "Search the task's files",
+    "unified": "Diff: one column",
+    "split": "Diff: side by side"
   },
   "hints": {
     "move": "next, previous",
@@ -205,7 +207,12 @@
     },
     "why": "Why",
     "delivered": "Everything in this task has been delivered.",
-    "you": "You"
+    "you": "You",
+    "unified": "Unified",
+    "split": "Split",
+    "narrow": "The diff is too narrow to show two columns.",
+    "above": "Show the lines above",
+    "below": "Show the lines below"
   },
   "evidence": {
     "title": "Evidence",

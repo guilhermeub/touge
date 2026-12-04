@@ -22,7 +22,9 @@
     "tests": "Rodar os testes da tarefa",
     "stopTests": "Parar os testes da tarefa",
     "toggleSidebar": "Mostrar ou esconder a barra lateral",
-    "search": "Buscar nos arquivos da tarefa"
+    "search": "Buscar nos arquivos da tarefa",
+    "unified": "Diff: uma coluna",
+    "split": "Diff: lado a lado"
   },
   "hints": {
     "move": "próxima, anterior",
@@ -205,7 +207,12 @@
     },
     "why": "Por quê",
     "delivered": "Tudo nesta tarefa já foi entregue.",
-    "you": "Você"
+    "you": "Você",
+    "unified": "Unificado",
+    "split": "Lado a lado",
+    "narrow": "O diff está estreito demais para duas colunas.",
+    "above": "Mostrar as linhas acima",
+    "below": "Mostrar as linhas abaixo"
   },
   "evidence": {
     "title": "Evidências",
