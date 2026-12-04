@@ -33,7 +33,7 @@ use config::{AgentConfig, Kind};
 use error::{Error, Result};
 use files::File;
 use repo::Repo;
-use review::{Comment, Review};
+use review::{Comment, Range, Review, Stretch};
 use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
@@ -147,8 +147,14 @@ async fn answer_task(
 
 /// Returns what a task would change in the repository's current branch.
 #[tauri::command]
-async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Review> {
-    tasks.review(id).await
+async fn review_task(tasks: State<'_, Tasks>, id: i64, range: Option<Range>) -> Result<Review> {
+    tasks.review(id, range).await
+}
+
+/// Returns the turns of a task's agent, and what changed outside them.
+#[tauri::command]
+async fn task_timeline(tasks: State<'_, Tasks>, id: i64) -> Result<Vec<Stretch>> {
+    tasks.timeline(id).await
 }
 
 /// Returns lines of a file that the diff does not show, around one of its hunks.
@@ -513,6 +519,7 @@ pub fn run() {
             cancel_task,
             answer_task,
             review_task,
+            task_timeline,
             diff_context,
             list_files,
             read_file,

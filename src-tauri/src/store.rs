@@ -7,7 +7,7 @@ use serde_json::Value;
 use crate::agent::events::Event;
 use crate::commands::Commands;
 use crate::error::Result;
-use crate::review::{Change, Comment};
+use crate::review::{Change, Comment, Turn};
 use crate::tasks::{Status, Task};
 use crate::tester::Test;
 
@@ -45,6 +45,14 @@ const SCHEMA: &str = "
         snapshot TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS changes_by_task ON changes (task);
+    CREATE TABLE IF NOT EXISTS turns (
+        id INTEGER PRIMARY KEY,
+        task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
+        prompt TEXT NOT NULL,
+        start TEXT NOT NULL,
+        end TEXT
+    );
+    CREATE INDEX IF NOT EXISTS turns_by_task ON turns (task);
     CREATE TABLE IF NOT EXISTS reviewed (
         task INTEGER NOT NULL REFERENCES tasks ON DELETE CASCADE,
         hunk TEXT NOT NULL,
@@ -251,6 +259,43 @@ impl Store {
         Ok(changes.collect::<rusqlite::Result<_>>()?)
     }
 
+    /// Records that the agent was asked something, with the snapshot of the
+    /// files at that moment. A turn that never ended, because Touge was closed
+    /// or failed, ends where this one starts.
+    pub fn start_turn(&self, task: i64, prompt: &str, snapshot: &str) -> Result<()> {
+        self.end_turn(task, snapshot)?;
+        self.0.execute(
+            "INSERT INTO turns (task, prompt, start) VALUES (?, ?, ?)",
+            params![task, prompt, snapshot],
+        )?;
+        Ok(())
+    }
+
+    /// Records the snapshot of the files when the task's turn ended, if it has
+    /// one that has not ended.
+    pub fn end_turn(&self, task: i64, snapshot: &str) -> Result<()> {
+        self.0.execute(
+            "UPDATE turns SET end = ? WHERE task = ? AND end IS NULL",
+            params![snapshot, task],
+        )?;
+        Ok(())
+    }
+
+    /// The task's turns, in order.
+    pub fn turns(&self, task: i64) -> Result<Vec<Turn>> {
+        let mut query = self
+            .0
+            .prepare_cached("SELECT prompt, start, end FROM turns WHERE task = ? ORDER BY id")?;
+        let turns = query.query_map([task], |row| {
+            Ok(Turn {
+                prompt: row.get(0)?,
+                start: row.get(1)?,
+                end: row.get(2)?,
+            })
+        })?;
+        Ok(turns.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// The ids of the hunks that the user has reviewed.
     pub fn reviewed(&self, task: i64) -> Result<Vec<String>> {
         let mut query = self
@@ -396,6 +441,41 @@ mod tests {
         store.delete_task(task).unwrap();
         assert_eq!(store.test(task).unwrap(), None);
         assert!(store.set_test(task, &test).is_err());
+    }
+
+    #[test]
+    fn keeps_where_each_turn_of_a_task_started_and_ended() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).unwrap();
+        store.remember_repo(Path::new("/a")).unwrap();
+        let task = store
+            .add_task(Path::new("/a"), "t", "task/t", Path::new("/w"), None)
+            .unwrap();
+        // Nothing to end yet.
+        store.end_turn(task, "s0").unwrap();
+        store.start_turn(task, "one", "s0").unwrap();
+        store.end_turn(task, "s1").unwrap();
+        // The end of a turn is not moved by what comes after it.
+        store.end_turn(task, "s2").unwrap();
+        store.start_turn(task, "two", "s2").unwrap();
+        // Touge closed during the second turn.
+        store.start_turn(task, "three", "s3").unwrap();
+
+        let turn = |prompt: &str, start: &str, end: Option<&str>| Turn {
+            prompt: prompt.into(),
+            start: start.into(),
+            end: end.map(Into::into),
+        };
+        assert_eq!(
+            store.turns(task).unwrap(),
+            [
+                turn("one", "s0", Some("s1")),
+                turn("two", "s2", Some("s3")),
+                turn("three", "s3", None),
+            ]
+        );
+        store.delete_task(task).unwrap();
+        assert!(store.turns(task).unwrap().is_empty());
     }
 
     #[test]

@@ -78,6 +78,12 @@ pub fn snapshot(worktree: &Path, branch: &str) -> Result<Option<String>> {
     Ok(Some(commit))
 }
 
+/// The last snapshot of a task's files. Before the first one, it is the commit
+/// that the task started from.
+pub fn last_snapshot(worktree: &Path, branch: &str) -> Result<String> {
+    git(worktree, &["rev-parse", &snapshots(branch)])
+}
+
 /// Turns a title into a short ASCII name that is safe in paths and branches.
 fn slug(title: &str) -> String {
     let plain: String = title.to_lowercase().chars().map(plain).collect();

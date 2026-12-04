@@ -17,7 +17,7 @@ use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::review::{self, Change, Comment, Review};
+use crate::review::{self, Change, Comment, Range, Review, Stretch};
 use crate::ship::{self, Approval};
 use crate::store::Store;
 use crate::tester::{self, Test};
@@ -111,6 +111,15 @@ struct Snapshot {
     after: Option<String>,
     /// Dropped when the snapshot has been taken.
     _done: Option<oneshot::Sender<()>>,
+    /// The turn that starts or ends at this snapshot, if one does.
+    turn: Option<Edge>,
+}
+
+/// Where a turn starts or ends.
+enum Edge {
+    /// Holds what the agent was asked.
+    Start(String),
+    End,
 }
 
 impl Tasks {
@@ -371,16 +380,24 @@ impl Tasks {
         let task = task.clone();
         std::thread::spawn(move || {
             for request in requests {
-                let saved =
-                    worktree::snapshot(task.worktree.as_ref(), &task.branch).and_then(|snapshot| {
-                        match snapshot {
-                            Some(commit) => {
-                                let store = &tasks.lock().store;
-                                store.add_change(task.id, request.after.as_deref(), &commit)
-                            }
-                            None => Ok(()),
-                        }
-                    });
+                let (worktree, branch) = (task.worktree.as_ref(), task.branch.as_str());
+                let saved = worktree::snapshot(worktree, branch).and_then(|snapshot| {
+                    let store = &tasks.lock().store;
+                    if let Some(commit) = &snapshot {
+                        store.add_change(task.id, request.after.as_deref(), commit)?;
+                    }
+                    let Some(edge) = &request.turn else {
+                        return Ok(());
+                    };
+                    let last = match snapshot {
+                        Some(commit) => commit,
+                        None => worktree::last_snapshot(worktree, branch)?,
+                    };
+                    match edge {
+                        Edge::Start(prompt) => store.start_turn(task.id, prompt, &last),
+                        Edge::End => store.end_turn(task.id, &last),
+                    }
+                });
                 if let Err(e) = saved {
                     eprintln!("snapshot of task {}: {e:?}", task.id);
                 }
@@ -399,15 +416,16 @@ impl Tasks {
         let snapshots = live.unwrap_or_else(|| self.take_snapshots(task));
         let (done, taken) = oneshot::channel();
         let _ = snapshots.send(Snapshot {
-            after: None,
             _done: Some(done),
+            ..Default::default()
         });
         let _ = taken.await;
         self.lock().store.changes(task.id)
     }
 
     /// What the task would change in the repository's current branch.
-    pub async fn review(&self, id: i64) -> Result<Review> {
+    /// `range` leaves only a part of it: what changed between two snapshots.
+    pub async fn review(&self, id: i64, range: Option<Range>) -> Result<Review> {
         let task = self.lock().store.task(id)?;
         let changes = self.changes(&task).await?;
         let snapshot = changes.last().map(|change| change.snapshot.clone());
@@ -417,7 +435,13 @@ impl Tasks {
             Some(other) => review::base_of(&repo.path, &other)?,
             None => review::base(&repo.path, &task.branch)?,
         };
-        let hunks = review::hunks(&repo.path, &base, &changes)?;
+        let hunks = match &range {
+            Some(range) => {
+                let (from, part) = review::part(&repo.path, &changes, range)?;
+                review::hunks(&repo.path, &from, part)?
+            }
+            None => review::hunks(&repo.path, &base, &changes)?,
+        };
         let conflicts = match &snapshot {
             Some(snapshot) => ship::conflicts(&repo.path, &base, snapshot)?,
             None => Vec::new(),
@@ -431,6 +455,18 @@ impl Tasks {
             target: repo.branch,
             conflicts,
         })
+    }
+
+    /// The task's history: each turn of the agent, and what changed outside them.
+    pub async fn timeline(&self, id: i64) -> Result<Vec<Stretch>> {
+        let task = self.lock().store.task(id)?;
+        let changes = self.changes(&task).await?;
+        let repo = Repo::open(task.repo.as_ref())?;
+        let (turns, working) = {
+            let inner = self.lock();
+            (inner.store.turns(id)?, inner.is_working(&task))
+        };
+        review::timeline(&repo.path, &changes, &turns, working)
     }
 
     /// Lines of a file that the diff leaves out, as the reviewed snapshot has them.
@@ -528,7 +564,7 @@ impl Tasks {
         if !self.lock().live.get(&id).is_some_and(summarizing) {
             return;
         }
-        let review = self.review(id).await;
+        let review = self.review(id, None).await;
         let mut inner = self.lock();
         let Some(live) = inner.live.get_mut(&id) else {
             return;
@@ -656,12 +692,19 @@ impl Inner {
                         ..Default::default()
                     });
                 }
-                // Catches what the user or a late process changed.
-                Event::Prompt { .. }
-                | Event::TurnEnded { .. }
-                | Event::TurnFailed { .. }
-                | Event::Stopped { .. } => {
-                    let _ = live.snapshots.send(Snapshot::default());
+                // Catches what the user or a late process changed, and marks
+                // where the turn starts and ends.
+                Event::Prompt { text } => {
+                    let _ = live.snapshots.send(Snapshot {
+                        turn: Some(Edge::Start(text.clone())),
+                        ..Default::default()
+                    });
+                }
+                Event::TurnEnded { .. } | Event::TurnFailed { .. } | Event::Stopped { .. } => {
+                    let _ = live.snapshots.send(Snapshot {
+                        turn: Some(Edge::End),
+                        ..Default::default()
+                    });
                 }
                 _ => {}
             }

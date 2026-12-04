@@ -12,9 +12,157 @@ use crate::repo::{git, try_git};
 const MAX_CONTEXT: u32 = 200;
 
 /// A snapshot of the task's files and the tool call that led to it, if any.
+#[derive(Debug)]
 pub struct Change {
     pub tool_call: Option<String>,
     pub snapshot: String,
+}
+
+/// One time that the agent was asked something, and the snapshots of the
+/// task's files around it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Turn {
+    pub prompt: String,
+    pub start: String,
+    /// Absent while the agent works on it.
+    pub end: Option<String>,
+}
+
+/// A part of what the task changed, to review by itself.
+#[derive(Debug, Deserialize)]
+pub struct Range {
+    /// The snapshot before the part. Absent for the commit that the task started from.
+    pub from: Option<String>,
+    /// The last snapshot of the part.
+    pub to: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StretchKind {
+    /// What the agent changed after being asked something.
+    Turn,
+    /// What changed between two turns: the user's own edits, mostly.
+    Edits,
+    /// What changed before Touge kept track of turns, or before the first one.
+    Earlier,
+}
+
+/// A stretch of the task's history: a turn of the agent, or what changed
+/// outside of one.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Stretch {
+    pub kind: StretchKind,
+    /// What the agent was asked, in a turn.
+    pub prompt: Option<String>,
+    /// The snapshot before it. Absent for the commit that the task started from.
+    pub from: Option<String>,
+    pub to: String,
+    pub files: u32,
+    pub added: u32,
+    pub removed: u32,
+    /// Whether the agent still works on it.
+    pub running: bool,
+}
+
+/// The task's history as stretches, oldest first. `changes` and `turns` must
+/// be in order, and `working` says whether the agent works now.
+pub fn timeline(
+    repo: &Path,
+    changes: &[Change],
+    turns: &[Turn],
+    working: bool,
+) -> Result<Vec<Stretch>> {
+    // A turn may start or end before the first snapshot, at the commit that
+    // the task started from.
+    let known = |commit: &str| {
+        let found = changes.iter().any(|change| change.snapshot == commit);
+        found.then(|| commit.to_owned())
+    };
+    let stretch = |kind, prompt: Option<&str>, from: &Option<String>, to: &str| {
+        let (files, added, removed) = match (from, changes.first()) {
+            (from, _) if from.as_deref() == Some(to) => (0, 0, 0),
+            (Some(from), _) => totals(repo, from, to)?,
+            (None, Some(first)) if known(to).is_some() => {
+                totals(repo, &format!("{}~", first.snapshot), to)?
+            }
+            _ => (0, 0, 0),
+        };
+        Ok::<_, Error>(Stretch {
+            kind,
+            prompt: prompt.map(Into::into),
+            from: from.clone(),
+            to: to.to_owned(),
+            files,
+            added,
+            removed,
+            running: false,
+        })
+    };
+
+    let last = changes.last().map(|change| change.snapshot.clone());
+    let mut stretches = Vec::new();
+    let mut at: Option<String> = None;
+    for (i, turn) in turns.iter().enumerate() {
+        let start = known(&turn.start);
+        if let Some(start) = start.as_deref().filter(|_| start != at) {
+            let kind = match i {
+                0 => StretchKind::Earlier,
+                _ => StretchKind::Edits,
+            };
+            stretches.push(stretch(kind, None, &at, start)?);
+        }
+        // A turn without an end goes on until now.
+        let end = turn.end.clone().or(last.clone());
+        let end = end.as_deref().unwrap_or(&turn.start);
+        let mut this = stretch(StretchKind::Turn, Some(&turn.prompt), &start, end)?;
+        this.running = working && turn.end.is_none() && i + 1 == turns.len();
+        stretches.push(this);
+        at = known(end).or(start);
+    }
+    if let Some(last) = last.filter(|last| at.as_ref() != Some(last)) {
+        let kind = match turns.is_empty() {
+            true => StretchKind::Earlier,
+            false => StretchKind::Edits,
+        };
+        stretches.push(stretch(kind, None, &at, &last)?);
+    }
+    Ok(stretches)
+}
+
+/// How many files and lines differ between two commits.
+fn totals(repo: &Path, from: &str, to: &str) -> Result<(u32, u32, u32)> {
+    let stat = git(repo, &["diff-tree", "-r", "-M", "--numstat", from, to])?;
+    let mut totals = (0, 0, 0);
+    for line in stat.lines() {
+        let mut fields = line.split('\t');
+        // A binary file has `-` for both.
+        let mut count = || fields.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+        totals = (totals.0 + 1, totals.1 + count(), totals.2 + count());
+    }
+    Ok(totals)
+}
+
+/// The snapshots of a part of the task, and the commit that they are compared
+/// with. Fails if the part is not made of the task's snapshots.
+pub fn part<'a>(
+    repo: &Path,
+    changes: &'a [Change],
+    range: &Range,
+) -> Result<(String, &'a [Change])> {
+    let position = |commit: &str| {
+        let found = changes.iter().position(|change| change.snapshot == commit);
+        found.ok_or(Error::Outdated)
+    };
+    let to = position(&range.to)?;
+    let (base, first) = match &range.from {
+        Some(from) => (from.clone(), position(from)? + 1),
+        None => (
+            git(repo, &["rev-parse", &format!("{}~", changes[0].snapshot)])?,
+            0,
+        ),
+    };
+    Ok((base, changes.get(first..=to).unwrap_or_default()))
 }
 
 /// What the user sees when reviewing a task.
@@ -310,6 +458,108 @@ impl History<'_> {
 mod tests {
     use super::*;
     use crate::worktree::{self, snapshot};
+
+    #[test]
+    fn tells_the_turns_of_a_task_from_what_changed_outside_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let repo = worktree::tests::repo(dir.path());
+        let (path, branch) = worktree::create(&repo, root.path(), "x").unwrap();
+        let origin = worktree::last_snapshot(&path, &branch).unwrap();
+        let mut changes = Vec::new();
+        let mut write = |file: &str, text: &str| {
+            std::fs::write(path.join(file), text).unwrap();
+            let snapshot = snapshot(&path, &branch).unwrap().unwrap();
+            changes.push(Change {
+                tool_call: None,
+                snapshot: snapshot.clone(),
+            });
+            snapshot
+        };
+        let turn = |prompt: &str, start: &str, end: Option<&str>| Turn {
+            prompt: prompt.into(),
+            start: start.into(),
+            end: end.map(Into::into),
+        };
+
+        // A turn that changed nothing, asked before anything had changed.
+        let idle = [turn("zero", &origin, Some(&origin))];
+        let found = timeline(&repo.path, &[], &idle, false).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].kind, found[0].files), (StretchKind::Turn, 0));
+
+        let s1 = write("n.txt", "n\n");
+        let s2 = write("b.txt", "b\nb\n");
+        let s3 = write("c.txt", "c\n");
+        let s4 = write("b.txt", "b\n");
+        let turns = [turn("one", &s1, Some(&s2)), turn("two", &s3, None)];
+
+        let found = timeline(&repo.path, &changes, &turns, true).unwrap();
+        let shape: Vec<_> = found
+            .iter()
+            .map(|s| {
+                (
+                    s.kind,
+                    s.prompt.as_deref(),
+                    s.from.as_deref(),
+                    s.to.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                (StretchKind::Earlier, None, None, s1.as_str()),
+                (
+                    StretchKind::Turn,
+                    Some("one"),
+                    Some(s1.as_str()),
+                    s2.as_str()
+                ),
+                (StretchKind::Edits, None, Some(s2.as_str()), s3.as_str()),
+                (
+                    StretchKind::Turn,
+                    Some("two"),
+                    Some(s3.as_str()),
+                    s4.as_str()
+                ),
+            ]
+        );
+        let counts: Vec<_> = found
+            .iter()
+            .map(|s| (s.files, s.added, s.removed))
+            .collect();
+        assert_eq!(counts, [(1, 1, 0), (1, 2, 0), (1, 1, 0), (1, 0, 1)]);
+        assert_eq!(found.iter().filter(|s| s.running).count(), 1);
+        assert!(found[3].running);
+
+        // Without turns, as in a task from before Touge kept them.
+        let found = timeline(&repo.path, &changes, &[], false).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].kind, found[0].files), (StretchKind::Earlier, 3));
+
+        let files = |from: Option<&String>, to: &String| {
+            let range = Range {
+                from: from.cloned(),
+                to: to.clone(),
+            };
+            let (base, part) = part(&repo.path, &changes, &range).unwrap();
+            let hunks = hunks(&repo.path, &base, part).unwrap();
+            hunks.into_iter().map(|hunk| hunk.file).collect::<Vec<_>>()
+        };
+        assert_eq!(files(Some(&s2), &s3), ["c.txt"]);
+        assert_eq!(files(Some(&s1), &s4), ["b.txt", "c.txt"]);
+        assert_eq!(files(None, &s2), ["b.txt", "n.txt"]);
+        assert!(files(Some(&s3), &s3).is_empty());
+        let unknown = Range {
+            from: None,
+            to: origin,
+        };
+        assert_eq!(
+            part(&repo.path, &changes, &unknown).unwrap_err(),
+            Error::Outdated
+        );
+    }
 
     #[test]
     fn links_each_hunk_to_the_last_step_that_changed_it() {
