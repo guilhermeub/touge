@@ -1,21 +1,28 @@
-/* Tokens from docs/design/README.md */
+/* Tokens from docs/design/workspace.html */
 :root {
   color-scheme: dark;
-  --ground: #0e1012;
-  --surface: #15181c;
-  --raised: #1a1e23;
-  --border: #23272d;
-  --border-strong: #2e343b;
-  --text: #e6e8eb;
-  --secondary: #c9ced4;
-  --muted: #9aa1aa;
+  --ground: #1b1b1d;
+  --surface: #232325;
+  --hover: #2e2e31;
+  --selected: #38383c;
+  --raised: #2a2a2d;
+  --border: #303033;
+  --border-strong: #3d3d41;
+  --text: #e4e4e6;
+  --bright: #fff;
+  --secondary: #c4c4c8;
+  --muted: #98989f;
+  --faint: #86868e;
   --accent: #f5a524;
-  --attention: #f5c56b;
+  --attention: #e8c547;
   --added: #56c79a;
   --removed: #f08a75;
-  --heading: "Space Grotesk Variable", sans-serif;
-  --mono: "JetBrains Mono Variable", monospace;
-  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
+  --added-line: rgb(63 182 139 / 14%);
+  --removed-line: rgb(229 103 79 / 16%);
+  /* The system's font. Inter is for systems that have neither of the first ones. */
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter Variable", sans-serif;
+  --mono: "IBM Plex Mono", monospace;
+  font: 12.5px/1.4 var(--sans);
   color: var(--text);
   background: var(--ground);
 }
@@ -39,16 +46,16 @@ input {
 }
 
 button {
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: 26px;
+  padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
+  border-radius: 6px;
+  background: transparent;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  background: var(--raised);
+  background: var(--hover);
 }
 
 button:disabled {
@@ -73,7 +80,7 @@ dialog {
   width: min(480px, 90vw);
   padding: 24px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--text);
 }
@@ -91,7 +98,7 @@ dialog label {
   flex-direction: column;
   gap: 6px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 dialog input[type="text"] {
@@ -99,17 +106,17 @@ dialog input[type="text"] {
 }
 
 dialog small {
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 dialog input[type="text"],
 dialog textarea {
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--ground);
   color: var(--text);
-  font-size: 14px;
+  font-size: 12.5px;
   resize: vertical;
 }
 
@@ -128,7 +135,8 @@ dialog::backdrop {
 
 dialog h2 {
   margin: 0;
-  font: 600 18px/1.2 var(--heading);
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 :focus-visible {
@@ -139,7 +147,7 @@ dialog h2 {
 code,
 pre {
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .muted {
@@ -198,7 +206,7 @@ pre {
 }
 
 .wordmark {
-  font: 600 18px var(--heading);
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -208,7 +216,7 @@ pre {
 
 .language svg {
   position: absolute;
-  top: 14px;
+  top: 5px;
   left: 10px;
   fill: none;
   stroke: var(--muted);
@@ -218,12 +226,12 @@ pre {
 
 .language select {
   appearance: none;
-  min-height: 44px;
-  padding: 0 14px 0 34px;
+  min-height: 26px;
+  padding: 0 10px 0 32px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
-  font-size: 13px;
+  font-size: 12.5px;
   cursor: pointer;
 }
 
@@ -268,9 +276,8 @@ pre {
   margin: 0;
   padding: 0 8px;
   color: var(--muted);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .tasks .needsYou h2,
@@ -280,14 +287,14 @@ pre {
 
 .tasks small {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .summary {
   display: flex;
   gap: 14px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .summary b {
@@ -300,7 +307,7 @@ pre {
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  min-height: 52px;
+  min-height: 28px;
   padding: 8px 10px;
   border-color: transparent;
   background: transparent;
@@ -332,7 +339,8 @@ pre {
 }
 
 h1 {
-  font: 600 26px/1.2 var(--heading);
+  font-size: 18px;
+  font-weight: 600;
 }
 
 .conversation,
@@ -360,7 +368,7 @@ main.review {
 
 .task-header h1 {
   overflow: hidden;
-  font-size: 20px;
+  font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -370,7 +378,7 @@ main.review {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 12px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .views {
@@ -426,22 +434,19 @@ main.review {
 .evidence h2 {
   margin: 0;
   color: var(--muted);
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .changes h2 span {
   margin-left: 10px;
   font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .change {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   background: var(--surface);
 }
 
@@ -451,10 +456,10 @@ main.review {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  min-height: 52px;
+  min-height: 28px;
   padding: 10px 14px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 6px;
   text-align: left;
 }
 
@@ -477,7 +482,7 @@ main.review {
   border: 1px solid #2b5a48;
   border-radius: 999px;
   color: var(--added);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -500,12 +505,12 @@ main.review {
 .why {
   padding: 0 14px 12px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 
 .totals {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .totals .added,
@@ -521,7 +526,7 @@ main.review {
 .diff {
   border-top: 1px solid var(--border);
   background: var(--ground);
-  font: 12.5px/1.7 var(--mono);
+  font: 12px/20px var(--mono);
   /* Show the characters that are really in the code. */
   font-variant-ligatures: none;
 }
@@ -530,7 +535,7 @@ main.review {
 .diff p {
   padding: 8px 14px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .diff button {
@@ -553,18 +558,18 @@ main.review {
 }
 
 .line.added {
-  background: rgb(63 182 139 / 14%);
+  background: var(--added-line);
 }
 
 .line.removed {
-  background: rgb(229 103 79 / 16%);
+  background: var(--removed-line);
 }
 
 .number {
   flex: none;
   width: 56px;
   padding-right: 12px;
-  color: #7f8791;
+  color: var(--faint);
   text-align: right;
   user-select: none;
 }
@@ -605,23 +610,23 @@ main.review {
   gap: 10px;
   padding: 10px 14px;
   background: var(--surface);
-  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
+  font: 12.5px/1.4 var(--sans);
 }
 
 .comment p {
   flex: 1 1 260px;
   padding: 0;
   color: var(--text);
-  font-size: 14px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 
 .comment input {
   flex: 1 1 260px;
-  min-height: 44px;
+  min-height: 26px;
   padding: 0 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--ground);
 }
 
@@ -641,7 +646,7 @@ main.review {
 .outdated {
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
 .outdated code {
@@ -661,7 +666,7 @@ main.review {
   gap: 20px;
   padding: 20px 18px;
   color: var(--secondary);
-  font-size: 13px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 
@@ -676,7 +681,7 @@ main.review {
 .evidence h3 {
   margin: 0;
   color: var(--text);
-  font-size: 14px;
+  font-size: 12.5px;
 }
 
 .evidence ol,
@@ -701,7 +706,7 @@ main.review {
 .evidence .step,
 .test {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
 }
 
@@ -766,7 +771,7 @@ main.review {
   align-self: flex-end;
   padding: 10px 14px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--raised);
 }
 
@@ -805,7 +810,7 @@ main.review {
   min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
   resize: none;
 }
@@ -825,7 +830,7 @@ main.review {
   gap: 8px;
   padding: 10px 14px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
 }
 
@@ -906,17 +911,17 @@ main.review {
   margin: 0;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--ground);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .agent-choice select {
-  min-height: 36px;
+  min-height: 26px;
   padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface);
   color: var(--text);
 }
@@ -926,7 +931,7 @@ main.review {
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 dialog.agents {
@@ -952,7 +957,7 @@ dialog.agents {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .agent-head {
@@ -971,5 +976,5 @@ dialog.agents {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  font-size: 13px;
+  font-size: 12.5px;
 }
