@@ -16,18 +16,18 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 ## Workspace layout
 
 - **Title bar (40px):** logo, wordmark, the search field in the center, which opens the command palette, how many agents run, and a button that lists what waits for the user in every task. On macOS it leaves 84px for the window buttons.
-- **Activity bar (46px):** what the sidebar shows, then the settings at the bottom.
-- **Sidebar (262px):** tasks grouped by state, in this order: needs you, ready for review, running, done. Below them, the files that the open task changed.
+- **Activity bar (46px):** what the sidebar shows, tasks or search, then the settings at the bottom.
+- **Sidebar (262px):** tasks grouped by state, in this order: needs you, ready for review, running, done. Below them, the files that the open task changed. In its place, the search in the open task's files: the field with its options, then the lines that match under their files.
 - **Task tabs (34px):** the open tasks.
 - **Task bar (40px):** the view switch (Review, Conversation, Files, Run), the branch and its target, the totals, and the task's actions.
 - **Review:** three columns. The changes by intent with the review's progress (260px), the diff of the chosen change with its reason, and the evidence for it (280px).
-- **Files:** the task's files as a tree (240px) and an editor for one of them.
+- **Files:** the task's files as a tree (240px), where files are created, renamed and deleted, and an editor for one of them.
 - **Bottom panel (168px):** four tabs: what the task's app prints, the task's tests, the agent's steps and a terminal in the task's worktree.
 - **Status bar (24px):** branch, agent, what the agent is doing, the cursor position and the code's language while a file is open, and the interface language.
 
 The sidebar, the changes, the evidence, the file tree and the bottom panel can be resized.
 
-Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: search and branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Problems tab, and unified and split diffs.
+Parts of the mockup that Touge cannot do yet are left out, not drawn as dead controls: branches in the activity bar, replies to a single comment, the Timeline and Context tabs, the Problems tab, and unified and split diffs.
 
 ## Tokens
 

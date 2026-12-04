@@ -1,6 +1,6 @@
 # ADR 0009: Commands and keyboard shortcuts
 
-- **Status:** accepted
+- **Status:** accepted, amended by [ADR 0013](0013-search-and-file-operations.md)
 - **Date:** 2026-12-04
 
 ## Context
