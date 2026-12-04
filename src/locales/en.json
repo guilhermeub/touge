@@ -434,7 +434,7 @@
   "run": {
     "start": "Run",
     "stop": "Stop",
-    "empty": "Run this task's app to try the change before you approve it. Its output appears here.",
+    "empty": "Run this task's app to try the change before you approve it. Its output appears here, and its page too if it is a web app.",
     "other": "Another task's app is running. Running this one stops it.",
     "status": {
       "running": "Running",
@@ -442,6 +442,14 @@
       "failed": "Failed",
       "stopped": "Stopped"
     }
+  },
+  "preview": {
+    "label": "Preview of the task's app",
+    "address": "Address",
+    "reload": "Load the page again",
+    "copy": "Copy the address",
+    "notLocal": "The preview shows only pages of this computer: localhost, 127.0.0.1 or [::1].",
+    "waiting": "The app's page appears here when the command prints its address, such as http://localhost:5173. If it prints none, set the app address in this repository's commands."
   },
   "tests": {
     "start": "Run the tests",
@@ -498,7 +506,8 @@
     "evidence": "Resize the evidence",
     "panel": "Resize the panel",
     "files": "Resize the files",
-    "sidebar": "Resize the sidebar"
+    "sidebar": "Resize the sidebar",
+    "output": "Resize the output"
   },
   "errors": {
     "gitMissing": "Touge could not find git. Install it from https://git-scm.com.",

@@ -434,7 +434,7 @@
   "run": {
     "start": "Executar",
     "stop": "Parar",
-    "empty": "Execute o app desta tarefa para experimentar a mudança antes de aprovar. A saída aparece aqui.",
+    "empty": "Rode o app desta tarefa para experimentar a mudança antes de aprovar. A saída aparece aqui, e a página também, se for um app web.",
     "other": "O app de outra tarefa está em execução. Executar este vai pará-lo.",
     "status": {
       "running": "Em execução",
@@ -442,6 +442,14 @@
       "failed": "Falhou",
       "stopped": "Parado"
     }
+  },
+  "preview": {
+    "label": "Prévia do app da tarefa",
+    "address": "Endereço",
+    "reload": "Carregar a página de novo",
+    "copy": "Copiar o endereço",
+    "notLocal": "A prévia mostra só páginas deste computador: localhost, 127.0.0.1 ou [::1].",
+    "waiting": "A página do app aparece aqui quando o comando imprime o endereço, como http://localhost:5173. Se ele não imprime nenhum, defina o endereço do app nos comandos deste repositório."
   },
   "tests": {
     "start": "Rodar os testes",
@@ -498,7 +506,8 @@
     "evidence": "Redimensionar as evidências",
     "panel": "Redimensionar o painel",
     "files": "Redimensionar os arquivos",
-    "sidebar": "Redimensionar a barra lateral"
+    "sidebar": "Redimensionar a barra lateral",
+    "output": "Redimensionar a saída"
   },
   "errors": {
     "gitMissing": "O Touge não encontrou o git. Instale a partir de https://git-scm.com.",
