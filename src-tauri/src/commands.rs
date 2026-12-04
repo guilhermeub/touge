@@ -20,6 +20,9 @@ pub struct Commands {
     pub setup: String,
     /// Starts the app from a task's worktree, for the user to try it.
     pub run: String,
+    /// Where the app that `run` starts is, when it does not print its address.
+    /// The preview shows only pages of this computer.
+    pub preview: String,
     /// Checks a task's worktree. Succeeds only if the tests pass.
     pub test: String,
     /// Checks a task's worktree in another way: types or lint. What it prints
