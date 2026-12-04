@@ -26,9 +26,10 @@ pub struct Turn {
     pub start: String,
     /// Absent while the agent works on it.
     pub end: Option<String>,
-    /// Whether it is not a turn, but the user taking back some changes. Then
-    /// `prompt` has the files, one on each line.
-    pub undo: bool,
+    /// `Turn`, or something else that happened between two snapshots. For
+    /// `Undo`, the user taking back some changes, `prompt` has the files, one on
+    /// each line. For `Update`, it has the branch that was brought into the task.
+    pub kind: StretchKind,
 }
 
 /// What the user takes back from the files of a task.
@@ -64,6 +65,8 @@ pub enum StretchKind {
     Earlier,
     /// Changes that the user took back.
     Undo,
+    /// What came from the repository's branch when it was brought into the task.
+    Update,
 }
 
 /// A stretch of the task's history: a turn of the agent, or what changed
@@ -133,10 +136,11 @@ pub fn timeline(
         // A turn without an end goes on until now.
         let end = turn.end.clone().or(last.clone());
         let end = end.as_deref().unwrap_or(&turn.start);
-        let mut this = match turn.undo {
-            true => stretch(StretchKind::Undo, None, &start, end)?,
-            false => stretch(StretchKind::Turn, Some(&turn.prompt), &start, end)?,
+        let prompt = match turn.kind {
+            StretchKind::Undo => None,
+            _ => Some(turn.prompt.as_str()),
         };
+        let mut this = stretch(turn.kind, prompt, &start, end)?;
         this.running = working && turn.end.is_none() && i + 1 == turns.len();
         stretches.push(this);
         at = known(end).or(start);
@@ -454,7 +458,9 @@ pub fn standing(repo: &Path, snapshot: &str, comments: &[Comment]) -> Vec<i64> {
             let text = String::from_utf8_lossy(&output.stdout).into_owned();
             output.status.success().then_some(text)
         });
-        let line = text.as_ref().and_then(|text| text.lines().nth(comment.line as usize - 1));
+        let line = text
+            .as_ref()
+            .and_then(|text| text.lines().nth(comment.line as usize - 1));
         line == Some(comment.code.as_str())
     });
     stands.map(|comment| comment.id).collect()
@@ -838,7 +844,7 @@ mod tests {
             prompt: prompt.into(),
             start: start.into(),
             end: end.map(Into::into),
-            undo: false,
+            kind: StretchKind::Turn,
         };
 
         // A turn that changed nothing, asked before anything had changed.
@@ -905,7 +911,7 @@ mod tests {
         let s5 = again("c.txt", "c\nmine\n");
         let s6 = again("b.txt", "b\nb\n");
         let undo = Turn {
-            undo: true,
+            kind: StretchKind::Undo,
             ..turn("b.txt", &s5, Some(&s6))
         };
         let marks = [

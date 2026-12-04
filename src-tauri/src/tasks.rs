@@ -13,6 +13,7 @@ use tokio::task::JoinSet;
 use crate::agent::events::{Choice, Event, Tool};
 use crate::agent::{Agent, Command};
 use crate::attention::{self, Kind, Notice};
+use crate::branches::{self, Branch};
 use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
@@ -46,6 +47,9 @@ pub struct Task {
     pub requests: Vec<Request>,
     /// Whether Touge's last run of the task's tests failed. Filled in likewise.
     pub tests_failed: bool,
+    /// Whether the task's folder and branch were deleted after it was
+    /// delivered, so that only its conversation is left. Filled in likewise.
+    pub gone: bool,
 }
 
 /// A permission that an agent asked for and nobody answered yet.
@@ -475,9 +479,22 @@ impl Tasks {
     /// `range` leaves only a part of it: what changed between two snapshots.
     pub async fn review(&self, id: i64, range: Option<Range>) -> Result<Review> {
         let task = self.lock().store.task(id)?;
+        let repo = Repo::open(task.repo.as_ref())?;
+        if !Path::new(&task.worktree).exists() {
+            // Delivered, and its folder deleted: nothing is left to review.
+            return Ok(Review {
+                hunks: Vec::new(),
+                standing: Vec::new(),
+                reviewed: Vec::new(),
+                comments: Vec::new(),
+                snapshot: None,
+                target: repo.branch,
+                conflicts: Vec::new(),
+                root: task.worktree,
+            });
+        }
         let changes = self.changes(&task).await?;
         let snapshot = changes.last().map(|change| change.snapshot.clone());
-        let repo = Repo::open(task.repo.as_ref())?;
         // A merge that the task has started already has the other side's changes.
         let base = match ship::merging(task.worktree.as_ref()) {
             Some(other) => review::base_of(&repo.path, &other)?,
@@ -520,7 +537,9 @@ impl Tasks {
         let (mut turns, undos, working) = {
             let inner = self.lock();
             let store = &inner.store;
-            (store.turns(id)?, store.undos(id)?, inner.is_working(&task))
+            let mut others = store.undos(id)?;
+            others.extend(store.updates(id)?);
+            (store.turns(id)?, others, inner.is_working(&task))
         };
         // In the order of the snapshots that they start at. Nothing is taken
         // back while the agent works, so a turn that starts at the same one
@@ -570,6 +589,96 @@ impl Tasks {
         let after = &after.last().ok_or(Error::Outdated)?.snapshot;
         let files = patch.files.join("\n");
         self.lock().store.add_undo(id, &before, after, &files)
+    }
+
+    /// How the branch of each task of the open repository stands next to the
+    /// repository's current branch, which is returned too.
+    pub async fn branches(&self) -> Result<(Option<String>, Vec<Branch>)> {
+        let (repo, tasks) = {
+            let inner = self.lock();
+            let Some(repo) = &inner.repo else {
+                return Ok((None, Vec::new()));
+            };
+            let tasks = inner.store.tasks(&repo.path)?;
+            let mut with_requests = Vec::new();
+            for task in tasks {
+                let asked = inner.store.has_pull_request(task.id)?;
+                with_requests.push((task, asked));
+            }
+            (repo.path.clone(), with_requests)
+        };
+        // Git, and the size of whole folders, can be slow.
+        let read = tokio::task::spawn_blocking(move || {
+            let target = Repo::open(&repo)?.branch;
+            let branches = tasks.into_iter().map(|(task, pull_request)| {
+                let worktree = Path::new(&task.worktree);
+                // A branch that git cannot tell about is shown as one without a folder.
+                let state = branches::state(&repo, worktree, &task.branch).unwrap_or_default();
+                let delivered = task.status == Status::Done && state.folder.is_some();
+                Branch {
+                    task: task.id,
+                    pull_request,
+                    size: delivered.then(|| branches::size(worktree)),
+                    ..state
+                }
+            });
+            Ok::<_, Error>((target, branches.collect()))
+        });
+        read.await.map_err(|e| Error::Git(e.to_string()))?
+    }
+
+    /// Brings the repository's current branch into the task, if that needs no
+    /// help: nothing is touched when the two changed the same lines, or while
+    /// the agent works.
+    pub async fn update(&self, id: i64) -> Result<()> {
+        let task = self.lock().store.task(id)?;
+        let idle = |tasks: &Self| {
+            let inner = tasks.lock();
+            !inner.is_working(&task) && !inner.preparing.contains(&id)
+        };
+        let worktree: &Path = task.worktree.as_ref();
+        let repo = Repo::open(task.repo.as_ref())?;
+        let target = repo.branch.ok_or(Error::Outdated)?;
+        if !idle(self) || ship::merging(worktree).is_some() {
+            return Err(Error::Outdated);
+        }
+        // A snapshot of the files as they are, to tell them from what comes.
+        self.changes(&task).await?;
+        let before = worktree::last_snapshot(worktree, &task.branch)?;
+        let base = review::base(&repo.path, &task.branch)?;
+        let conflicts = ship::conflicts(&repo.path, &base, &before)?;
+        if !conflicts.is_empty() {
+            return Err(Error::Conflicts(conflicts.join("\n")));
+        }
+        if !idle(self) || !ship::update(worktree, &target, &task.title)? {
+            return Ok(());
+        }
+        self.changes(&task).await?;
+        let after = worktree::last_snapshot(worktree, &task.branch)?;
+        if after != before {
+            self.lock().store.add_update(id, &before, &after, &target)?;
+        }
+        Ok(())
+    }
+
+    /// Deletes the folder and the branch of a task that was delivered, and
+    /// keeps its conversation. Only if its branch is in the repository's
+    /// current branch or has a pull request, so that the work is somewhere else.
+    pub async fn clean(&self, id: i64) -> Result<()> {
+        let (task, asked) = {
+            let inner = self.lock();
+            (inner.store.task(id)?, inner.store.has_pull_request(id)?)
+        };
+        let repo: &Path = task.repo.as_ref();
+        let working = self.lock().live.contains_key(&id);
+        if task.status != Status::Done
+            || working
+            || !(asked || branches::merged(repo, &task.branch))
+        {
+            return Err(Error::Outdated);
+        }
+        worktree::remove(repo, task.worktree.as_ref(), &task.branch)?;
+        self.lock().show_list()
     }
 
     /// Lines of a file that the diff leaves out, as the reviewed snapshot has them.
@@ -816,6 +925,7 @@ impl Inner {
                         task.activity = None;
                     }
                 }
+                task.gone = !Path::new(&task.worktree).exists();
                 let test = self.store.test(task.id)?;
                 task.tests_failed = test.is_some_and(|test| test.status == tester::Status::Failed);
             }

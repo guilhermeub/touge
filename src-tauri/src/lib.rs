@@ -1,5 +1,6 @@
 mod agent;
 mod attention;
+mod branches;
 mod commands;
 mod config;
 mod error;
@@ -431,6 +432,59 @@ async fn run_tests(tasks: &Tasks, tester: &Tester, id: i64, unasked: bool) -> Re
         .await
 }
 
+/// The repository's current branch, and how each task's branch stands next to it.
+#[derive(serde::Serialize)]
+struct Branches {
+    target: Option<String>,
+    branches: Vec<branches::Branch>,
+}
+
+#[tauri::command]
+async fn list_branches(tasks: State<'_, Tasks>) -> Result<Branches> {
+    let (target, branches) = tasks.branches().await?;
+    Ok(Branches { target, branches })
+}
+
+/// Brings the repository's current branch into a task.
+#[tauri::command]
+async fn update_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    tasks.update(id).await
+}
+
+/// Deletes the folder and branch of a delivered task, and keeps the rest.
+#[tauri::command]
+async fn clean_task(
+    tasks: State<'_, Tasks>,
+    runner: State<'_, Runner>,
+    terminals: State<'_, Terminals>,
+    tester: State<'_, Tester>,
+    checker: State<'_, Checker>,
+    id: i64,
+) -> Result<()> {
+    terminals.close(id);
+    tester.stop(id).await;
+    checker.0.stop(id).await;
+    if runner.running() == Some(id) {
+        runner.stop().await;
+    }
+    tasks.clean(id).await
+}
+
+/// Shows a task's folder in the system's file manager.
+#[tauri::command]
+async fn reveal_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    let folder = tasks.worktree(id)?;
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    let shown = std::process::Command::new(opener).arg(&folder).spawn();
+    shown.map(drop).map_err(|e| Error::File(e.to_string()))
+}
+
 /// Sends a task's check, now and whenever it changes.
 #[tauri::command]
 async fn watch_checks(
@@ -617,6 +671,10 @@ pub fn run() {
             watch_checks,
             check_task,
             stop_checks,
+            list_branches,
+            update_task,
+            clean_task,
+            reveal_task,
             open_terminal,
             write_terminal,
             resize_terminal,
