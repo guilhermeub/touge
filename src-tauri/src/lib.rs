@@ -4,6 +4,7 @@ mod error;
 mod repo;
 mod review;
 mod shell_path;
+mod ship;
 mod store;
 mod summary;
 mod tasks;
@@ -19,6 +20,7 @@ use config::AgentConfig;
 use error::{Error, Result};
 use repo::Repo;
 use review::{Comment, Review};
+use ship::Approval;
 use store::Store;
 use tasks::{Task, Tasks};
 
@@ -96,7 +98,7 @@ async fn answer_task(
     tasks.answer(id, request, option)
 }
 
-/// Returns what a task has changed until now.
+/// Returns what a task would change in the repository's current branch.
 #[tauri::command]
 async fn review_task(tasks: State<'_, Tasks>, id: i64) -> Result<Review> {
     tasks.review(id).await
@@ -121,6 +123,36 @@ async fn add_comment(tasks: State<'_, Tasks>, id: i64, comment: Comment) -> Resu
 #[tauri::command]
 async fn delete_comments(tasks: State<'_, Tasks>, comments: Vec<i64>) -> Result<()> {
     tasks.delete_comments(&comments)
+}
+
+/// Commits a task and merges it into the repository's current branch.
+#[tauri::command]
+async fn approve_task(tasks: State<'_, Tasks>, id: i64, approval: Approval) -> Result<()> {
+    tasks.approve(id, approval).await
+}
+
+/// Commits a task, sends its branch to GitHub and opens a pull request there.
+#[tauri::command]
+async fn open_pull_request(tasks: State<'_, Tasks>, id: i64, approval: Approval) -> Result<()> {
+    tasks.open_pull_request(id, approval).await
+}
+
+/// Shows a task's pull request in the browser.
+#[tauri::command]
+async fn show_pull_request(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
+    tasks.show_pull_request(id).await
+}
+
+/// Brings the repository's current branch into a task and asks its agent to
+/// resolve the conflicts.
+#[tauri::command]
+async fn resolve_task(
+    app: AppHandle,
+    tasks: State<'_, Tasks>,
+    id: i64,
+    prompt: String,
+) -> Result<()> {
+    tasks.resolve(id, prompt, agent_config(&app).await?)
 }
 
 #[tauri::command]
@@ -167,6 +199,10 @@ pub fn run() {
             set_reviewed,
             add_comment,
             delete_comments,
+            approve_task,
+            resolve_task,
+            open_pull_request,
+            show_pull_request,
             delete_task
         ])
         .build(tauri::generate_context!())

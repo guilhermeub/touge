@@ -8,8 +8,10 @@ import {
   type Review as Data,
   reviewTask,
   setReviewed,
+  showPullRequest,
   type Task,
 } from "../backend";
+import Approve from "../components/Approve";
 import ChangeCard from "../components/ChangeCard";
 import CommentNote from "../components/CommentNote";
 import ErrorMessage from "../components/ErrorMessage";
@@ -32,6 +34,8 @@ export default function Review({ task, items, onView }: Props) {
   const [sending, setSending] = useState(false);
   /** `undefined` opens the first change to review, and `null` none. */
   const [selected, select] = useState<string | null>();
+  /** Changes to read the review again. */
+  const [version, setVersion] = useState(0);
   const { id, status } = task;
   const working = status === "running" || status === "approval";
 
@@ -46,7 +50,7 @@ export default function Review({ task, items, onView }: Props) {
       current = false;
     };
     // Reads the changes again when the agent starts or ends a turn.
-  }, [id, working]);
+  }, [id, working, version]);
 
   const hunks = data?.hunks ?? [];
   const summary = lastSummary(items);
@@ -59,6 +63,9 @@ export default function Review({ task, items, onView }: Props) {
   const isReviewed = (change: Change) => change.hunks.every((hunk) => data?.reviewed.includes(hunk.id));
   const open = selected === undefined ? changes.find((change) => !isReviewed(change))?.id : selected;
 
+  const pullRequest = items.findLast((item) => item.kind === "pullRequest")?.url;
+  const titles = summary?.changes.map(({ title }) => `- ${title}`) ?? [];
+  const message = [task.title, ...(titles.length > 1 ? ["", ...titles] : [])].join("\n");
   const shown = changes.find((change) => change.id === open);
 
   async function mark(change: Change, reviewed: boolean) {
@@ -122,14 +129,21 @@ export default function Review({ task, items, onView }: Props) {
         view="review"
         onView={onView}
         actions={
-          <button
-            type="button"
-            className="primary"
-            disabled={working || sending || comments.length === 0}
-            onClick={requestChanges}
-          >
-            {t("review.requestChanges", { count: comments.length })}
-          </button>
+          <>
+            <button type="button" disabled={working || sending || comments.length === 0} onClick={requestChanges}>
+              {t("review.requestChanges", { count: comments.length })}
+            </button>
+            <Approve
+              task={task}
+              review={data}
+              message={message}
+              unreviewed={changes.filter((change) => !isReviewed(change)).length}
+              disabled={working || sending}
+              hasPullRequest={pullRequest !== undefined}
+              onChange={() => setVersion((version) => version + 1)}
+              onResolving={() => onView("conversation")}
+            />
+          </>
         }
       >
         {hunks.length > 0 && (
@@ -141,8 +155,18 @@ export default function Review({ task, items, onView }: Props) {
       <div className="review-body">
         <div className="changes">
           {error !== undefined && <ErrorMessage error={error} />}
+          {pullRequest && (
+            <p className="pull-request">
+              {t("chat.pullRequest", { url: pullRequest })}
+              <button type="button" onClick={() => showPullRequest(id).catch(setError)}>
+                {t("ship.show")}
+              </button>
+            </p>
+          )}
           {working && <p className="muted">{t("review.working")}</p>}
-          {data && changes.length === 0 && <p className="muted">{t("review.empty")}</p>}
+          {data && changes.length === 0 && (
+            <p className="muted">{t(status === "done" ? "review.delivered" : "review.empty")}</p>
+          )}
           {outdated.length > 0 && (
             <section className="outdated">
               <p>{t("review.outdated")}</p>

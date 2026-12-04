@@ -22,6 +22,12 @@ pub struct Review {
     pub reviewed: Vec<String>,
     /// Not sent to the agent yet.
     pub comments: Vec<Comment>,
+    /// The last snapshot, if the task has changed anything.
+    pub snapshot: Option<String>,
+    /// The repository's current branch, which an approved task goes to.
+    pub target: Option<String>,
+    /// The files that cannot be merged into it without help.
+    pub conflicts: Vec<String>,
 }
 
 /// The user's comment on a line of the diff.
@@ -61,15 +67,25 @@ pub struct Line {
     pub text: String,
 }
 
-/// Compares the last snapshot with the files from before the first one.
-/// `changes` must be in order.
-pub fn hunks(repo: &Path, changes: &[Change]) -> Result<Vec<Hunk>> {
+/// Where the task's branch left the repository's current branch. This moves when
+/// one of them is merged into the other.
+pub fn base(repo: &Path, branch: &str) -> Result<String> {
+    base_of(repo, &format!("refs/heads/{branch}"))
+}
+
+/// Where `commit` left the repository's current branch.
+pub fn base_of(repo: &Path, commit: &str) -> Result<String> {
+    git(repo, &["merge-base", "HEAD", commit])
+}
+
+/// Compares the last snapshot with `base`. `changes` must be in order.
+pub fn hunks(repo: &Path, base: &str, changes: &[Change]) -> Result<Vec<Hunk>> {
     let (Some(first), Some(last)) = (changes.first(), changes.last()) else {
         return Ok(Vec::new());
     };
-    let base = git(repo, &["rev-parse", &format!("{}~", first.snapshot)])?;
+    let start = git(repo, &["rev-parse", &format!("{}~", first.snapshot)])?;
     let diff = |format: &[&str]| {
-        let command = [&["diff-tree", "-r", "-M"], format, &[&base, &last.snapshot]];
+        let command = [&["diff-tree", "-r", "-M"], format, &[base, &last.snapshot]];
         git(repo, &command.concat())
     };
     let names = names(&diff(&["--name-status", "-z"])?);
@@ -77,6 +93,7 @@ pub fn hunks(repo: &Path, changes: &[Change]) -> Result<Vec<Hunk>> {
     let history = History {
         repo,
         range: format!("{base}..{}", last.snapshot),
+        starts_at_base: start == base,
         order: changes
             .iter()
             .enumerate()
@@ -193,6 +210,8 @@ fn id(file: &str, lines: &[Line]) -> String {
 struct History<'a> {
     repo: &'a Path,
     range: String,
+    /// Git can only tell who removed a line if the snapshots start at the base.
+    starts_at_base: bool,
     /// The position of each snapshot.
     order: HashMap<&'a str, usize>,
 }
@@ -205,7 +224,7 @@ impl History<'_> {
             true => self.blame(&[], file),
             false => HashMap::new(),
         };
-        let removed = match has(|line| line.new.is_none()) {
+        let removed = match self.starts_at_base && has(|line| line.new.is_none()) {
             true => self.blame(&["--reverse"], from),
             false => HashMap::new(),
         };
@@ -309,7 +328,8 @@ mod tests {
         write("image", "\0");
         step(None);
 
-        let hunks = hunks(&path, &changes).unwrap();
+        let base = base(&repo.path, &branch).unwrap();
+        let hunks = hunks(&repo.path, &base, &changes).unwrap();
 
         let found: Vec<_> = hunks
             .iter()

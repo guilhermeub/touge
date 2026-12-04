@@ -85,6 +85,34 @@ dialog[open] {
   gap: 16px;
 }
 
+dialog label {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+dialog textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--ground);
+  color: var(--text);
+  font-size: 14px;
+  resize: vertical;
+}
+
+dialog code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.warning {
+  color: var(--attention);
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 60%);
 }
@@ -584,6 +612,15 @@ main.review {
   margin: 0;
 }
 
+.pull-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
 .outdated {
   padding: 12px 14px;
   border: 1px solid var(--border-strong);
@@ -727,7 +764,9 @@ main.review {
   color: var(--text);
 }
 
-.item.note {
+.item.note,
+.item.merged,
+.item.pullRequest {
   color: var(--muted);
 }
 

@@ -49,7 +49,7 @@ Touge starts from that problem.
 - [x] **M1: Shell.** Open a repository and talk to one agent over ACP.
 - [x] **M2: Tasks.** Create a task with its own worktree; task list with live status.
 - [x] **M3: Review.** Diff grouped by agent step; inline comments sent back to the agent as instructions.
-- [ ] **M4: Ship.** Merge or open a pull request from a reviewed task.
+- [x] **M4: Ship.** Merge or open a pull request from a reviewed task.
 - [ ] **M5: Dogfood.** Build Touge using Touge.
 
 ## Running from source
@@ -80,6 +80,8 @@ To use another ACP agent, create `config.json` in the app's configuration folder
 ```
 
 Each task has its own branch, named `task/...`, and its own git worktree in `~/.touge/worktrees`, where its agent runs. A new worktree starts from your current commit. It does not include uncommitted changes or files ignored by git, such as `.env` and `node_modules`. Deleting a task deletes its worktree and branch.
+
+Approving a task merges its branch into the branch that is checked out in your repository, or opens a pull request. Pull requests need the [GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
 
 ## Building in public
 

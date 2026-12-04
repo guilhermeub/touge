@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 
 use serde::Serialize;
 
@@ -36,9 +36,13 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
     git_with(dir, args, &[])
 }
 
-/// Runs git with extra environment variables.
-pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String> {
-    let output = Command::new("git")
+/// Runs git and leaves it to the caller to check whether it succeeded.
+pub fn try_git(dir: &Path, args: &[&str]) -> Result<Output> {
+    run(dir, args, &[])
+}
+
+fn run(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Output> {
+    Command::new("git")
         .args(args)
         .current_dir(dir)
         // Keeps the message checked below in English.
@@ -47,7 +51,12 @@ pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<Strin
         .envs(shell_path::loaded().map(|path| ("PATH", path)))
         .envs(env.iter().copied())
         .output()
-        .map_err(|e| Error::Git(e.to_string()))?;
+        .map_err(|e| Error::Git(e.to_string()))
+}
+
+/// Runs git with extra environment variables.
+pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> Result<String> {
+    let output = run(dir, args, env)?;
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
         return Ok(stdout.trim_end_matches(['\r', '\n']).to_owned());

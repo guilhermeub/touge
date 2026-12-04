@@ -63,6 +63,14 @@ pub enum Event {
     Summary {
         summary: Option<Summary>,
     },
+    /// The user approved the task, and it was merged into `branch`.
+    Merged {
+        branch: String,
+    },
+    /// The user approved the task, and its branch has a pull request at `url`.
+    PullRequest {
+        url: String,
+    },
     /// The turn failed, but the session can go on.
     TurnFailed {
         error: Error,

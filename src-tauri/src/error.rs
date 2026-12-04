@@ -8,6 +8,16 @@ use serde::Serialize;
 pub enum Error {
     NotARepository,
     Git(String),
+    /// The task and the branch it goes to changed the same lines. Holds the files.
+    Conflicts(String),
+    /// The task or the repository changed after the user last saw them.
+    Outdated,
+    /// The GitHub CLI is not installed.
+    GhMissing,
+    /// The GitHub CLI failed. Holds its message.
+    GitHub(String),
+    /// The repository has no remote to send a branch to.
+    NoRemote,
     Config(String),
     Agent(String),
     UnsupportedAgent,

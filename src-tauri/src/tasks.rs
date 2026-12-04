@@ -15,7 +15,8 @@ use crate::agent::{Agent, Command};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::repo::Repo;
-use crate::review::{self, Comment, Review};
+use crate::review::{self, Change, Comment, Review};
+use crate::ship::{self, Approval};
 use crate::store::Store;
 use crate::worktree;
 
@@ -46,6 +47,8 @@ pub enum Status {
     Stopped,
     /// The agent finished its turn.
     Review,
+    /// The user approved the result.
+    Done,
 }
 
 /// All tasks and their agents. Clones share the same state.
@@ -209,26 +212,118 @@ impl Tasks {
         sender
     }
 
-    /// What the task has changed until now.
-    pub async fn review(&self, id: i64) -> Result<Review> {
-        let task = self.lock().store.task(id)?;
-        let live = self.lock().live.get(&id).map(|live| live.snapshots.clone());
-        let snapshots = live.unwrap_or_else(|| self.take_snapshots(&task));
+    /// The task's snapshots, including one of its current files.
+    async fn changes(&self, task: &Task) -> Result<Vec<Change>> {
+        let live = self
+            .lock()
+            .live
+            .get(&task.id)
+            .map(|live| live.snapshots.clone());
+        let snapshots = live.unwrap_or_else(|| self.take_snapshots(task));
         let (done, taken) = oneshot::channel();
         let _ = snapshots.send(Snapshot {
             after: None,
             _done: Some(done),
         });
         let _ = taken.await;
+        self.lock().store.changes(task.id)
+    }
 
-        let changes = self.lock().store.changes(id)?;
-        let hunks = review::hunks(task.repo.as_ref(), &changes)?;
+    /// What the task would change in the repository's current branch.
+    pub async fn review(&self, id: i64) -> Result<Review> {
+        let task = self.lock().store.task(id)?;
+        let changes = self.changes(&task).await?;
+        let snapshot = changes.last().map(|change| change.snapshot.clone());
+        let repo = Repo::open(task.repo.as_ref())?;
+        // A merge that the task has started already has the other side's changes.
+        let base = match ship::merging(task.worktree.as_ref()) {
+            Some(other) => review::base_of(&repo.path, &other)?,
+            None => review::base(&repo.path, &task.branch)?,
+        };
+        let hunks = review::hunks(&repo.path, &base, &changes)?;
+        let conflicts = match &snapshot {
+            Some(snapshot) => ship::conflicts(&repo.path, &base, snapshot)?,
+            None => Vec::new(),
+        };
         let store = &self.lock().store;
         Ok(Review {
             hunks,
             reviewed: store.reviewed(id)?,
             comments: store.comments(id)?,
+            snapshot,
+            target: repo.branch,
+            conflicts,
         })
+    }
+
+    /// Fails unless the task is still what the user approved.
+    async fn check(&self, id: i64, approval: &Approval) -> Result<(Task, Repo)> {
+        let task = self.lock().store.task(id)?;
+        let changes = self.changes(&task).await?;
+        let repo = Repo::open(task.repo.as_ref())?;
+        if self.lock().is_working(&task)
+            || changes.last().map(|change| &change.snapshot) != Some(&approval.snapshot)
+            || repo.branch.as_ref() != Some(&approval.target)
+        {
+            return Err(Error::Outdated);
+        }
+        Ok((task, repo))
+    }
+
+    /// Commits the task and merges it into the repository's current branch.
+    pub async fn approve(&self, id: i64, approval: Approval) -> Result<()> {
+        let (task, repo) = self.check(id, &approval).await?;
+        let Approval {
+            target, message, ..
+        } = approval;
+        let merge = format!("Merge branch '{}' into {target}", task.branch);
+        // The agent may have committed everything itself.
+        let message = match ship::commit(task.worktree.as_ref(), &message)? {
+            true => merge,
+            false => message,
+        };
+        ship::merge(&repo.path, &task.branch, &message)?;
+        self.lock().record(id, Event::Merged { branch: target })
+    }
+
+    /// Commits the task, sends its branch to the remote and opens a pull request
+    /// into the repository's current branch, unless it has one.
+    pub async fn open_pull_request(&self, id: i64, approval: Approval) -> Result<()> {
+        let (task, repo) = self.check(id, &approval).await?;
+        let Approval {
+            target, message, ..
+        } = approval;
+        // The network can be slow.
+        let sent = tokio::task::spawn_blocking(move || {
+            ship::check_github(&repo.path)?;
+            ship::commit(task.worktree.as_ref(), &message)?;
+            ship::push(&repo.path, &task.branch)?;
+            ship::pull_request(&repo.path, &task.branch, &target, &message)
+        });
+        let url = sent.await.map_err(|e| Error::GitHub(e.to_string()))??;
+        self.lock().record(id, Event::PullRequest { url })
+    }
+
+    pub async fn show_pull_request(&self, id: i64) -> Result<()> {
+        let task = self.lock().store.task(id)?;
+        let shown = tokio::task::spawn_blocking(move || {
+            ship::show_pull_request(task.repo.as_ref(), &task.branch)
+        });
+        shown.await.map_err(|e| Error::GitHub(e.to_string()))?
+    }
+
+    /// Brings the repository's current branch into the task and asks the agent,
+    /// with `prompt`, to resolve the conflicts.
+    pub fn resolve(&self, id: i64, prompt: String, config: AgentConfig) -> Result<()> {
+        let task = self.lock().store.task(id)?;
+        if self.lock().is_working(&task) {
+            return Err(Error::Outdated);
+        }
+        let target = Repo::open(task.repo.as_ref())?
+            .branch
+            .ok_or(Error::Outdated)?;
+        ship::bring(task.worktree.as_ref(), &target, &task.title)?;
+        self.prompt(id, prompt, config)
     }
 
     /// Asks the agent to describe its changes, if there are new ones.
@@ -317,6 +412,11 @@ impl Tasks {
 }
 
 impl Inner {
+    fn is_working(&self, task: &Task) -> bool {
+        matches!(task.status, Status::Running | Status::Approval)
+            || self.live.get(&task.id).is_some_and(|live| live.summarizing)
+    }
+
     fn show_list(&self) -> Result<()> {
         if let (Some(list), Some(repo)) = (&self.list, &self.repo) {
             let mut tasks = self.store.tasks(&repo.path)?;
@@ -420,6 +520,7 @@ impl Inner {
                     live.summarizing = false;
                 }
             }
+            Event::Merged { .. } | Event::PullRequest { .. } => task.status = Status::Done,
             Event::TurnEnded { reason } => {
                 if let Some(live) = self.live.get_mut(&task.id) {
                     live.summarizing = reason == StopReason::EndTurn;
