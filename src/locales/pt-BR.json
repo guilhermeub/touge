@@ -113,7 +113,12 @@
     "unreviewed_other": "{{count}} mudanças não estão marcadas como revisadas.",
     "message": "Mensagem do commit",
     "cancel": "Ainda não",
-    "confirmMerge": "Mesclar em {{target}}"
+    "confirmMerge": "Mesclar em {{target}}",
+    "conflictsTitle": "Esta tarefa conflita com {{target}}",
+    "conflicts": "A tarefa e {{target}} mudaram os mesmos trechos destes arquivos:",
+    "resolve": "O agente pode trazer {{target}} para a tarefa e resolver os conflitos. O seu repositório não é alterado, e você revisa o resultado antes de qualquer merge.",
+    "confirmResolve": "Pedir ao agente para resolver",
+    "resolveRequest": "Mesclei {{target}} nesta branch, e estes arquivos têm conflitos:\n\n{{files}}\n\nResolva os marcadores de conflito neles, mantendo o propósito dos dois lados. Rode os testes, se houver. Não faça commit nem aborte o merge: eu faço o commit depois de revisar."
   },
   "delete": {
     "open": "Excluir",

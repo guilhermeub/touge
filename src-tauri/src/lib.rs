@@ -131,6 +131,18 @@ async fn approve_task(tasks: State<'_, Tasks>, id: i64, approval: Approval) -> R
     tasks.approve(id, approval).await
 }
 
+/// Brings the repository's current branch into a task and asks its agent to
+/// resolve the conflicts.
+#[tauri::command]
+async fn resolve_task(
+    app: AppHandle,
+    tasks: State<'_, Tasks>,
+    id: i64,
+    prompt: String,
+) -> Result<()> {
+    tasks.resolve(id, prompt, agent_config(&app).await?)
+}
+
 #[tauri::command]
 async fn delete_task(tasks: State<'_, Tasks>, id: i64) -> Result<()> {
     tasks.delete(id).await
@@ -176,6 +188,7 @@ pub fn run() {
             add_comment,
             delete_comments,
             approve_task,
+            resolve_task,
             delete_task
         ])
         .build(tauri::generate_context!())

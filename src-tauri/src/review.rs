@@ -70,10 +70,12 @@ pub struct Line {
 /// Where the task's branch left the repository's current branch. This moves when
 /// one of them is merged into the other.
 pub fn base(repo: &Path, branch: &str) -> Result<String> {
-    git(
-        repo,
-        &["merge-base", "HEAD", &format!("refs/heads/{branch}")],
-    )
+    base_of(repo, &format!("refs/heads/{branch}"))
+}
+
+/// Where `commit` left the repository's current branch.
+pub fn base_of(repo: &Path, commit: &str) -> Result<String> {
+    git(repo, &["merge-base", "HEAD", commit])
 }
 
 /// Compares the last snapshot with `base`. `changes` must be in order.

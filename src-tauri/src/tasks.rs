@@ -235,7 +235,11 @@ impl Tasks {
         let changes = self.changes(&task).await?;
         let snapshot = changes.last().map(|change| change.snapshot.clone());
         let repo = Repo::open(task.repo.as_ref())?;
-        let base = review::base(&repo.path, &task.branch)?;
+        // A merge that the task has started already has the other side's changes.
+        let base = match ship::merging(task.worktree.as_ref()) {
+            Some(other) => review::base_of(&repo.path, &other)?,
+            None => review::base(&repo.path, &task.branch)?,
+        };
         let hunks = review::hunks(&repo.path, &base, &changes)?;
         let conflicts = match &snapshot {
             Some(snapshot) => ship::conflicts(&repo.path, &base, snapshot)?,
@@ -274,6 +278,20 @@ impl Tasks {
         };
         ship::merge(&repo.path, &task.branch, &message)?;
         self.lock().record(id, Event::Merged { branch: target })
+    }
+
+    /// Brings the repository's current branch into the task and asks the agent,
+    /// with `prompt`, to resolve the conflicts.
+    pub fn resolve(&self, id: i64, prompt: String, config: AgentConfig) -> Result<()> {
+        let task = self.lock().store.task(id)?;
+        if self.lock().is_working(&task) {
+            return Err(Error::Outdated);
+        }
+        let target = Repo::open(task.repo.as_ref())?
+            .branch
+            .ok_or(Error::Outdated)?;
+        ship::bring(task.worktree.as_ref(), &target, &task.title)?;
+        self.prompt(id, prompt, config)
     }
 
     /// Asks the agent to describe its changes, if there are new ones.

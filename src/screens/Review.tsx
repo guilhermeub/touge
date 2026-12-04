@@ -138,6 +138,7 @@ export default function Review({ task, items, onView }: Props) {
               unreviewed={changes.filter((change) => !isReviewed(change)).length}
               disabled={working || sending}
               onChange={() => setVersion((version) => version + 1)}
+              onResolving={() => onView("conversation")}
             />
           </>
         }

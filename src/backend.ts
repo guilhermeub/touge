@@ -166,5 +166,9 @@ export const deleteComments = (comments: number[]) =>
 export const approveTask = (id: number, approval: Approval) =>
   invoke<void>("approve_task", { id, approval });
 
+/** Brings the repository's current branch into a task and asks its agent to resolve the conflicts. */
+export const resolveTask = (id: number, prompt: string) =>
+  invoke<void>("resolve_task", { id, prompt });
+
 /** Deletes a task with its worktree and branch. */
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });

@@ -113,7 +113,12 @@
     "unreviewed_other": "{{count}} changes are not marked as reviewed.",
     "message": "Commit message",
     "cancel": "Not yet",
-    "confirmMerge": "Merge into {{target}}"
+    "confirmMerge": "Merge into {{target}}",
+    "conflictsTitle": "This task conflicts with {{target}}",
+    "conflicts": "The task and {{target}} changed the same parts of these files:",
+    "resolve": "The agent can bring {{target}} into the task and resolve the conflicts. Your repository is not touched, and you review the result before anything is merged.",
+    "confirmResolve": "Ask the agent to resolve",
+    "resolveRequest": "I merged {{target}} into this branch, and these files have conflicts:\n\n{{files}}\n\nResolve the conflict markers in them, keeping the purpose of both sides. Run the tests if there are any. Do not commit and do not abort the merge: I will commit after reviewing."
   },
   "delete": {
     "open": "Delete",

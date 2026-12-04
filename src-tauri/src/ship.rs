@@ -48,12 +48,35 @@ pub fn conflicts(repo: &Path, base: &str, commit: &str) -> Result<Vec<String>> {
     }
 }
 
+/// The commit that the worktree is merging, if a merge is in progress there.
+pub fn merging(worktree: &Path) -> Option<String> {
+    git(worktree, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).ok()
+}
+
+/// Starts to merge `target` into the worktree's branch and leaves the conflicts
+/// in the files, for the agent to resolve. [`commit`] ends the merge.
+pub fn bring(worktree: &Path, target: &str, message: &str) -> Result<()> {
+    if merging(worktree).is_some() {
+        return Ok(());
+    }
+    // Git refuses to merge over uncommitted changes.
+    commit(worktree, message)?;
+    let target = format!("refs/heads/{target}");
+    let output = try_git(worktree, &["merge", "--no-commit", "--no-ff", &target])?;
+    match output.status.code() {
+        // 1 means that there are conflicts.
+        Some(0 | 1) => Ok(()),
+        _ => Err(Error::Git(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        )),
+    }
+}
+
 /// Commits everything in the worktree. Returns whether there was anything.
 pub fn commit(worktree: &Path, message: &str) -> Result<bool> {
     git(worktree, &["add", "--all"])?;
     // A merge may need a commit even if no file differs.
-    let merging = git(worktree, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok();
-    if !merging && git(worktree, &["status", "--porcelain"])?.is_empty() {
+    if merging(worktree).is_none() && git(worktree, &["status", "--porcelain"])?.is_empty() {
         return Ok(false);
     }
     git(worktree, &["commit", "-m", message])?;
@@ -69,7 +92,7 @@ pub fn merge(repo: &Path, branch: &str, message: &str) -> Result<()> {
         return Err(Error::Conflicts(files.join("\n")));
     }
     // Aborting would also throw away a merge that the user had started.
-    let merging = git(repo, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok();
+    let merging = merging(repo).is_some();
     let merged = git(repo, &["merge", "--no-ff", "-m", message, &branch_ref]);
     if merged.is_err() && !merging {
         // Only needed if a hook rejected the merge.
@@ -138,8 +161,16 @@ mod tests {
         assert_eq!(error, Error::Conflicts("a.txt".into()));
         assert_eq!((head(), read(dir.path())), (before, "mine\n".into()));
 
-        // A hook rejects the merge.
+        // The conflict is resolved inside the task.
+        bring(&path, "main", "Change a").unwrap();
+        assert!(read(&path).contains("<<<<<<<"));
+        fs::write(path.join("a.txt"), "both\n").unwrap();
+        assert!(commit(&path, "Merge main").unwrap());
+        merge(dir.path(), "task/x", "m").unwrap();
+        assert_eq!(read(dir.path()), "both\n");
         git(dir.path(), &["reset", "--hard", "HEAD~"]).unwrap();
+
+        // A hook rejects the merge.
         let hook = dir.path().join(".git/hooks/commit-msg");
         fs::create_dir_all(hook.parent().unwrap()).unwrap();
         fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
@@ -148,7 +179,7 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
             assert!(merge(dir.path(), "task/x", "m").is_err());
-            assert_eq!(read(dir.path()), "a\n");
+            assert_eq!(read(dir.path()), "mine\n");
             assert_eq!(git(dir.path(), &["status", "--porcelain"]).unwrap(), "");
         }
     }
