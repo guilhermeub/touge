@@ -1,6 +1,6 @@
 # ADR 0022: Distributing Touge
 
-- **Status:** accepted
+- **Status:** accepted. Point 6 was replaced by [ADR 0026](0026-looking-for-a-newer-version.md).
 - **Date:** 2026-12-04
 
 ## Context

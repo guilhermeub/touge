@@ -2319,6 +2319,45 @@ dialog.undo .files {
   color: var(--text);
 }
 
+/* The dialog is written inside the bar, whose text stays on one line. */
+.statusbar dialog {
+  white-space: normal;
+}
+
+/* A newer version is something for the user to act on. */
+.statusbar .version.new {
+  color: var(--attention);
+}
+
+.about .updates {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.about .updates h3,
+.about .updates p {
+  margin: 0;
+}
+
+.about .updates h3 {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.about .updates pre {
+  max-height: 120px;
+  margin: 0;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
 .notice.missing {
   color: var(--attention);
 }

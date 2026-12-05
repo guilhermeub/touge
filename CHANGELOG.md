@@ -2,6 +2,23 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
+## 0.4.0 (not released yet)
+
+Knowing that there is a newer version.
+
+### Added
+
+- The version in the status bar changes color when a newer version is published, and the About dialog says which one it is and where its files are. Touge does not download or install it.
+- "Look now" in the About dialog asks at once.
+
+### Changed
+
+- Touge now makes one request by itself: at most once a day, when it starts, it asks GitHub for the list of its public releases. The request carries nothing about you, your code or your copy of Touge. A checkbox in the About dialog turns it off.
+
+### Fixed
+
+- The text of the About dialog is no longer cut at the dialog's edge.
+
 ## 0.3.0 (2026-12-04)
 
 The task's app inside Touge.
