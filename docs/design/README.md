@@ -27,7 +27,7 @@ Open an HTML file in a browser to see it. Each one is self-contained apart from 
 - **Run:** what the task's app prints. While the app runs and Touge knows its local address, the output keeps a column on the left (380px, resizable) and the app's page takes the rest, under a bar (34px) with a button that loads it again, the address and a button that copies it. The page is on white, whatever the theme.
 - **Files:** the task's files as a tree (240px), where files are created, renamed and deleted, and an editor for one of them.
 - **Bottom panel (168px):** five tabs: what the task's app prints, the task's tests, the problems that the repository's check command found, the agent's steps and a terminal in the task's worktree. The problems on lines that the task changed come first, and each opens its file at the line.
-- **Status bar (24px):** branch, agent, what the agent is doing, the cursor position and the code's language while a file is open, the interface language, and the version, which opens a dialog about Touge.
+- **Status bar (24px):** branch, agent, what the agent is doing, the cursor position and the code's language while a file is open, the interface language, and the version, which opens a dialog about Touge. The version takes the attention color when a newer one is published; the dialog then says which, with the address of its files, and always has the checkbox that stops Touge from asking.
 
 The sidebar, the changes, the evidence, the file tree and the bottom panel can be resized.
 

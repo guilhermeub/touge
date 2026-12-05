@@ -23,7 +23,7 @@ Touge starts from that problem.
 5. **Verification is built in.** Each task has its own terminal and app preview.
 6. **The editor is secondary.** It is there for small fixes and navigation, not as the center of the app.
 7. **Agent agnostic.** Touge talks to agents through the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). Bring your own agent and your own subscription.
-8. **Light and local.** No account, no cloud sync, no telemetry. Your code stays on your machine.
+8. **Light and local.** No account, no cloud sync, no telemetry. Your code stays on your machine. The one request Touge makes by itself asks whether there is a [newer version](#installing), and it can be turned off.
 
 ## Non-goals
 
@@ -69,6 +69,7 @@ Touge starts from that problem.
 - [x] **M21: Other systems.** Windows and Linux: starting and stopping agents and commands the way Windows does, the tests on the three systems, and a message when git or Node.js is missing.
 - [x] **M22: First run.** Recent repositories and what Touge does on the first screen, first steps in a repository with no task, and whether the agent is connected before a task starts.
 - [x] **M23: App preview.** The page of a task's web app inside Touge, next to its output, limited to local addresses, and whether the app runs in the evidence of a review.
+- [x] **M24: Updates.** A mark on the version when a newer one is published, what it is in the About dialog, and a switch that stops Touge from asking.
 
 ## Installing
 
@@ -89,7 +90,7 @@ Touge also needs git, and [Node.js](https://nodejs.org) 22 or newer to download 
 - **Windows:** in the SmartScreen warning, choose "More info" and then "Run anyway".
 - **Linux:** make the AppImage executable with `chmod +x`, or install the `.deb` with `sudo apt install ./<file>.deb`.
 
-Touge does not look for updates. To update it, download the new version and install it over the old one; [`CHANGELOG.md`](CHANGELOG.md) says what changed. "v" and the version, in the status bar, shows which one you have.
+Touge tells you when there is a newer version: "v" and the version, in the status bar, changes color, and the dialog it opens says which version it is. For that, at most once a day when it starts, Touge asks GitHub for the list of this repository's public releases. The request carries nothing about you, your code or your copy of Touge, and the same dialog turns it off. Touge does not install the update. To update it, download the new version and install it over the old one; [`CHANGELOG.md`](CHANGELOG.md) says what changed. "v" and the version, in the status bar, shows which one you have.
 
 ## Running from source
 
