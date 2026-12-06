@@ -1,26 +1,33 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { answerTask, cancelTask, promptTask, type Task } from "../backend";
+import { type Ask, answerTask, cancelTask, promptTask, setTaskMode, type Task } from "../backend";
 import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
+import FileIcon from "../components/FileIcon";
 import Setup from "../components/Setup";
 import TaskBar, { type View } from "../components/TaskBar";
 import ToolCall from "../components/ToolCall";
 import type { Evidence, Item } from "../conversation";
+import { type Offers, shown } from "../offers";
 
 interface Props {
   task: Task;
   items: Item[];
+  /** What the task's agent offers in the session that runs. */
+  offers: Offers;
+  /** The task's files, which a message can point the agent to. */
+  files: string[];
   onView: (view: View) => void;
 }
 
-export default function Conversation({ task, items, onView }: Props) {
+export default function Conversation({ task, items, offers, files, onView }: Props) {
   const { t } = useTranslation();
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const { id, status } = task;
   const working = status === "running" || status === "approval";
+  const { commands, modes, current } = shown(task.kind, offers);
 
   // Follow the reply, unless the user scrolled up to read.
   useEffect(() => {
@@ -32,14 +39,14 @@ export default function Conversation({ task, items, onView }: Props) {
     pinned.current = scrollHeight - scrollTop - clientHeight < 40;
   }
 
-  function send(text: string) {
+  function send(ask: Ask) {
     pinned.current = true;
-    return promptTask(id, text);
+    return promptTask(id, ask);
   }
 
   function retry() {
     const last = items.findLast((item) => item.kind === "user");
-    if (last) send(last.text);
+    if (last) send({ text: last.text, files: last.files });
   }
 
   function content(item: Exclude<Item, Evidence>, isLast: boolean) {
@@ -62,6 +69,29 @@ export default function Conversation({ task, items, onView }: Props) {
               <button type="button" onClick={retry}>
                 {t("agent.retry")}
               </button>
+            )}
+          </>
+        );
+      case "thought":
+        return (
+          <details>
+            <summary>{t("chat.thought")}</summary>
+            {item.text}
+          </details>
+        );
+      case "user":
+        return (
+          <>
+            {item.text}
+            {item.files && item.files.length > 0 && (
+              <ul className="mentions" aria-label={t("chat.pointsTo")}>
+                {item.files.map((file) => (
+                  <li key={file}>
+                    <FileIcon path={file} />
+                    {file}
+                  </li>
+                ))}
+              </ul>
             )}
           </>
         );
@@ -91,6 +121,11 @@ export default function Conversation({ task, items, onView }: Props) {
           label={t("chat.message")}
           action={t("chat.send")}
           onSend={send}
+          commands={commands}
+          files={files}
+          modes={modes}
+          mode={current}
+          onMode={(mode) => setTaskMode(id, mode)}
           onStop={working ? () => cancelTask(id) : undefined}
         />
       )}

@@ -1,19 +1,22 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ContentBlock, Implementation, InitializeRequest, NewSessionRequest,
     PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
-    ResumeSessionRequest, SelectedPermissionOutcome, SessionId, SessionNotification, SessionUpdate,
-    TextContent, ToolCallUpdate,
+    ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId,
+    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::Event;
+use super::events::{Event, Mode};
 use crate::error;
 use crate::review::{Comment, Hunk};
 use crate::summary;
@@ -25,6 +28,14 @@ pub type Emit = Arc<dyn Fn(Event) + Send + Sync>;
 pub enum Command {
     Prompt {
         text: String,
+        /// The files that the message points the agent to.
+        files: Vec<PathBuf>,
+        /// The mode to work in from this message on. `None` keeps the agent's.
+        mode: Option<String>,
+    },
+    /// Changes how the agent works, to one of the modes that it offers.
+    Mode {
+        id: String,
     },
     /// Asks for a summary of these changes, outside the conversation.
     /// Also asks what the agent did about these comments. Either may be empty.
@@ -61,6 +72,161 @@ impl Permissions {
     }
 }
 
+/// How the session's mode is changed. ACP has two ways, and the docs ask
+/// clients to prefer the newer one when the agent gives both.
+#[derive(Clone)]
+enum Via {
+    /// `session/set_config_option`, on the option with this id.
+    Option(SessionConfigId),
+    /// `session/set_mode`, which a later version of ACP removes.
+    Mode,
+}
+
+/// The modes that the agent offers and the one it is in.
+struct Modes {
+    via: Via,
+    modes: Vec<Mode>,
+    current: String,
+}
+
+impl Modes {
+    /// Reads them from a session's setup. Only a select in the "mode" category
+    /// counts among the options: the others choose models and the like.
+    fn of(
+        options: Option<Vec<SessionConfigOption>>,
+        state: Option<SessionModeState>,
+    ) -> Option<Self> {
+        Self::of_options(options.unwrap_or_default()).or_else(|| {
+            let state = state?;
+            let mode = |mode: agent_client_protocol::v1::schema::SessionMode| Mode {
+                id: mode.id.0.to_string(),
+                name: mode.name,
+                description: mode.description,
+            };
+            Some(Self {
+                via: Via::Mode,
+                modes: state.available_modes.into_iter().map(mode).collect(),
+                current: state.current_mode_id.0.to_string(),
+            })
+        })
+    }
+
+    fn of_options(options: Vec<SessionConfigOption>) -> Option<Self> {
+        options.into_iter().find_map(|option| {
+            let (SessionConfigKind::Select(select), Some(SessionConfigOptionCategory::Mode)) =
+                (option.kind, option.category)
+            else {
+                return None;
+            };
+            let values = match select.options {
+                SessionConfigSelectOptions::Ungrouped(values) => values,
+                SessionConfigSelectOptions::Grouped(groups) => {
+                    groups.into_iter().flat_map(|group| group.options).collect()
+                }
+                _ => return None,
+            };
+            let mode = |value: agent_client_protocol::v1::schema::SessionConfigSelectOption| Mode {
+                id: value.value.0.to_string(),
+                name: value.name,
+                description: value.description,
+            };
+            Some(Self {
+                via: Via::Option(option.id),
+                modes: values.into_iter().map(mode).collect(),
+                current: select.current_value.0.to_string(),
+            })
+        })
+    }
+}
+
+/// What the screen is told about the session's modes.
+fn modes_event(modes: &Option<Modes>) -> Event {
+    match modes {
+        Some(Modes { modes, current, .. }) => Event::Modes {
+            modes: modes.clone(),
+            current: current.clone(),
+        },
+        None => Event::Modes {
+            modes: Vec::new(),
+            current: String::new(),
+        },
+    }
+}
+
+/// The `file:` address of `path`, which must be absolute.
+fn file_uri(path: &Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    let mut uri = String::from("file://");
+    // A Windows path starts with its drive.
+    if !path.starts_with('/') {
+        uri.push('/');
+    }
+    for byte in path.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' | b'/' | b':' => {
+                uri.push(byte as char)
+            }
+            _ => write!(uri, "%{byte:02X}").expect("writing to a string"),
+        }
+    }
+    uri
+}
+
+/// A message for the agent: its text, then a link to each of `files`. Links,
+/// which every agent takes, and not the files' text.
+fn blocks(text: String, files: &[PathBuf]) -> Vec<ContentBlock> {
+    let links = files.iter().map(|file| {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        ContentBlock::ResourceLink(ResourceLink::new(name, file_uri(file)))
+    });
+    let text = ContentBlock::Text(TextContent::new(text));
+    std::iter::once(text).chain(links).collect()
+}
+
+/// Asks the agent to work in the mode `id`, if it offers it and is in another.
+fn set_mode(
+    cx: &ConnectionTo<Agent>,
+    session: &SessionId,
+    modes: &Arc<Mutex<Option<Modes>>>,
+    id: String,
+    emit: &Emit,
+) -> Result<(), Error> {
+    let via = match modes.lock().unwrap().as_ref() {
+        Some(known) if known.current != id && known.modes.iter().any(|mode| mode.id == id) => {
+            known.via.clone()
+        }
+        _ => return Ok(()),
+    };
+    let (modes, emit) = (modes.clone(), emit.clone());
+    match via {
+        Via::Option(option) => {
+            let request = SetSessionConfigOptionRequest::new(session.clone(), option, id.as_str());
+            cx.prepare_request(request)
+                .on_receiving_result(async move |result| {
+                    // The answer has every option, because one may change another.
+                    if let Ok(response) = result {
+                        let mut modes = modes.lock().unwrap();
+                        *modes = Modes::of_options(response.config_options);
+                        emit(modes_event(&modes));
+                    }
+                    Ok(())
+                })
+        }
+        Via::Mode => cx
+            .prepare_request(SetSessionModeRequest::new(session.clone(), id.clone()))
+            .on_receiving_result(async move |result| {
+                if result.is_ok() {
+                    let mut modes = modes.lock().unwrap();
+                    if let Some(known) = modes.as_mut() {
+                        known.current = id;
+                    }
+                    emit(modes_event(&modes));
+                }
+                Ok(())
+            }),
+    }
+}
+
 /// Runs one ACP session in `cwd` until the connection fails or `commands` closes.
 /// Continues the session `previous` if the agent still can.
 pub async fn run(
@@ -73,6 +239,7 @@ pub async fn run(
     let permissions = Arc::new(Mutex::new(Permissions::default()));
     // The text of the summary that the agent is writing, if it is.
     let summary = Arc::new(Mutex::new(None::<String>));
+    let modes = Arc::new(Mutex::new(None::<Modes>));
     Client
         .v1()
         .name("touge")
@@ -80,14 +247,34 @@ pub async fn run(
             {
                 let emit = emit.clone();
                 let summary = summary.clone();
+                let modes = modes.clone();
                 async move |notification: SessionNotification, _cx| {
-                    let event = translate(notification.update);
-                    if let Some(Event::Text { text, .. }) = &event
-                        && let Some(summary) = summary.lock().unwrap().as_mut()
-                    {
-                        summary.push_str(text);
-                    } else if let Some(event) = event {
-                        emit(event);
+                    let event = match notification.update {
+                        SessionUpdate::CurrentModeUpdate(update) => {
+                            let mut modes = modes.lock().unwrap();
+                            if let Some(known) = modes.as_mut() {
+                                known.current = update.current_mode_id.0.to_string();
+                            }
+                            Some(modes_event(&modes))
+                        }
+                        SessionUpdate::ConfigOptionUpdate(update) => {
+                            let mut modes = modes.lock().unwrap();
+                            // An agent that is asked the older way says so the older way.
+                            if !matches!(modes.as_ref(), Some(known) if matches!(known.via, Via::Mode))
+                            {
+                                *modes = Modes::of_options(update.config_options);
+                            }
+                            Some(modes_event(&modes))
+                        }
+                        update => translate(update),
+                    };
+                    let mut summary = summary.lock().unwrap();
+                    match (event, summary.as_mut()) {
+                        // What the agent writes for a summary is not the conversation's.
+                        (Some(Event::Text { text, .. }), Some(summary)) => summary.push_str(&text),
+                        (Some(Event::Thought { .. }), Some(_)) => {}
+                        (Some(event), _) => emit(event),
+                        (None, _) => {}
                     }
                     Ok(())
                 }
@@ -134,10 +321,14 @@ pub async fn run(
                 .resume
                 .is_some();
             let mut resumed = None;
+            let mut offered = None;
             if let Some(id) = previous.clone().filter(|_| can_resume) {
                 let request = ResumeSessionRequest::new(id.clone(), cwd.clone());
                 match cx.send_request(request).block_task().await {
-                    Ok(_) => resumed = Some(id.into()),
+                    Ok(response) => {
+                        offered = Modes::of(response.config_options, response.modes);
+                        resumed = Some(id.into());
+                    }
                     Err(error) if error.code == ErrorCode::AUTH_REQUIRED => return Err(error),
                     // The agent no longer has the session.
                     Err(_) => {}
@@ -147,10 +338,12 @@ pub async fn run(
             let session: SessionId = match resumed {
                 Some(session) => session,
                 None => {
-                    cx.send_request(NewSessionRequest::new(cwd))
+                    let response = cx
+                        .send_request(NewSessionRequest::new(cwd))
                         .block_task()
-                        .await?
-                        .session_id
+                        .await?;
+                    offered = Modes::of(response.config_options, response.modes);
+                    response.session_id
                 }
             };
             emit(Event::Ready {
@@ -158,12 +351,23 @@ pub async fn run(
                 session: session.to_string(),
                 forgot,
             });
+            if offered.is_some() {
+                let mut modes = modes.lock().unwrap();
+                // An update that came first is newer than the session's setup.
+                if modes.is_none() {
+                    *modes = offered;
+                }
+                emit(modes_event(&modes));
+            }
 
             while let Some(command) = commands.recv().await {
                 match command {
-                    Command::Prompt { text } => {
+                    Command::Prompt { text, files, mode } => {
                         permissions.lock().unwrap().cancelled = false;
-                        let prompt = vec![ContentBlock::Text(TextContent::new(text))];
+                        if let Some(id) = mode {
+                            set_mode(&cx, &session, &modes, id, &emit)?;
+                        }
+                        let prompt = blocks(text, &files);
                         let emit = emit.clone();
                         // The ordered callback runs after every update of the turn.
                         cx.prepare_request(PromptRequest::new(session.clone(), prompt))
@@ -203,6 +407,7 @@ pub async fn run(
                                 Ok(())
                             })?;
                     }
+                    Command::Mode { id } => set_mode(&cx, &session, &modes, id, &emit)?,
                     Command::Cancel => {
                         cx.send_notification(CancelNotification::new(session.clone()))?;
                         permissions.lock().unwrap().cancel()?;
@@ -233,6 +438,20 @@ fn translate(update: SessionUpdate) -> Option<Event> {
             }),
             _ => None,
         },
+        SessionUpdate::AgentThoughtChunk(chunk) => match chunk.content {
+            ContentBlock::Text(text) => Some(Event::Thought {
+                message_id: chunk.message_id.map(|id| id.to_string()),
+                text: text.text,
+            }),
+            _ => None,
+        },
+        SessionUpdate::AvailableCommandsUpdate(update) => Some(Event::Commands {
+            commands: update
+                .available_commands
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        }),
         SessionUpdate::ToolCall(call) => Some(Event::Tool {
             tool: ToolCallUpdate::from(call).into(),
         }),
@@ -249,16 +468,20 @@ fn translate(update: SessionUpdate) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use agent_client_protocol::v1::schema::{
-        AgentCapabilities, InitializeResponse, NewSessionResponse, PermissionOption,
-        PermissionOptionKind, PromptResponse, ResumeSessionResponse, SessionCapabilities,
-        SessionResumeCapabilities, StopReason, ToolCallUpdateFields,
+        AgentCapabilities, AvailableCommand, AvailableCommandsUpdate, ContentChunk,
+        InitializeResponse, NewSessionResponse, PermissionOptionKind, PromptResponse,
+        ResumeSessionResponse, SessionCapabilities, SessionConfigSelectOption, SessionMode,
+        SessionResumeCapabilities, SetSessionModeResponse, StopReason, ToolCallUpdateFields,
+        UnstructuredCommandInput,
     };
+    use agent_client_protocol::v1::schema::{AvailableCommandInput, PermissionOption};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
     use super::*;
 
     /// Starts a session with an agent that asks for permission on every prompt.
     /// It refuses the turn unless the answer is "yes". It can resume session "old".
+    /// A new session offers the modes "ask" and "plan", the older way.
     fn start(previous: Option<&str>) -> (UnboundedSender<Command>, UnboundedReceiver<Event>) {
         let agent = Agent
             .v1()
@@ -286,7 +509,18 @@ mod tests {
             )
             .on_receive_request(
                 async |_: NewSessionRequest, responder, _cx| {
-                    responder.respond(NewSessionResponse::new("s1"))
+                    let modes = vec![
+                        SessionMode::new("ask", "Ask"),
+                        SessionMode::new("plan", "Plan"),
+                    ];
+                    let modes = SessionModeState::new("ask", modes);
+                    responder.respond(NewSessionResponse::new("s1").modes(modes))
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .on_receive_request(
+                async |_: SetSessionModeRequest, responder, _cx| {
+                    responder.respond(SetSessionModeResponse::new())
                 },
                 agent_client_protocol::on_receive_request!(),
             )
@@ -334,8 +568,12 @@ mod tests {
         commands: &UnboundedSender<Command>,
         events: &mut UnboundedReceiver<Event>,
     ) -> String {
-        let text = "hi".into();
-        commands.send(Command::Prompt { text }).unwrap();
+        let prompt = Command::Prompt {
+            text: "hi".into(),
+            files: Vec::new(),
+            mode: None,
+        };
+        commands.send(prompt).unwrap();
         loop {
             if let Event::Permission { id, .. } = events.recv().await.unwrap() {
                 return id;
@@ -372,6 +610,7 @@ mod tests {
     async fn summaries_do_not_ask_the_user_for_permission() {
         let (commands, mut events) = start(None);
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Modes { .. })));
 
         let hunks = Vec::new();
         let comments = Vec::new();
@@ -401,5 +640,108 @@ mod tests {
             };
             assert_eq!((session.as_str(), forgot), expected);
         }
+    }
+
+    fn current(event: Option<Event>) -> String {
+        match event {
+            Some(Event::Modes { current, .. }) => current,
+            other => panic!("not the session's modes: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn tells_the_modes_and_changes_to_one_that_the_agent_offers() {
+        let (commands, mut events) = start(None);
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert_eq!(current(events.recv().await), "ask");
+
+        // Neither is asked of the agent: it has no such mode, and it is in the other.
+        for id in ["fast", "ask"] {
+            commands.send(Command::Mode { id: id.into() }).unwrap();
+        }
+        commands.send(Command::Mode { id: "plan".into() }).unwrap();
+        assert_eq!(current(events.recv().await), "plan");
+    }
+
+    #[tokio::test]
+    async fn a_message_can_change_the_mode_before_it_is_sent() {
+        let (commands, mut events) = start(None);
+        let prompt = Command::Prompt {
+            text: "hi".into(),
+            files: Vec::new(),
+            mode: Some("plan".into()),
+        };
+        commands.send(prompt).unwrap();
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert_eq!(current(events.recv().await), "ask");
+        assert_eq!(current(events.recv().await), "plan");
+    }
+
+    #[test]
+    fn prefers_the_mode_among_the_options_to_the_older_modes() {
+        let values = vec![
+            SessionConfigSelectOption::new("ask", "Ask"),
+            SessionConfigSelectOption::new("code", "Code"),
+        ];
+        let models = vec![SessionConfigSelectOption::new("m1", "Model 1")];
+        let options = vec![
+            SessionConfigOption::select("model", "Model", "m1", models)
+                .category(SessionConfigOptionCategory::Model),
+            SessionConfigOption::select("mode", "Mode", "code", values)
+                .category(SessionConfigOptionCategory::Mode),
+        ];
+        let older = SessionModeState::new("plan", vec![SessionMode::new("plan", "Plan")]);
+
+        let modes = Modes::of(Some(options.clone()), Some(older.clone())).unwrap();
+        assert!(matches!(&modes.via, Via::Option(id) if &*id.0 == "mode"));
+        assert_eq!(modes.current, "code");
+        let ids: Vec<&str> = modes.modes.iter().map(|mode| mode.id.as_str()).collect();
+        assert_eq!(ids, ["ask", "code"]);
+
+        // Options that choose no mode leave the older way.
+        let modes = Modes::of(Some(options[..1].to_vec()), Some(older)).unwrap();
+        assert!(matches!(modes.via, Via::Mode));
+        assert_eq!(modes.current, "plan");
+        assert!(Modes::of(Some(options[..1].to_vec()), None).is_none());
+    }
+
+    #[test]
+    fn a_message_links_its_files_after_its_text() {
+        let files = [PathBuf::from("/repo/my app/src/café.ts")];
+        let blocks = blocks("see @src/café.ts".into(), &files);
+        let [ContentBlock::Text(text), ContentBlock::ResourceLink(link)] = blocks.as_slice() else {
+            panic!("not a text and a link: {blocks:?}");
+        };
+        assert_eq!(text.text, "see @src/café.ts");
+        assert_eq!(link.name, "café.ts");
+        assert_eq!(link.uri, "file:///repo/my%20app/src/caf%C3%A9.ts");
+        assert_eq!(
+            file_uri(Path::new("C:\\repo\\a.ts")),
+            "file:///C:/repo/a.ts"
+        );
+    }
+
+    #[test]
+    fn shows_what_the_agent_thinks_and_its_commands() {
+        let chunk = ContentChunk::new(ContentBlock::Text(TextContent::new("hm")));
+        let thought = translate(SessionUpdate::AgentThoughtChunk(chunk));
+        let message_id = None;
+        let text = "hm".into();
+        assert_eq!(thought, Some(Event::Thought { message_id, text }));
+
+        let input = AvailableCommandInput::Unstructured(UnstructuredCommandInput::new("what"));
+        let listed = vec![
+            AvailableCommand::new("web", "Search the web").input(input),
+            AvailableCommand::new("test", "Run the tests"),
+        ];
+        let update = AvailableCommandsUpdate::new(listed);
+        let Some(Event::Commands { commands }) =
+            translate(SessionUpdate::AvailableCommandsUpdate(update))
+        else {
+            panic!("not the agent's commands");
+        };
+        assert_eq!(commands[0].name, "web");
+        assert_eq!(commands[0].hint.as_deref(), Some("what"));
+        assert_eq!(commands[1].hint, None);
     }
 }

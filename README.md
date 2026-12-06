@@ -72,6 +72,7 @@ Touge starts from that problem.
 - [x] **M24: Updates.** A mark on the version when a newer one is published, what it is in the About dialog, and a switch that stops Touge from asking.
 - [x] **M25: Release notes.** A release's text is its version's part of the changelog, read by a script, and a version with no notes fails the checks.
 - [x] **M26: File icons.** An icon before each file's name, a drawing for a kind of file or a language's letters, in the four colors of the code's syntax.
+- [x] **M27: Asking.** The agent's own commands after a slash, files pointed to with an at sign, the agent's modes next to the message, and what the agent thinks in the conversation.
 
 ## Installing
 

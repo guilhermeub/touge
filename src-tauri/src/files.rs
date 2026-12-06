@@ -49,6 +49,11 @@ pub fn list(worktree: &Path) -> Result<Vec<String>> {
     Ok(files)
 }
 
+/// Whether `path` is a file of the worktree.
+pub fn is_file(worktree: &Path, path: &str) -> bool {
+    resolve(worktree, path).is_ok_and(|full| full.is_file())
+}
+
 /// Where `path` is on disk. Refuses a path that leaves the worktree, by its
 /// own parts or through a link, and git's own folder.
 fn resolve(worktree: &Path, path: &str) -> Result<PathBuf> {

@@ -1,13 +1,21 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { check, choose, connected, useReadyAgent } from "../agents";
-import { createTask } from "../backend";
+import { createTask, listRepositoryFiles } from "../backend";
 import { AgentLogin, AgentWord } from "../components/AgentState";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
+import { remembered } from "../offers";
 
 export default function NewTask({ onCreated }: { onCreated: (id: number) => void }) {
   const { t } = useTranslation();
   const { list, error, agent, asked, answer } = useReadyAgent();
+  const offers = remembered(agent?.id);
+  // The task starts with the repository's files. Without the list, the field only lacks its completion.
+  const [files, setFiles] = useState<string[]>([]);
+  useEffect(() => {
+    listRepositoryFiles().then(setFiles, () => {});
+  }, []);
 
   return (
     <main className="new-task">
@@ -48,7 +56,10 @@ export default function NewTask({ onCreated }: { onCreated: (id: number) => void
       <Composer
         label={t("tasks.describe")}
         action={t("tasks.start")}
-        onSend={(prompt) => createTask(prompt, agent?.id).then(onCreated)}
+        onSend={(ask) => createTask(ask, agent?.id).then(onCreated)}
+        commands={offers.commands}
+        modes={offers.modes}
+        files={files}
       />
     </main>
   );

@@ -66,13 +66,41 @@ export interface Summary {
   notCovered: string[];
 }
 
-/** What happens in a task's conversation. */
+/** A command of the agent's own, written as `/name` at the start of a message. */
+export interface SlashCommand {
+  name: string;
+  description: string;
+  /** What to write after the name, if the command takes anything. */
+  hint?: string;
+}
+
+/** A way of working that the agent offers, such as planning before it edits. */
+export interface Mode {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+/** What the user asks an agent: the text, the files it points to, and the mode to work in from then on. */
+export interface Ask {
+  text: string;
+  files?: string[];
+  mode?: string;
+}
+
+/**
+ * What happens in a task's conversation. The commands and the modes are what the running session offers:
+ * they are not kept, and come again when the task is opened while its agent runs.
+ */
 export type TaskEvent =
   | { type: "ready"; agent: string | null; forgot: boolean }
   | { type: "preparing"; command: string }
   | { type: "prepared"; ok: boolean; output: string }
-  | { type: "prompt"; text: string }
+  | { type: "prompt"; text: string; files?: string[] }
   | { type: "text"; messageId: string | null; text: string }
+  | { type: "thought"; messageId: string | null; text: string }
+  | { type: "commands"; commands: SlashCommand[] }
+  | { type: "modes"; modes: Mode[]; current: string }
   | { type: "tool"; tool: Tool }
   | { type: "plan"; steps: PlanStep[] }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
@@ -94,6 +122,8 @@ export interface Task {
   /** What the agent is doing, in its own words. */
   activity: string | null;
   agent: string | null;
+  /** Which agent runs the task: its id among the agents. Tasks from before there was a choice have none. */
+  kind: string | null;
   /** The permissions that the agent waits for, oldest first. */
   requests: Request[];
   /** Whether Touge's last run of the task's tests failed. */
@@ -252,10 +282,17 @@ export const checkAgent = (agent: string, method?: string) =>
   invoke<AgentStatus>("check_agent", { agent, method });
 
 /** Returns the new task's id. */
-export const createTask = (prompt: string, agent?: string) => invoke<number>("create_task", { prompt, agent });
+export const createTask = ({ text, files, mode }: Ask, agent?: string) =>
+  invoke<number>("create_task", { prompt: text, agent, files, mode });
 
-export const promptTask = (id: number, prompt: string) =>
-  invoke<void>("prompt_task", { id, prompt });
+export const promptTask = (id: number, { text, files, mode }: Ask) =>
+  invoke<void>("prompt_task", { id, prompt: text, files, mode });
+
+/** Asks a task's running agent to work in another of its modes. The answer comes as an event. */
+export const setTaskMode = (id: number, mode: string) => invoke<void>("set_task_mode", { id, mode });
+
+/** The files of the open repository, which a new task starts with. */
+export const listRepositoryFiles = () => invoke<string[]>("list_repository_files");
 
 export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
 

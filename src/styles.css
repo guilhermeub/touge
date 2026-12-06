@@ -1611,6 +1611,24 @@ label.line:hover {
   background: var(--raised);
 }
 
+.mentions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--secondary);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.mentions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .item.error {
   display: flex;
   flex-direction: column;
@@ -1622,6 +1640,18 @@ label.line:hover {
   color: var(--text);
 }
 
+.item.thought {
+  color: var(--muted);
+}
+
+.item.thought summary {
+  cursor: pointer;
+}
+
+.item.thought details[open] summary {
+  margin-bottom: 4px;
+}
+
 .item.note,
 .item.merged,
 .item.pullRequest {
@@ -1629,6 +1659,7 @@ label.line:hover {
 }
 
 .composer {
+  position: relative;
   flex: none;
   display: flex;
   flex-wrap: wrap;
@@ -1640,6 +1671,83 @@ label.line:hover {
 
 .composer .error {
   flex-basis: 100%;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  right: 12px;
+  bottom: 100%;
+  max-height: 232px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.new-task .suggestions {
+  left: 0;
+  right: 0;
+  margin-bottom: 6px;
+}
+
+.suggestions li {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.suggestions li[aria-selected="true"] {
+  background: var(--selected);
+  color: var(--bright);
+}
+
+.suggestions .file-icon {
+  margin-right: -6px;
+}
+
+.suggestions .word {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.suggestions .hint,
+.suggestions .about {
+  color: var(--muted);
+}
+
+.suggestions .about {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer .side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.composer .side select {
+  min-height: 26px;
+  max-width: 180px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--secondary);
 }
 
 .composer textarea {

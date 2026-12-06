@@ -1,13 +1,14 @@
 import type { Choice, PlanStep, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; files?: string[] }
   | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
   | SetupItem
   | { kind: "merged"; branch: string }
   | { kind: "pullRequest"; url: string }
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
+  | { kind: "thought"; text: string; messageId: string | null }
   | Evidence
   | ToolItem;
 
@@ -56,7 +57,7 @@ function add(items: Item[], event: TaskEvent): Item[] {
         item.kind === "setup" && item.ok === undefined ? { ...item, ok: event.ok, output: event.output } : item,
       );
     case "prompt":
-      return [...items, { kind: "user", text: event.text }];
+      return [...items, { kind: "user", text: event.text, files: event.files }];
     case "text": {
       const { messageId, text } = event;
       const last = items.at(-1);
@@ -65,6 +66,18 @@ function add(items: Item[], event: TaskEvent): Item[] {
       }
       return [...items, { kind: "agent", messageId, text }];
     }
+    case "thought": {
+      const { messageId, text } = event;
+      const last = items.at(-1);
+      if (last?.kind === "thought" && last.messageId === messageId) {
+        return items.with(-1, { ...last, text: last.text + text });
+      }
+      return [...items, { kind: "thought", messageId, text }];
+    }
+    // What the session offers is not part of the conversation.
+    case "commands":
+    case "modes":
+      return items;
     case "tool":
       return mergeTool(items, event.tool);
     case "plan":

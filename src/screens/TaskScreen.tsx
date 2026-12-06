@@ -7,6 +7,7 @@ import ChangedFiles from "../components/ChangedFiles";
 import SearchPanel from "../components/SearchPanel";
 import { type View, views } from "../components/TaskBar";
 import { addEvents } from "../conversation";
+import { addOffers, NOTHING, remember } from "../offers";
 import { EvidenceProvider } from "../evidence";
 import { useRun } from "../run";
 import { type Spot, useEditor } from "../useEditor";
@@ -34,6 +35,10 @@ interface Props {
 /** Shows one task. Needs a `key`, because it loads the task only once. */
 export default function TaskScreen({ task, sidebar, search, status, changed: touched, onUnsaved }: Props) {
   const [items, show] = useReducer(addEvents, []);
+  const [offers, offer] = useReducer(addOffers, NOTHING);
+  useEffect(() => {
+    if (offers !== NOTHING) remember(task.kind, offers);
+  }, [offers, task.kind]);
   const [chosen, setView] = useState<View>(task.status === "review" ? "review" : "conversation");
   // Without its folder, a task has only its conversation.
   const view = task.gone ? "conversation" : chosen;
@@ -78,7 +83,11 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
 
   useEffect(() => {
     let current = true;
-    openTask(id, (events) => current && show(events));
+    openTask(id, (events) => {
+      if (!current) return;
+      show(events);
+      offer(events);
+    });
     return () => {
       current = false;
     };
@@ -101,7 +110,7 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
       case "review":
         return <Review task={task} items={items} review={review} onView={setView} onOpenFile={(path, line) => openFile(path, line === undefined ? undefined : { line })} />;
       case "conversation":
-        return <Conversation task={task} items={items} onView={setView} />;
+        return <Conversation task={task} items={items} offers={offers} files={editor.files} onView={setView} />;
       case "files":
         return <Files task={task} review={review} editor={editor} status={status} onView={setView} />;
       case "run":

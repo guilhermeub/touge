@@ -2,6 +2,15 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
+## Unreleased
+
+### Added
+
+- A message that starts with a slash lists the agent's own commands and completes the chosen one.
+- An at sign in a message lists the task's files. The files that a message names are sent to the agent with it, and shown under the message.
+- A list next to the message field has the modes that the agent offers, such as planning before it edits. It shows the mode that the agent is in, and changes it.
+- The conversation shows what the agent thinks before it answers, closed until it is clicked.
+
 ## 0.5.0 (2026-12-05)
 
 Files told apart at a glance, and releases that say what changed.

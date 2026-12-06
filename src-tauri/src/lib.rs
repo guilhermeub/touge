@@ -40,7 +40,7 @@ use review::{Comment, Range, Review, Stretch, Undo};
 use runner::{RunUpdate, Runner};
 use ship::Approval;
 use store::Store;
-use tasks::{Recent, Task, Tasks};
+use tasks::{Ask, Recent, Task, Tasks};
 use terminal::{TerminalEvent, Terminals};
 use tester::{Checker, TestUpdate, Tester};
 
@@ -136,13 +136,20 @@ async fn create_task(
     tasks: State<'_, Tasks>,
     prompt: String,
     agent: Option<String>,
+    files: Option<Vec<String>>,
+    mode: Option<String>,
 ) -> Result<i64> {
     let config = agent_config(&app, agent.as_deref()).await?;
     let home = app
         .path()
         .home_dir()
         .map_err(|e| Error::Config(e.to_string()))?;
-    tasks.create(&home.join(WORKTREES), prompt, agent.as_deref(), config)
+    let ask = Ask {
+        text: prompt,
+        files: files.unwrap_or_default(),
+        mode,
+    };
+    tasks.create(&home.join(WORKTREES), ask, agent.as_deref(), config)
 }
 
 #[tauri::command]
@@ -151,9 +158,23 @@ async fn prompt_task(
     tasks: State<'_, Tasks>,
     id: i64,
     prompt: String,
+    files: Option<Vec<String>>,
+    mode: Option<String>,
 ) -> Result<()> {
     let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
-    tasks.prompt(id, prompt, config)
+    let ask = Ask {
+        text: prompt,
+        files: files.unwrap_or_default(),
+        mode,
+    };
+    tasks.prompt(id, ask, config)
+}
+
+/// Asks a task's running agent to work in another of its modes.
+#[tauri::command]
+async fn set_task_mode(tasks: State<'_, Tasks>, id: i64, mode: String) -> Result<()> {
+    tasks.set_mode(id, mode);
+    Ok(())
 }
 
 #[tauri::command]
@@ -271,6 +292,12 @@ async fn resolve_task(
 ) -> Result<()> {
     let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
     tasks.resolve(id, prompt, config)
+}
+
+/// The files of the open repository, which a new task starts with.
+#[tauri::command]
+async fn list_repository_files(tasks: State<'_, Tasks>) -> Result<Vec<String>> {
+    files::list(&tasks.repository()?)
 }
 
 /// The files of a task, without the ones that git ignores.
@@ -672,6 +699,8 @@ pub fn run() {
             open_task,
             create_task,
             prompt_task,
+            set_task_mode,
+            list_repository_files,
             cancel_task,
             answer_task,
             review_task,
