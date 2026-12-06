@@ -77,6 +77,15 @@ pub enum Event {
         id: String,
         text: String,
     },
+    /// Something the agent tells the user that is not part of what it says
+    /// in the conversation, such as a limit that is near. The agent does not
+    /// keep it, so it never sends it again.
+    Notice {
+        severity: Severity,
+        title: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        description: Option<String>,
+    },
     /// The commands that the agent takes at the start of a message. Replaces
     /// the previous ones. Says what the session offers now, so it is not stored.
     Commands {
@@ -210,6 +219,28 @@ pub struct Mode {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+/// How much a notice matters, as the agent sees it. Only a hint.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Severity {
+    Info,
+    Warning,
+    Error,
+    /// A severity that this version of Touge does not know.
+    Unknown,
+}
+
+impl From<schema::NoticeSeverity> for Severity {
+    fn from(severity: schema::NoticeSeverity) -> Self {
+        match severity {
+            schema::NoticeSeverity::Info => Self::Info,
+            schema::NoticeSeverity::Warning => Self::Warning,
+            schema::NoticeSeverity::Error => Self::Error,
+            _ => Self::Unknown,
+        }
+    }
 }
 
 /// How far a compaction is.

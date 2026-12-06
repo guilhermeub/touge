@@ -8,11 +8,12 @@ use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities,
     ContentBlock, ImageContent, Implementation, InitializeRequest, NewSessionRequest,
-    PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
-    ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId,
-    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
-    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
-    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
+    NoticeCapabilities, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
+    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    SessionConfigSelectOption, SessionConfigSelectOptions, SessionId, SessionModeState,
+    SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
@@ -429,10 +430,11 @@ pub async fn run(
         )
         .connect_with(transport, async move |cx: ConnectionTo<Agent>| {
             // No file system or terminal capabilities: the agent uses its own tools.
-            // An agent tells that it made its context shorter only to a
-            // client that says it can show that.
-            let session =
-                ClientSessionCapabilities::new().compaction(CompactionCapabilities::new());
+            // An agent tells that it made its context shorter, and sends
+            // its notices, only to a client that says it can show them.
+            let session = ClientSessionCapabilities::new()
+                .compaction(CompactionCapabilities::new())
+                .notices(NoticeCapabilities::new());
             let capabilities = ClientCapabilities::new().session(session);
             let info = Implementation::new("touge", env!("CARGO_PKG_VERSION"));
             let request = InitializeRequest::new(ProtocolVersion::V1)
@@ -643,6 +645,13 @@ fn translate(update: SessionUpdate) -> Option<Event> {
             }),
             _ => None,
         },
+        // A notice must have a title. One without it says nothing.
+        SessionUpdate::Notice(notice) if notice.title.trim().is_empty() => None,
+        SessionUpdate::Notice(notice) => Some(Event::Notice {
+            severity: notice.severity.into(),
+            title: notice.title,
+            description: notice.description.filter(|text| !text.trim().is_empty()),
+        }),
         SessionUpdate::UsageUpdate(usage) => Some(Event::Usage {
             used: usage.used,
             size: usage.size,
@@ -1032,6 +1041,36 @@ mod tests {
             error,
         };
         assert_eq!(translate(update(failed)), Some(expected));
+    }
+
+    #[test]
+    fn tells_what_the_agent_wants_the_user_to_know() {
+        use crate::agent::events::Severity;
+        let notice = |json| translate(SessionUpdate::Notice(serde_json::from_value(json).unwrap()));
+
+        let warning = serde_json::json!({
+            "severity": "warning",
+            "title": "MCP server unavailable",
+            "description": "Continuing without it.",
+        });
+        let expected = Event::Notice {
+            severity: Severity::Warning,
+            title: "MCP server unavailable".into(),
+            description: Some("Continuing without it.".into()),
+        };
+        assert_eq!(notice(warning), Some(expected));
+
+        let later =
+            serde_json::json!({ "severity": "_later", "title": "Hello", "description": null });
+        let expected = Event::Notice {
+            severity: Severity::Unknown,
+            title: "Hello".into(),
+            description: None,
+        };
+        assert_eq!(notice(later), Some(expected));
+
+        let empty = serde_json::json!({ "severity": "error", "title": " " });
+        assert_eq!(notice(empty), None);
     }
 
     #[test]

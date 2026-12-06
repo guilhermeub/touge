@@ -1188,7 +1188,9 @@ impl Inner {
             | Event::Thought { .. }
             | Event::Plan { .. }
             | Event::Compaction { .. }
-            | Event::CompactionSummary { .. } => {}
+            | Event::CompactionSummary { .. }
+            // Whatever it says, a notice does not stop the agent's work.
+            | Event::Notice { .. } => {}
             // Never get here: they are not part of the conversation.
             Event::Commands { .. }
             | Event::Modes { .. }
