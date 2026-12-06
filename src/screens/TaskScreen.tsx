@@ -8,6 +8,8 @@ import SearchPanel from "../components/SearchPanel";
 import { type View, views } from "../components/TaskBar";
 import { addEvents } from "../conversation";
 import { addOffers, NOTHING, remember } from "../offers";
+import { addUsage } from "../usage";
+import UsageStatus from "../components/UsageStatus";
 import { EvidenceProvider } from "../evidence";
 import { useRun } from "../run";
 import { type Spot, useEditor } from "../useEditor";
@@ -36,6 +38,7 @@ interface Props {
 export default function TaskScreen({ task, sidebar, search, status, changed: touched, onUnsaved }: Props) {
   const [items, show] = useReducer(addEvents, []);
   const [offers, offer] = useReducer(addOffers, NOTHING);
+  const [usage, use] = useReducer(addUsage, undefined);
   useEffect(() => {
     if (offers !== NOTHING) remember(task.kind, offers);
   }, [offers, task.kind]);
@@ -87,6 +90,7 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
       if (!current) return;
       show(events);
       offer(events);
+      use(events);
     });
     return () => {
       current = false;
@@ -130,6 +134,7 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
           />,
           sidebar,
         )}
+      {status && usage && createPortal(<UsageStatus usage={usage} />, status)}
       {search.slot && createPortal(<SearchPanel search={found} asked={search.asked} onOpen={openFile} />, search.slot)}
       <EvidenceProvider
         task={task}

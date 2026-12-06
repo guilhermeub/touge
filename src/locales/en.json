@@ -189,6 +189,12 @@
     "testsFailed": "{{task}}: the tests failed",
     "open": "Click to open the task."
   },
+  "usage": {
+    "of": "{{used}} / {{size}}",
+    "context": "Tokens in the agent's context, of those that it holds",
+    "nearlyFull": "The agent's context is nearly full",
+    "cost": "What this task's session has cost, as the agent counts it"
+  },
   "chat": {
     "message": "Message to the agent",
     "commands": "The agent's commands",

@@ -78,6 +78,7 @@ function add(items: Item[], event: TaskEvent): Item[] {
     case "commands":
     case "modes":
     case "settings":
+    case "usage":
     case "accepts":
       return items;
     case "tool":
