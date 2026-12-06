@@ -75,6 +75,7 @@ Touge starts from that problem.
 - [x] **M27: Asking.** The agent's own commands after a slash, files pointed to with an at sign, the agent's modes next to the message, and what the agent thinks in the conversation.
 - [x] **M28: Images.** Images pasted or dropped into a message, kept as files next to the conversation and sent to an agent that takes them.
 - [x] **M29: Models.** The agent's model, its parameters and how much it thinks, as lists under the message, changed while it runs or chosen before a task starts.
+- [x] **M30: Usage.** How much of the agent's context a task takes and what its session has cost, in the status bar, with a warning when the context is nearly full.
 
 ## Installing
 
