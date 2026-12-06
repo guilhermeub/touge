@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TaskEvent } from "./backend.ts";
-import { addEvents } from "./conversation.ts";
+import { addEvents, compactedTurns } from "./conversation.ts";
 
 test("a compaction stays where it began and takes what the agent says of it later", () => {
   const events: TaskEvent[] = [
@@ -30,4 +30,18 @@ test("a compaction stays where it began and takes what the agent says of it late
 test("a compaction that was not finished when the agent went away is closed", () => {
   const items = addEvents([], [{ type: "compaction", id: "c1", status: "inProgress" }, { type: "interrupted" }]);
   assert.equal(items[0].kind === "compaction" && items[0].status, "cancelled");
+});
+
+test("finds the turns in which the agent made its context shorter, from the last one back", () => {
+  const prompt = (text: string): TaskEvent => ({ type: "prompt", text });
+  const items = addEvents([], [
+    prompt("one"),
+    { type: "compaction", id: "c1", status: "completed" },
+    prompt("two"),
+    prompt("three"),
+    { type: "compaction", id: "c2", status: "failed" },
+    { type: "compaction", id: "c3", status: "completed" },
+  ]);
+  assert.deepEqual([...compactedTurns(items)].sort(), [0, 2]);
+  assert.equal(compactedTurns([]).size, 0);
 });

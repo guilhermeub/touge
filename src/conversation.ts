@@ -141,3 +141,17 @@ function add(items: Item[], event: TaskEvent): Item[] {
 
 /** What the conversation shows after `events`. */
 export const addEvents = (items: Item[], events: TaskEvent[]) => events.reduce(add, items);
+
+/**
+ * The turns in which the agent made its context shorter, counted from the last one: 0 is the turn after the
+ * last message of the user. Counted from the end because an old task's first turns may not be in its history.
+ */
+export function compactedTurns(items: Item[]): Set<number> {
+  const turns = new Set<number>();
+  let after = 0;
+  for (const item of items.toReversed()) {
+    if (item.kind === "user") after += 1;
+    else if (item.kind === "compaction" && item.status === "completed") turns.add(after);
+  }
+  return turns;
+}

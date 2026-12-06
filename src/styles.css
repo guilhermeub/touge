@@ -2299,6 +2299,13 @@ dialog form {
   font-family: var(--mono);
 }
 
+/* Under a turn: the agent made its context shorter in it. */
+.timeline > p.compacted {
+  margin: 0 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 /* Says that the review shows only a part of the task. */
 .part {
   display: flex;

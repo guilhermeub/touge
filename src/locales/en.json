@@ -388,6 +388,7 @@
     "unreadNote": "No step read these files before they were changed. The agent may have read them in a way that it did not report."
   },
   "timeline": {
+    "compacted": "The agent made its context shorter in this turn",
     "task": "The whole task",
     "since": "Since your last request",
     "history": "History",

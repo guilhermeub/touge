@@ -388,6 +388,7 @@
     "unreadNote": "Nenhum passo leu estes arquivos antes de alterá-los. O agente pode ter lido de um jeito que não informou."
   },
   "timeline": {
+    "compacted": "O agente resumiu o contexto neste turno",
     "task": "A tarefa inteira",
     "since": "Desde o seu último pedido",
     "history": "Histórico",
