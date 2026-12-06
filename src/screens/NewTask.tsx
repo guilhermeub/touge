@@ -4,6 +4,7 @@ import { createTask } from "../backend";
 import { AgentLogin, AgentWord } from "../components/AgentState";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
+import { remembered } from "../offers";
 
 export default function NewTask({ onCreated }: { onCreated: (id: number) => void }) {
   const { t } = useTranslation();
@@ -48,7 +49,8 @@ export default function NewTask({ onCreated }: { onCreated: (id: number) => void
       <Composer
         label={t("tasks.describe")}
         action={t("tasks.start")}
-        onSend={(prompt) => createTask({ text: prompt }, agent?.id).then(onCreated)}
+        onSend={(ask) => createTask(ask, agent?.id).then(onCreated)}
+        commands={remembered(agent?.id).commands}
       />
     </main>
   );

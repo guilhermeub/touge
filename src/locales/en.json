@@ -191,6 +191,7 @@
   },
   "chat": {
     "message": "Message to the agent",
+    "commands": "The agent's commands",
     "send": "Send",
     "stop": "Stop",
     "stopped": "You stopped this reply.",

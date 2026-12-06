@@ -191,6 +191,7 @@
   },
   "chat": {
     "message": "Mensagem para o agente",
+    "commands": "Comandos do agente",
     "send": "Enviar",
     "stop": "Parar",
     "stopped": "Você interrompeu esta resposta.",

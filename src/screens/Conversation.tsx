@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { answerTask, cancelTask, promptTask, type Task } from "../backend";
+import { type Ask, answerTask, cancelTask, promptTask, type Task } from "../backend";
 import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
@@ -8,19 +8,23 @@ import Setup from "../components/Setup";
 import TaskBar, { type View } from "../components/TaskBar";
 import ToolCall from "../components/ToolCall";
 import type { Evidence, Item } from "../conversation";
+import { type Offers, shown } from "../offers";
 
 interface Props {
   task: Task;
   items: Item[];
+  /** What the task's agent offers in the session that runs. */
+  offers: Offers;
   onView: (view: View) => void;
 }
 
-export default function Conversation({ task, items, onView }: Props) {
+export default function Conversation({ task, items, offers, onView }: Props) {
   const { t } = useTranslation();
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const { id, status } = task;
   const working = status === "running" || status === "approval";
+  const { commands } = shown(task.kind, offers);
 
   // Follow the reply, unless the user scrolled up to read.
   useEffect(() => {
@@ -32,14 +36,14 @@ export default function Conversation({ task, items, onView }: Props) {
     pinned.current = scrollHeight - scrollTop - clientHeight < 40;
   }
 
-  function send(text: string) {
+  function send(ask: Ask) {
     pinned.current = true;
-    return promptTask(id, { text });
+    return promptTask(id, ask);
   }
 
   function retry() {
     const last = items.findLast((item) => item.kind === "user");
-    if (last) send(last.text);
+    if (last) send({ text: last.text });
   }
 
   function content(item: Exclude<Item, Evidence>, isLast: boolean) {
@@ -91,6 +95,7 @@ export default function Conversation({ task, items, onView }: Props) {
           label={t("chat.message")}
           action={t("chat.send")}
           onSend={send}
+          commands={commands}
           onStop={working ? () => cancelTask(id) : undefined}
         />
       )}

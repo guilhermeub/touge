@@ -122,6 +122,8 @@ export interface Task {
   /** What the agent is doing, in its own words. */
   activity: string | null;
   agent: string | null;
+  /** Which agent runs the task: its id among the agents. Tasks from before there was a choice have none. */
+  kind: string | null;
   /** The permissions that the agent waits for, oldest first. */
   requests: Request[];
   /** Whether Touge's last run of the task's tests failed. */

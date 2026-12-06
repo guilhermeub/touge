@@ -1,0 +1,69 @@
+import type { Mode, SlashCommand, TaskEvent } from "./backend";
+
+/** What a task's agent offers in its session. */
+export interface Offers {
+  commands: SlashCommand[];
+  modes: Mode[];
+  /** The mode that the agent is in. */
+  current: string;
+  /** Whether the agent runs and said its modes, so that one of them can be asked of it now. */
+  live: boolean;
+}
+
+export const NOTHING: Offers = { commands: [], modes: [], current: "", live: false };
+
+function add(offers: Offers, event: TaskEvent): Offers {
+  switch (event.type) {
+    case "commands":
+      return { ...offers, commands: event.commands };
+    case "modes":
+      return { ...offers, modes: event.modes, current: event.current, live: event.modes.length > 0 };
+    // The agent is gone, and what it offered with it.
+    case "stopped":
+    case "interrupted":
+      return NOTHING;
+    default:
+      return offers;
+  }
+}
+
+/** What the agent offers after `events`. */
+export const addOffers = (offers: Offers, events: TaskEvent[]) => events.reduce(add, offers);
+
+type Remembered = Pick<Offers, "commands" | "modes">;
+
+const key = (agent: string | null | undefined) => `touge.offers.${agent ?? "default"}`;
+
+/**
+ * What an agent of this kind offered the last time that one ran. An agent says its commands and modes only
+ * once its session starts, so this is what a new task, and a task whose agent is not running, can show.
+ */
+export function remembered(agent: string | null | undefined): Remembered {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key(agent)) ?? "null") as Partial<Remembered> | null;
+    return { commands: saved?.commands ?? [], modes: saved?.modes ?? [] };
+  } catch {
+    return { commands: [], modes: [] };
+  }
+}
+
+/** Keeps what a running agent offers for the next task of its kind. */
+export function remember(agent: string | null | undefined, offers: Offers) {
+  const old = remembered(agent);
+  const next: Remembered = {
+    commands: offers.commands.length > 0 ? offers.commands : old.commands,
+    modes: offers.live ? offers.modes : old.modes,
+  };
+  localStorage.setItem(key(agent), JSON.stringify(next));
+}
+
+/** What the message field shows: what the running agent offers, or else what one of its kind last did. */
+export function shown(agent: string | null | undefined, offers: Offers) {
+  const old = remembered(agent);
+  return {
+    commands: offers.commands.length > 0 ? offers.commands : old.commands,
+    modes: offers.live ? offers.modes : old.modes,
+    /** Set while the agent runs. */
+    current: offers.live ? offers.current : undefined,
+  };
+}

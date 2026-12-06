@@ -41,7 +41,6 @@ pub struct Task {
     #[serde(skip)]
     pub session: Option<String>,
     /// Which agent runs the task. Tasks from before there was a choice have none.
-    #[serde(skip)]
     pub kind: Option<String>,
     /// The permissions that the agent waits for, oldest first. Not stored:
     /// filled in when the tasks are shown.
