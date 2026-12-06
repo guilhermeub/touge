@@ -50,9 +50,9 @@ jobs:
         run: node scripts/check-version.mjs
 
       # A release takes its text from the changelog, so a version with no notes
-      # is found here and not when its tag is pushed.
+      # is found here and not when its tag is pushed. The log shows that text.
       - name: the changelog has this version
-        run: node scripts/release-notes.mjs > /dev/null
+        run: node scripts/release-notes.mjs
 
       # Also type-checks, and leaves the `dist` that the Rust build embeds.
       - name: frontend builds
