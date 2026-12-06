@@ -1184,7 +1184,11 @@ impl Inner {
                 task.status = Status::Running;
                 task.activity = None;
             }
-            Event::Text { .. } | Event::Thought { .. } | Event::Plan { .. } => {}
+            Event::Text { .. }
+            | Event::Thought { .. }
+            | Event::Plan { .. }
+            | Event::Compaction { .. }
+            | Event::CompactionSummary { .. } => {}
             // Never get here: they are not part of the conversation.
             Event::Commands { .. }
             | Event::Modes { .. }
