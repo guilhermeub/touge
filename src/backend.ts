@@ -81,26 +81,35 @@ export interface Mode {
   description?: string;
 }
 
-/** What the user asks an agent: the text, the files it points to, and the mode to work in from then on. */
+/** An image as it travels between the screen and Touge: its kind and its bytes in base64. */
+export interface Picture {
+  mime: string;
+  data: string;
+}
+
+/** What the user asks an agent: the text, the files it points to, images, and the mode to work in from then on. */
 export interface Ask {
   text: string;
   files?: string[];
+  images?: Picture[];
   mode?: string;
 }
 
 /**
- * What happens in a task's conversation. The commands and the modes are what the running session offers:
+ * What happens in a task's conversation. The commands, the modes and what a message may carry are what the
+ * running session offers:
  * they are not kept, and come again when the task is opened while its agent runs.
  */
 export type TaskEvent =
   | { type: "ready"; agent: string | null; forgot: boolean }
   | { type: "preparing"; command: string }
   | { type: "prepared"; ok: boolean; output: string }
-  | { type: "prompt"; text: string; files?: string[] }
+  | { type: "prompt"; text: string; files?: string[]; images?: string[] }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "thought"; messageId: string | null; text: string }
   | { type: "commands"; commands: SlashCommand[] }
   | { type: "modes"; modes: Mode[]; current: string }
+  | { type: "accepts"; images: boolean }
   | { type: "tool"; tool: Tool }
   | { type: "plan"; steps: PlanStep[] }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
@@ -282,11 +291,14 @@ export const checkAgent = (agent: string, method?: string) =>
   invoke<AgentStatus>("check_agent", { agent, method });
 
 /** Returns the new task's id. */
-export const createTask = ({ text, files, mode }: Ask, agent?: string) =>
-  invoke<number>("create_task", { prompt: text, agent, files, mode });
+export const createTask = ({ text, files, images, mode }: Ask, agent?: string) =>
+  invoke<number>("create_task", { prompt: text, agent, files, images, mode });
 
-export const promptTask = (id: number, { text, files, mode }: Ask) =>
-  invoke<void>("prompt_task", { id, prompt: text, files, mode });
+export const promptTask = (id: number, { text, files, images, mode }: Ask) =>
+  invoke<void>("prompt_task", { id, prompt: text, files, images, mode });
+
+/** An image that went with a message of a task, by the name that the conversation has for it. */
+export const taskImage = (id: number, name: string) => invoke<Picture>("task_image", { id, name });
 
 /** Asks a task's running agent to work in another of its modes. The answer comes as an event. */
 export const setTaskMode = (id: number, mode: string) => invoke<void>("set_task_mode", { id, mode });

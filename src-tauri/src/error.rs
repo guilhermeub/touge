@@ -44,6 +44,14 @@ pub enum Error {
     FileBinary,
     /// The file changed after the editor read it.
     FileChanged,
+    /// An image of a message could not be kept or read. Holds the reason.
+    Image(String),
+    /// The image is of a kind that agents do not take.
+    ImageType,
+    ImageTooLarge,
+    TooManyImages,
+    /// The agent said that it takes no images.
+    ImagesNotAccepted,
     /// The terminal could not start or be used. Holds the system's message.
     Terminal(String),
     /// The task has no terminal open.

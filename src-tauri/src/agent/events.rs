@@ -43,6 +43,10 @@ pub enum Event {
         /// task's folder. Absent in tasks from before Touge had them.
         #[serde(skip_serializing_if = "Vec::is_empty")]
         files: Vec<String>,
+        /// The names of the images that went with the message, as Touge
+        /// keeps them. Absent likewise.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        images: Vec<String>,
     },
     /// A piece of the agent's reply.
     Text {
@@ -64,6 +68,11 @@ pub enum Event {
     Modes {
         modes: Vec<Mode>,
         current: String,
+    },
+    /// What a message to the agent may carry besides text and files. Not
+    /// stored, like the commands.
+    Accepts {
+        images: bool,
     },
     /// A new tool call, or changes to a known one.
     Tool {
@@ -123,7 +132,10 @@ impl Event {
     /// Whether the event says what the running session offers, and not what
     /// happened in the conversation.
     pub fn is_state(&self) -> bool {
-        matches!(self, Event::Commands { .. } | Event::Modes { .. })
+        matches!(
+            self,
+            Event::Commands { .. } | Event::Modes { .. } | Event::Accepts { .. }
+        )
     }
 }
 

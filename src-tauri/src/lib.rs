@@ -1,10 +1,12 @@
 mod agent;
 mod attention;
+mod base64;
 mod branches;
 mod commands;
 mod config;
 mod error;
 mod files;
+mod images;
 mod problems;
 mod program;
 mod repo;
@@ -35,6 +37,7 @@ use commands::Commands;
 use config::{AgentConfig, Kind};
 use error::{Error, Result};
 use files::File;
+use images::Picture;
 use repo::Repo;
 use review::{Comment, Range, Review, Stretch, Undo};
 use runner::{RunUpdate, Runner};
@@ -137,6 +140,7 @@ async fn create_task(
     prompt: String,
     agent: Option<String>,
     files: Option<Vec<String>>,
+    images: Option<Vec<Picture>>,
     mode: Option<String>,
 ) -> Result<i64> {
     let config = agent_config(&app, agent.as_deref()).await?;
@@ -147,6 +151,7 @@ async fn create_task(
     let ask = Ask {
         text: prompt,
         files: files.unwrap_or_default(),
+        images: images.unwrap_or_default(),
         mode,
     };
     tasks.create(&home.join(WORKTREES), ask, agent.as_deref(), config)
@@ -159,15 +164,23 @@ async fn prompt_task(
     id: i64,
     prompt: String,
     files: Option<Vec<String>>,
+    images: Option<Vec<Picture>>,
     mode: Option<String>,
 ) -> Result<()> {
     let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
     let ask = Ask {
         text: prompt,
         files: files.unwrap_or_default(),
+        images: images.unwrap_or_default(),
         mode,
     };
     tasks.prompt(id, ask, config)
+}
+
+/// An image that went with a message of a task.
+#[tauri::command]
+async fn task_image(tasks: State<'_, Tasks>, id: i64, name: String) -> Result<Picture> {
+    tasks.image(id, &name)
 }
 
 /// Asks a task's running agent to work in another of its modes.
@@ -650,7 +663,9 @@ pub fn run() {
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
-            let tasks = Store::open(&dir.join("touge.db")).and_then(Tasks::new);
+            let images = dir.join("images");
+            let tasks =
+                Store::open(&dir.join("touge.db")).and_then(|store| Tasks::new(store, images));
             let tasks = tasks.map_err(|e| format!("{e:?}"))?;
             let tester = Tester::default();
             let (all, tests) = (tasks.clone(), tester.clone());
@@ -700,6 +715,7 @@ pub fn run() {
             create_task,
             prompt_task,
             set_task_mode,
+            task_image,
             list_repository_files,
             cancel_task,
             answer_task,
