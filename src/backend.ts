@@ -103,6 +103,9 @@ export interface Setting {
 /** How far the agent is in making the conversation shorter in its own context. */
 export type CompactionStatus = "inProgress" | "completed" | "failed" | "cancelled" | "unknown";
 
+/** How much a notice matters, as the agent sees it. Only a hint. */
+export type Severity = "info" | "warning" | "error" | "unknown";
+
 /** What a session has cost, in the unit that the agent counts in: a currency's code, or something else such as "credits". */
 export interface Cost {
   amount: number;
@@ -140,6 +143,8 @@ export type TaskEvent =
   /** A new compaction, or changes to the known one with this id. A summary replaces the pieces before it. */
   | { type: "compaction"; id: string; status: CompactionStatus; summary?: string; error?: string }
   | { type: "compactionSummary"; id: string; text: string }
+  /** Something the agent tells the user outside what it says in the conversation. In the agent's own words. */
+  | { type: "notice"; severity: Severity; title: string; description?: string }
   | { type: "commands"; commands: SlashCommand[] }
   | { type: "modes"; modes: Mode[]; current: string }
   | { type: "settings"; settings: Setting[] }

@@ -1,3 +1,4 @@
+import { CircleX, Info, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { type Ask, answerTask, cancelTask, promptTask, setTaskMode, setTaskSetting, type Task, taskImage } from "../backend";
@@ -95,6 +96,18 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
           </details>
         );
       }
+      case "notice": {
+        const Sign = item.severity === "error" ? CircleX : item.severity === "warning" ? TriangleAlert : Info;
+        return (
+          <>
+            <Sign aria-label={t(`chat.notice.${item.severity}`)} size={14} />
+            <div>
+              <b>{item.title}</b>
+              {item.description && <p>{item.description}</p>}
+            </div>
+          </>
+        );
+      }
       case "user":
         return (
           <>
@@ -125,7 +138,8 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
           (item, i) =>
             item.kind !== "summary" &&
             item.kind !== "plan" && (
-              <div key={i} className={`item ${item.kind}`}>
+              <div key={i} className={item.kind === "notice" ? "item told" : `item ${item.kind}`}
+                data-severity={item.kind === "notice" ? item.severity : undefined}>
                 {content(item, i === items.length - 1)}
               </div>
             ),
