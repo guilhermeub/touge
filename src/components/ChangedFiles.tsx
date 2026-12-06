@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { Hunk } from "../backend";
+import FileIcon from "./FileIcon";
 import Totals from "./Totals";
 
 /** Groups `items` by `key`, in the order that the keys first appear. */
@@ -42,6 +43,7 @@ export default function ChangedFiles({ hunks, shown = [], onSelect }: Props) {
               aria-current={shown.includes(file)}
               onClick={() => onSelect(file)}
             >
+              <FileIcon path={file} />
               <span className="name">{file.slice(folder ? folder.length + 1 : 0)}</span>
               <Totals hunks={files.get(file)!} />
             </button>

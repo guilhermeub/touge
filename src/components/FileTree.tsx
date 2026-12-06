@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Hunk } from "../backend";
+import FileIcon from "./FileIcon";
 import IconButton from "./IconButton";
 import Splitter, { usePanel } from "./Splitter";
 import Totals from "./Totals";
@@ -79,10 +80,11 @@ export default function FileTree({ files, hunks, selected, onSelect, onCreate, o
               <button
                 type="button"
                 className="row"
-                style={{ paddingLeft: indent.paddingLeft + 20 }}
+                style={indent}
                 aria-current={path === selected}
                 onClick={() => onSelect(path)}
               >
+                <FileIcon path={path} />
                 <span className="name">{name}</span>
                 <Totals hunks={hunks.filter(({ file }) => file === path)} />
               </button>

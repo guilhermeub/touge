@@ -7,6 +7,7 @@ import BottomPanel from "../components/BottomPanel";
 import Editor, { type Cursor } from "../components/Editor";
 import ErrorMessage from "../components/ErrorMessage";
 import FileAction, { type Action } from "../components/FileAction";
+import FileIcon from "../components/FileIcon";
 import FileTree from "../components/FileTree";
 import TaskBar, { type View } from "../components/TaskBar";
 import { languageOf } from "../highlight";
@@ -64,6 +65,7 @@ export default function Files({ task, review, editor, status, onView }: Props) {
         <div className="center">
           {open && (
             <div className="pane-head">
+              <FileIcon path={open.path} />
               <code>{open.path}</code>
               {dirty && <span className="muted">{t("editor.unsaved")}</span>}
             </div>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Match } from "../backend";
 import type { Spot } from "../useEditor";
+import FileIcon from "./FileIcon";
 import { lengthOf, type Options, type SearchState } from "../useSearch";
 import { group } from "./ChangedFiles";
 import ErrorMessage from "./ErrorMessage";
@@ -111,6 +112,7 @@ export default function SearchPanel({ search, asked, onOpen }: Props) {
       {[...files].map(([file, matches]) => (
         <div key={file} className="folder" role="group" aria-label={file}>
           <div className="folder-name" title={file}>
+            <FileIcon path={file} />
             <span className="name">{file}</span>
             <span>{matches.length}</span>
           </div>

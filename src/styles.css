@@ -665,6 +665,36 @@ button.row[aria-current="true"]:hover {
   white-space: nowrap;
 }
 
+/* The kind of a file, before its name. A drawing, or a language's letters. */
+.file-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--faint);
+  font: 700 8.5px/1 var(--mono);
+  letter-spacing: -0.04em;
+}
+
+/* The four colors of the code's syntax, one for each kind of file (ADR 0028). */
+.file-icon.code {
+  color: var(--keyword);
+}
+
+.file-icon.data {
+  color: var(--literal);
+}
+
+.file-icon.text {
+  color: var(--function);
+}
+
+.folder-name .file-icon {
+  margin-right: 6px;
+}
+
 .row small {
   flex: 0 1 auto;
   max-width: 45%;
