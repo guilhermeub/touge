@@ -81,6 +81,25 @@ export interface Mode {
   description?: string;
 }
 
+/** One of the values that a setting of the agent can have. */
+export interface SettingValue {
+  id: string;
+  name: string;
+  description?: string;
+  /** The name of the group that the agent lists it under, if it groups them. */
+  group?: string;
+}
+
+/** Something of the agent that the user chooses from a list, such as its model or how much it thinks. */
+export interface Setting {
+  id: string;
+  name: string;
+  description?: string;
+  /** The id of the value that it is set to. */
+  current: string;
+  values: SettingValue[];
+}
+
 /** An image as it travels between the screen and Touge: its kind and its bytes in base64. */
 export interface Picture {
   mime: string;
@@ -93,11 +112,13 @@ export interface Ask {
   files?: string[];
   images?: Picture[];
   mode?: string;
+  /** Settings of the agent to change before the message: the id of each and of its new value. */
+  settings?: Record<string, string>;
 }
 
 /**
- * What happens in a task's conversation. The commands, the modes and what a message may carry are what the
- * running session offers:
+ * What happens in a task's conversation. The commands, the modes, the settings and what a message may carry
+ * are what the running session offers:
  * they are not kept, and come again when the task is opened while its agent runs.
  */
 export type TaskEvent =
@@ -109,6 +130,7 @@ export type TaskEvent =
   | { type: "thought"; messageId: string | null; text: string }
   | { type: "commands"; commands: SlashCommand[] }
   | { type: "modes"; modes: Mode[]; current: string }
+  | { type: "settings"; settings: Setting[] }
   | { type: "accepts"; images: boolean }
   | { type: "tool"; tool: Tool }
   | { type: "plan"; steps: PlanStep[] }
@@ -300,6 +322,10 @@ export const taskImage = (id: number, name: string) => invoke<Picture>("task_ima
 
 /** Asks a task's running agent to work in another of its modes. The answer comes as an event. */
 export const setTaskMode = (id: number, mode: string) => invoke<void>("set_task_mode", { id, mode });
+
+/** Asks a task's running agent to change one of its settings. The answer comes as an event. */
+export const setTaskSetting = (id: number, setting: string, value: string) =>
+  invoke<void>("set_task_setting", { id, setting, value });
 
 /** The files of the open repository, which a new task starts with. */
 export const listRepositoryFiles = () => invoke<string[]>("list_repository_files");
