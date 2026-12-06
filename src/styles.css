@@ -1640,15 +1640,18 @@ label.line:hover {
   color: var(--text);
 }
 
-.item.thought {
+.item.thought,
+.item.compaction {
   color: var(--muted);
 }
 
-.item.thought summary {
+.item.thought summary,
+.item.compaction summary {
   cursor: pointer;
 }
 
-.item.thought details[open] summary {
+.item.thought details[open] summary,
+.item.compaction details[open] summary {
   margin-bottom: 4px;
 }
 
@@ -2294,6 +2297,13 @@ dialog form {
 
 .timeline small {
   font-family: var(--mono);
+}
+
+/* Under a turn: the agent made its context shorter in it. */
+.timeline > p.compacted {
+  margin: 0 8px 4px;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 /* Says that the review shows only a part of the task. */

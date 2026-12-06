@@ -1,18 +1,21 @@
 import { Undo2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Stretch, type Task, taskTimeline } from "../backend";
+import { compactedTurns, type Item } from "../conversation";
 import { brief } from "../review";
 import type { Part, ReviewState } from "../useReview";
 import ErrorMessage from "./ErrorMessage";
 
 interface Props {
   task: Task;
+  /** The conversation, which says in which turns the agent made its context shorter. */
+  items: Item[];
   review: ReviewState;
 }
 
 /** The task's history, newest first: each turn of the agent and what changed outside them. Picks what the review shows. */
-export default function Timeline({ task, review }: Props) {
+export default function Timeline({ task, items, review }: Props) {
   const { t } = useTranslation();
   const [stretches, setStretches] = useState<Stretch[]>();
   const [error, setError] = useState<unknown>();
@@ -49,6 +52,10 @@ export default function Timeline({ task, review }: Props) {
     );
   }
 
+  const compacted = compactedTurns(items);
+  /** How many turns come after each stretch. */
+  const turnsAfter = (index: number) => stretches!.slice(index + 1).filter(({ kind }) => kind === "turn").length;
+
   const totals = ({ files, added, removed }: Stretch) =>
     files === 0 ? t("timeline.unchanged") : `${t("review.files", { count: files })} +${added} −${removed}`;
 
@@ -66,10 +73,11 @@ export default function Timeline({ task, review }: Props) {
         const title =
           kind === "turn" ? brief(prompt) : kind === "update" ? t("timeline.update", { branch: prompt }) : t(`timeline.${kind}`);
         const detail = running ? t("timeline.running") : totals(stretch);
+        const shorter = kind === "turn" && compacted.has(turnsAfter(stretches.length - 1 - i));
         const { added, removed } = stretch;
         return (
+          <Fragment key={stretches.length - i}>
           <div
-            key={stretches.length - i}
             className={`stretch ${kind}`}
             title={kind === "turn" ? (prompt ?? undefined) : undefined}
           >
@@ -87,6 +95,8 @@ export default function Timeline({ task, review }: Props) {
               <Undo2 size={13} />
             </button>}
           </div>
+          {shorter && <p className="compacted">{t("timeline.compacted")}</p>}
+          </Fragment>
         );
       })}
     </div>

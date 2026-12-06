@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use agent_client_protocol::v1::schema::{
-    AvailableCommand, AvailableCommandInput, PermissionOption, PermissionOptionKind, PlanEntry,
-    PlanEntryStatus, StopReason, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolKind,
+    self, AvailableCommand, AvailableCommandInput, PermissionOption, PermissionOptionKind,
+    PlanEntry, PlanEntryStatus, StopReason, ToolCallContent, ToolCallStatus, ToolCallUpdate,
+    ToolKind,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -56,6 +57,24 @@ pub enum Event {
     /// A piece of what the agent thinks before it answers or acts.
     Thought {
         message_id: Option<String>,
+        text: String,
+    },
+    /// The agent made the conversation shorter in its own context, or tries
+    /// to: a new compaction, or changes to the known one with this id. The
+    /// agent no longer has the details of what came before it.
+    Compaction {
+        id: String,
+        status: CompactionStatus,
+        /// The whole of what the agent kept in place of the conversation.
+        /// Replaces the pieces that came before. `None` leaves them.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        summary: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    /// A piece of what a compaction kept in place of the conversation.
+    CompactionSummary {
+        id: String,
         text: String,
     },
     /// The commands that the agent takes at the start of a message. Replaces
@@ -191,6 +210,30 @@ pub struct Mode {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+/// How far a compaction is.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CompactionStatus {
+    InProgress,
+    Completed,
+    Failed,
+    Cancelled,
+    /// A status that this version of Touge does not know.
+    Unknown,
+}
+
+impl From<schema::CompactionStatus> for CompactionStatus {
+    fn from(status: schema::CompactionStatus) -> Self {
+        match status {
+            schema::CompactionStatus::InProgress => Self::InProgress,
+            schema::CompactionStatus::Completed => Self::Completed,
+            schema::CompactionStatus::Failed => Self::Failed,
+            schema::CompactionStatus::Cancelled => Self::Cancelled,
+            _ => Self::Unknown,
+        }
+    }
 }
 
 /// What a session has cost, in the unit that the agent counts in: a

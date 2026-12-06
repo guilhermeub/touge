@@ -53,7 +53,7 @@ export default function EvidencePanel({ task, items, change, review, onOpenFile,
             ))}
           </div>
         </div>
-        {tab === "timeline" && <Timeline task={task} review={review} />}
+        {tab === "timeline" && <Timeline task={task} items={items} review={review} />}
         {tab === "context" && <ContextTab items={items} change={change} root={review.data?.root ?? ""} onOpenFile={onOpenFile} />}
         <div className="evidence-body" hidden={tab !== "evidence"}>
           {plan.length > 0 && (

@@ -3,15 +3,16 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use agent_client_protocol::schema::MaybeUndefined;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    CancelNotification, ContentBlock, ImageContent, Implementation, InitializeRequest,
-    NewSessionRequest, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
-    RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
-    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOption, SessionConfigSelectOptions, SessionId, SessionModeState,
-    SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
-    TextContent, ToolCallUpdate,
+    CancelNotification, ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities,
+    ContentBlock, ImageContent, Implementation, InitializeRequest, NewSessionRequest,
+    PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
+    ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId,
+    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
+    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
@@ -428,11 +429,16 @@ pub async fn run(
         )
         .connect_with(transport, async move |cx: ConnectionTo<Agent>| {
             // No file system or terminal capabilities: the agent uses its own tools.
+            // An agent tells that it made its context shorter only to a
+            // client that says it can show that.
+            let session =
+                ClientSessionCapabilities::new().compaction(CompactionCapabilities::new());
+            let capabilities = ClientCapabilities::new().session(session);
             let info = Implementation::new("touge", env!("CARGO_PKG_VERSION"));
-            let agent = cx
-                .send_request(InitializeRequest::new(ProtocolVersion::V1).client_info(info))
-                .block_task()
-                .await?;
+            let request = InitializeRequest::new(ProtocolVersion::V1)
+                .client_capabilities(capabilities)
+                .client_info(info);
+            let agent = cx.send_request(request).block_task().await?;
             if agent.protocol_version != ProtocolVersion::V1 {
                 return Ok(Err(error::Error::UnsupportedAgent));
             }
@@ -608,6 +614,35 @@ fn translate(update: SessionUpdate) -> Option<Event> {
         SessionUpdate::ToolCallUpdate(update) => Some(Event::Tool {
             tool: update.into(),
         }),
+        SessionUpdate::CompactionUpdate(update) => Some(Event::Compaction {
+            id: update.compaction_id.0.to_string(),
+            status: update.status.into(),
+            summary: match update.summary {
+                MaybeUndefined::Undefined => None,
+                // Says that nothing was kept.
+                MaybeUndefined::Null => Some(String::new()),
+                MaybeUndefined::Value(blocks) => Some(
+                    blocks
+                        .into_iter()
+                        .filter_map(|block| match block {
+                            ContentBlock::Text(text) => Some(text.text),
+                            _ => None,
+                        })
+                        .collect(),
+                ),
+            },
+            error: match update.error {
+                MaybeUndefined::Value(error) => Some(error),
+                _ => None,
+            },
+        }),
+        SessionUpdate::CompactionSummaryChunk(chunk) => match chunk.content {
+            ContentBlock::Text(text) => Some(Event::CompactionSummary {
+                id: chunk.compaction_id.0.to_string(),
+                text: text.text,
+            }),
+            _ => None,
+        },
         SessionUpdate::UsageUpdate(usage) => Some(Event::Usage {
             used: usage.used,
             size: usage.size,
@@ -626,7 +661,7 @@ fn translate(update: SessionUpdate) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use agent_client_protocol::v1::schema::{
-        self, AvailableCommandInput, PermissionOption, UsageUpdate,
+        self, AvailableCommandInput, CompactionSummaryChunk, PermissionOption, UsageUpdate,
     };
     use agent_client_protocol::v1::schema::{
         AgentCapabilities, AvailableCommand, AvailableCommandsUpdate, ContentChunk,
@@ -948,6 +983,55 @@ mod tests {
         assert_eq!(commands[0].name, "web");
         assert_eq!(commands[0].hint.as_deref(), Some("what"));
         assert_eq!(commands[1].hint, None);
+    }
+
+    #[test]
+    fn tells_that_the_agent_made_its_context_shorter_and_what_it_kept() {
+        use crate::agent::events::CompactionStatus as Status;
+        let update = |json| SessionUpdate::CompactionUpdate(serde_json::from_value(json).unwrap());
+        let id = || "c1".to_owned();
+
+        let started = serde_json::json!({ "compactionId": "c1", "status": "in_progress" });
+        let (status, summary, error) = (Status::InProgress, None, None);
+        let expected = Event::Compaction {
+            id: id(),
+            status,
+            summary,
+            error,
+        };
+        assert_eq!(translate(update(started)), Some(expected));
+
+        let chunk = CompactionSummaryChunk::new("c1", ContentBlock::Text(TextContent::new("Kept")));
+        let text = "Kept".into();
+        assert_eq!(
+            translate(SessionUpdate::CompactionSummaryChunk(chunk)),
+            Some(Event::CompactionSummary { id: id(), text })
+        );
+
+        let done = serde_json::json!({
+            "compactionId": "c1",
+            "status": "completed",
+            "summary": [{ "type": "text", "text": "One. " }, { "type": "text", "text": "Two." }],
+        });
+        let (status, summary, error) = (Status::Completed, Some("One. Two.".into()), None);
+        let expected = Event::Compaction {
+            id: id(),
+            status,
+            summary,
+            error,
+        };
+        assert_eq!(translate(update(done)), Some(expected));
+
+        let failed =
+            serde_json::json!({ "compactionId": "c1", "status": "_later", "error": "no room" });
+        let (status, summary, error) = (Status::Unknown, None, Some("no room".into()));
+        let expected = Event::Compaction {
+            id: id(),
+            status,
+            summary,
+            error,
+        };
+        assert_eq!(translate(update(failed)), Some(expected));
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import type { Choice, PlanStep, Summary, TaskEvent, Tool } from "./backend";
+import type { Choice, CompactionStatus, PlanStep, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
   | { kind: "user"; text: string; files?: string[]; images?: string[] }
@@ -9,6 +9,7 @@ export type Item =
   | { kind: "error"; error: unknown }
   | { kind: "agent"; text: string; messageId: string | null }
   | { kind: "thought"; text: string; messageId: string | null }
+  | CompactionItem
   | Evidence
   | ToolItem;
 
@@ -19,6 +20,12 @@ export type SetupItem = { kind: "setup"; command: string; ok?: boolean; output?:
 export type Evidence =
   | { kind: "summary"; summary: Summary | null }
   | { kind: "plan"; steps: PlanStep[] };
+
+/**
+ * The agent made the conversation shorter in its own context, here. `summary` is what it kept in its place,
+ * empty when it did not say.
+ */
+export type CompactionItem = { kind: "compaction"; id: string; status: CompactionStatus; summary: string; error?: string };
 
 /** `options` is set while the tool call waits for the user's permission. */
 export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
@@ -32,9 +39,19 @@ function mergeTool(items: Item[], tool: Tool, options?: Choice[]): Item[] {
   return items.with(index, merged);
 }
 
+/** Changes the compaction with this id, which is added where the agent first spoke of it. */
+function mergeCompaction(items: Item[], id: string, change: (old: CompactionItem) => CompactionItem): Item[] {
+  const index = items.findLastIndex((item) => item.kind === "compaction" && item.id === id);
+  const fresh: CompactionItem = { kind: "compaction", id, status: "inProgress", summary: "" };
+  if (index < 0) return [...items, change(fresh)];
+  return items.with(index, change(items[index] as CompactionItem));
+}
+
 /** Closes tool calls that will not finish and permissions nobody can answer. */
 function abandonTools(items: Item[]): Item[] {
   return items.map((item) => {
+    // An agent that is gone finishes nothing.
+    if (item.kind === "compaction" && item.status === "inProgress") return { ...item, status: "cancelled" };
     if (item.kind !== "tool") return item;
     const done = item.tool.status === "completed" || item.tool.status === "failed";
     const tool: Tool = done ? item.tool : { ...item.tool, status: "cancelled" };
@@ -74,6 +91,17 @@ function add(items: Item[], event: TaskEvent): Item[] {
       }
       return [...items, { kind: "thought", messageId, text }];
     }
+    case "compaction": {
+      const { id, status, summary, error } = event;
+      return mergeCompaction(items, id, (old) => ({
+        ...old,
+        status,
+        summary: summary ?? old.summary,
+        error: error ?? old.error,
+      }));
+    }
+    case "compactionSummary":
+      return mergeCompaction(items, event.id, (old) => ({ ...old, summary: old.summary + event.text }));
     // What the session offers is not part of the conversation.
     case "commands":
     case "modes":
@@ -113,3 +141,17 @@ function add(items: Item[], event: TaskEvent): Item[] {
 
 /** What the conversation shows after `events`. */
 export const addEvents = (items: Item[], events: TaskEvent[]) => events.reduce(add, items);
+
+/**
+ * The turns in which the agent made its context shorter, counted from the last one: 0 is the turn after the
+ * last message of the user. Counted from the end because an old task's first turns may not be in its history.
+ */
+export function compactedTurns(items: Item[]): Set<number> {
+  const turns = new Set<number>();
+  let after = 0;
+  for (const item of items.toReversed()) {
+    if (item.kind === "user") after += 1;
+    else if (item.kind === "compaction" && item.status === "completed") turns.add(after);
+  }
+  return turns;
+}

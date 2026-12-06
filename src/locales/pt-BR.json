@@ -196,6 +196,13 @@
     "cost": "Quanto a sessão desta tarefa custou, na conta do agente"
   },
   "chat": {
+    "compaction": {
+      "inProgress": "O agente está resumindo a conversa até aqui…",
+      "completed": "O agente resumiu a conversa até aqui. Ele não tem mais os detalhes do que está acima.",
+      "failed": "O agente tentou resumir a conversa e não conseguiu.",
+      "cancelled": "O agente parou de resumir a conversa.",
+      "unknown": "O agente diz algo sobre resumir a conversa que esta versão do Touge não conhece."
+    },
     "message": "Mensagem para o agente",
     "commands": "Comandos do agente",
     "files": "Arquivos para indicar ao agente",
@@ -381,6 +388,7 @@
     "unreadNote": "Nenhum passo leu estes arquivos antes de alterá-los. O agente pode ter lido de um jeito que não informou."
   },
   "timeline": {
+    "compacted": "O agente resumiu o contexto neste turno",
     "task": "A tarefa inteira",
     "since": "Desde o seu último pedido",
     "history": "Histórico",
