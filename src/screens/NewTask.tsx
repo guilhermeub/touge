@@ -10,6 +10,7 @@ import { remembered } from "../offers";
 export default function NewTask({ onCreated }: { onCreated: (id: number) => void }) {
   const { t } = useTranslation();
   const { list, error, agent, asked, answer } = useReadyAgent();
+  const offers = remembered(agent?.id);
   // The task starts with the repository's files. Without the list, the field only lacks its completion.
   const [files, setFiles] = useState<string[]>([]);
   useEffect(() => {
@@ -56,7 +57,8 @@ export default function NewTask({ onCreated }: { onCreated: (id: number) => void
         label={t("tasks.describe")}
         action={t("tasks.start")}
         onSend={(ask) => createTask(ask, agent?.id).then(onCreated)}
-        commands={remembered(agent?.id).commands}
+        commands={offers.commands}
+        modes={offers.modes}
         files={files}
       />
     </main>

@@ -194,6 +194,8 @@
     "commands": "Comandos do agente",
     "files": "Arquivos para indicar ao agente",
     "pointsTo": "Indica ao agente",
+    "mode": "Como o agente trabalha",
+    "agentsMode": "Modo do próprio agente",
     "send": "Enviar",
     "stop": "Parar",
     "stopped": "Você interrompeu esta resposta.",

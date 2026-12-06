@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Ask, SlashCommand } from "../backend";
+import type { Ask, Mode, SlashCommand } from "../backend";
 import { complete, matchCommands, matchFiles, mentioned, tokenAt } from "../completion";
 import ErrorMessage from "./ErrorMessage";
 import FileIcon from "./FileIcon";
@@ -15,6 +15,12 @@ interface Props {
   commands?: SlashCommand[];
   /** The files that the message can point the agent to, listed after an at sign. */
   files?: string[];
+  /** The ways of working that the agent offers. */
+  modes?: Mode[];
+  /** The mode that the agent is in, while it runs. Without it, the chosen mode goes with the next message. */
+  mode?: string;
+  /** Asks the running agent to work in another mode. */
+  onMode?: (mode: string) => void;
 }
 
 /** A line of the list under the field: the word that it writes, and the command or the file that it is. */
@@ -23,7 +29,8 @@ type Option = { word: string; command?: SlashCommand; file?: string };
 const NONE: never[] = [];
 
 /** A message field. Keeps the text if sending it fails. */
-export default function Composer({ label, action, onSend, onStop, commands = NONE, files = NONE }: Props) {
+export default function Composer(props: Props) {
+  const { label, action, onSend, onStop, commands = NONE, files = NONE, modes = NONE, mode, onMode } = props;
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -36,6 +43,10 @@ export default function Composer({ label, action, onSend, onStop, commands = NON
   const [moved, setMoved] = useState<number>();
   const [dismissed, setDismissed] = useState(false);
   const [chosen, setChosen] = useState(0);
+  /** The mode for an agent that is not running yet. Empty leaves the agent in its own. */
+  const [picked, setPicked] = useState("");
+  const live = mode !== undefined;
+  const inMode = live ? mode : modes.some(({ id }) => id === picked) ? picked : "";
   const token = dismissed ? null : tokenAt(draft, caret);
   const options: Option[] =
     token?.kind === "command"
@@ -61,8 +72,10 @@ export default function Composer({ label, action, onSend, onStop, commands = NON
     setError(undefined);
     try {
       const text = draft.trim();
-      await onSend({ text, files: mentioned(text, files) });
+      await onSend({ text, files: mentioned(text, files), mode: live || inMode === "" ? undefined : inMode });
       setDraft("");
+      // The agent is in it from now on, and says so itself.
+      setPicked("");
     } catch (e) {
       setError(e);
     }
@@ -152,15 +165,32 @@ export default function Composer({ label, action, onSend, onStop, commands = NON
         onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
       />
-      {onStop ? (
-        <button type="button" onClick={onStop}>
-          {t("chat.stop")}
-        </button>
-      ) : (
-        <button className="primary" disabled={!ready}>
-          {action}
-        </button>
-      )}
+      <div className="side">
+        {modes.length > 0 && (
+          <select
+            aria-label={t("chat.mode")}
+            title={modes.find(({ id }) => id === inMode)?.description ?? t("chat.mode")}
+            value={inMode}
+            onChange={(event) => (live ? onMode?.(event.target.value) : setPicked(event.target.value))}
+          >
+            {!live && <option value="">{t("chat.agentsMode")}</option>}
+            {modes.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+        {onStop ? (
+          <button type="button" onClick={onStop}>
+            {t("chat.stop")}
+          </button>
+        ) : (
+          <button className="primary" disabled={!ready}>
+            {action}
+          </button>
+        )}
+      </div>
     </form>
   );
 }

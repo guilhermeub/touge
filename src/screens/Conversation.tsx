@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Ask, answerTask, cancelTask, promptTask, type Task } from "../backend";
+import { type Ask, answerTask, cancelTask, promptTask, setTaskMode, type Task } from "../backend";
 import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
@@ -27,7 +27,7 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
   const pinned = useRef(true);
   const { id, status } = task;
   const working = status === "running" || status === "approval";
-  const { commands } = shown(task.kind, offers);
+  const { commands, modes, current } = shown(task.kind, offers);
 
   // Follow the reply, unless the user scrolled up to read.
   useEffect(() => {
@@ -116,6 +116,9 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
           onSend={send}
           commands={commands}
           files={files}
+          modes={modes}
+          mode={current}
+          onMode={(mode) => setTaskMode(id, mode)}
           onStop={working ? () => cancelTask(id) : undefined}
         />
       )}
