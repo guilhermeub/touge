@@ -100,6 +100,10 @@ const SCHEMA: &str = "
         task INTEGER PRIMARY KEY REFERENCES tasks ON DELETE CASCADE,
         test TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS usage (
+        task INTEGER PRIMARY KEY REFERENCES tasks ON DELETE CASCADE,
+        usage TEXT NOT NULL
+    );
 ";
 
 /// The local database. See ADR 0003.
@@ -295,6 +299,28 @@ impl Store {
         self.0.execute(
             "INSERT INTO tests VALUES (?1, ?2) ON CONFLICT DO UPDATE SET test = excluded.test",
             params![task, serde_json::to_string(test)?],
+        )?;
+        Ok(())
+    }
+
+    /// What the task's agent last said about its context and its cost, as the
+    /// event that said it.
+    pub fn usage(&self, task: i64) -> Result<Option<Value>> {
+        let saved: Option<String> = self
+            .0
+            .query_row("SELECT usage FROM usage WHERE task = ?", [task], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        Ok(saved
+            .map(|usage| serde_json::from_str(&usage))
+            .transpose()?)
+    }
+
+    pub fn set_usage(&self, task: i64, usage: &Event) -> Result<()> {
+        self.0.execute(
+            "INSERT INTO usage VALUES (?1, ?2) ON CONFLICT DO UPDATE SET usage = excluded.usage",
+            params![task, serde_json::to_string(usage)?],
         )?;
         Ok(())
     }
@@ -690,6 +716,40 @@ mod tests {
         store.delete_task(task).unwrap();
         assert_eq!(store.test(task).unwrap(), None);
         assert!(store.set_test(task, &test).is_err());
+    }
+
+    #[test]
+    fn keeps_the_last_usage_of_a_task_until_the_task_is_deleted() {
+        use crate::agent::events::Cost;
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::open(&dir.path().join("test.db")).unwrap();
+        store.remember_repo(Path::new("/a")).unwrap();
+        let add = || store.add_task(Path::new("/a"), "t", "task/t", Path::new("/w"), None);
+        let (task, other) = (add().unwrap(), add().unwrap());
+        assert_eq!(store.usage(task).unwrap(), None);
+
+        let usage = |used, cost| Event::Usage {
+            used,
+            size: 200_000,
+            cost,
+        };
+        store.set_usage(task, &usage(10, None)).unwrap();
+        let (amount, currency) = (0.5, "USD".into());
+        let last = usage(53_000, Some(Cost { amount, currency }));
+        store.set_usage(task, &last).unwrap();
+        let expected = serde_json::json!({
+            "type": "usage",
+            "used": 53_000,
+            "size": 200_000,
+            "cost": { "amount": 0.5, "currency": "USD" },
+        });
+        assert_eq!(store.usage(task).unwrap(), Some(expected));
+        assert_eq!(store.usage(other).unwrap(), None);
+        // The conversation does not have it.
+        assert!(store.events(task).unwrap().is_empty());
+
+        store.delete_task(task).unwrap();
+        assert_eq!(store.usage(task).unwrap(), None);
     }
 
     #[test]

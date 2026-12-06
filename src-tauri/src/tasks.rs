@@ -378,6 +378,10 @@ impl Tasks {
     pub fn open(&self, id: i64, events: Channel<Vec<Value>>) -> Result<()> {
         let mut inner = self.lock();
         let _ = events.send(inner.store.events(id)?);
+        // Kept apart from the conversation, and true also when no agent runs.
+        if let Some(usage) = inner.store.usage(id)? {
+            let _ = events.send(vec![usage]);
+        }
         if let Some(live) = inner.live.get(&id) {
             let offers = live.offers.iter().flat_map(serde_json::to_value);
             let _ = events.send(offers.collect());
@@ -1067,9 +1071,13 @@ impl Inner {
         Ok(())
     }
 
-    /// Keeps what a task's session offers and shows it. Nothing is saved:
-    /// it is only true while the agent runs.
+    /// Keeps what a task's session offers and shows it. Nothing is saved but
+    /// the usage: the rest is only true while the agent runs.
     fn offer(&mut self, id: i64, event: Event) {
+        if matches!(event, Event::Usage { .. }) {
+            // Losing it only leaves an older number on the screen.
+            let _ = self.store.set_usage(id, &event);
+        }
         if let (Some((open, events)), Ok(shown)) = (&self.open, serde_json::to_value(&event))
             && *open == id
         {
@@ -1181,6 +1189,7 @@ impl Inner {
             Event::Commands { .. }
             | Event::Modes { .. }
             | Event::Settings { .. }
+            | Event::Usage { .. }
             | Event::Accepts { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
             Event::Permission { id, tool, options } => {

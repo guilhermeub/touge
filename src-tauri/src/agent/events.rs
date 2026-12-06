@@ -80,6 +80,17 @@ pub enum Event {
     Accepts {
         images: bool,
     },
+    /// How much of the agent's context the conversation takes, and what the
+    /// session has cost so far. Replaces the previous one. Not an event of
+    /// the conversation: Touge keeps only the last one of each task.
+    Usage {
+        /// Tokens in the context now.
+        used: u64,
+        /// Tokens that the context holds.
+        size: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cost: Option<Cost>,
+    },
     /// A new tool call, or changes to a known one.
     Tool {
         tool: Tool,
@@ -144,6 +155,7 @@ impl Event {
                 | Event::Modes { .. }
                 | Event::Settings { .. }
                 | Event::Accepts { .. }
+                | Event::Usage { .. }
         )
     }
 }
@@ -179,6 +191,14 @@ pub struct Mode {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+/// What a session has cost, in the unit that the agent counts in: a
+/// currency's code, such as "USD", or something else, such as "credits".
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Cost {
+    pub amount: f64,
+    pub currency: String,
 }
 
 /// Something of the agent that the user chooses from a list, such as its

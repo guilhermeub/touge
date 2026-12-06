@@ -17,7 +17,7 @@ use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::{Event, Mode, Setting, SettingValue};
+use super::events::{Cost, Event, Mode, Setting, SettingValue};
 use crate::error;
 use crate::images::Picture;
 use crate::review::{Comment, Hunk};
@@ -608,6 +608,14 @@ fn translate(update: SessionUpdate) -> Option<Event> {
         SessionUpdate::ToolCallUpdate(update) => Some(Event::Tool {
             tool: update.into(),
         }),
+        SessionUpdate::UsageUpdate(usage) => Some(Event::Usage {
+            used: usage.used,
+            size: usage.size,
+            cost: usage.cost.map(|cost| Cost {
+                amount: cost.amount,
+                currency: cost.currency,
+            }),
+        }),
         SessionUpdate::Plan(plan) => Some(Event::Plan {
             steps: plan.entries.into_iter().map(Into::into).collect(),
         }),
@@ -618,13 +626,15 @@ fn translate(update: SessionUpdate) -> Option<Event> {
 #[cfg(test)]
 mod tests {
     use agent_client_protocol::v1::schema::{
+        self, AvailableCommandInput, PermissionOption, UsageUpdate,
+    };
+    use agent_client_protocol::v1::schema::{
         AgentCapabilities, AvailableCommand, AvailableCommandsUpdate, ContentChunk,
         InitializeResponse, NewSessionResponse, PermissionOptionKind, PromptResponse,
         ResumeSessionResponse, SessionCapabilities, SessionConfigSelectGroup, SessionMode,
         SessionResumeCapabilities, SetSessionConfigOptionResponse, SetSessionModeResponse,
         StopReason, ToolCallUpdateFields, UnstructuredCommandInput,
     };
-    use agent_client_protocol::v1::schema::{AvailableCommandInput, PermissionOption};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
     use super::*;
@@ -938,6 +948,26 @@ mod tests {
         assert_eq!(commands[0].name, "web");
         assert_eq!(commands[0].hint.as_deref(), Some("what"));
         assert_eq!(commands[1].hint, None);
+    }
+
+    #[test]
+    fn tells_how_full_the_context_is_and_what_the_session_cost() {
+        let update = UsageUpdate::new(53_000, 200_000).cost(schema::Cost::new(0.045, "USD"));
+        let cost = Some(Cost {
+            amount: 0.045,
+            currency: "USD".into(),
+        });
+        let (used, size) = (53_000, 200_000);
+        assert_eq!(
+            translate(SessionUpdate::UsageUpdate(update)),
+            Some(Event::Usage { used, size, cost })
+        );
+        let update = UsageUpdate::new(1, 2);
+        let (used, size, cost) = (1, 2, None);
+        assert_eq!(
+            translate(SessionUpdate::UsageUpdate(update)),
+            Some(Event::Usage { used, size, cost })
+        );
     }
 
     #[tokio::test]
