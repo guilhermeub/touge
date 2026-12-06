@@ -4,6 +4,10 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 
 ## Unreleased
 
+### Added
+
+- A file has an icon before its name in the file tree, in the files that a task changed, in the search and above the open file: a drawing for a kind of file, or letters such as `TS` and `C#` for a language.
+
 ### Changed
 
 - A release's text is now its version's part of this file, so the update notice in the About dialog says what changed. Before, every release had the same sentence.
