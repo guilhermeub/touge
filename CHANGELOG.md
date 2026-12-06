@@ -2,6 +2,12 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
+## Unreleased
+
+### Changed
+
+- A release's text is now its version's part of this file, so the update notice in the About dialog says what changed. Before, every release had the same sentence.
+
 ## 0.4.0 (2026-12-04)
 
 Knowing that there is a newer version.
