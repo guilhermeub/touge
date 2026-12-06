@@ -1,9 +1,21 @@
-import { type KeyboardEvent, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
+import {
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+  type SubmitEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { Ask, Mode, SlashCommand } from "../backend";
 import { complete, matchCommands, matchFiles, mentioned, tokenAt } from "../completion";
 import ErrorMessage from "./ErrorMessage";
+import { refusal, toPicture } from "../pictures";
 import FileIcon from "./FileIcon";
+import IconButton from "./IconButton";
 
 interface Props {
   label: string;
@@ -21,7 +33,12 @@ interface Props {
   mode?: string;
   /** Asks the running agent to work in another mode. */
   onMode?: (mode: string) => void;
+  /** Whether the agent takes images. Absent when it has not said: then they are tried. */
+  images?: boolean;
 }
+
+/** An image that waits to go with the message, and the address that shows it. */
+type Attached = { file: File; url: string };
 
 /** A line of the list under the field: the word that it writes, and the command or the file that it is. */
 type Option = { word: string; command?: SlashCommand; file?: string };
@@ -30,7 +47,14 @@ const NONE: never[] = [];
 
 /** A message field. Keeps the text if sending it fails. */
 export default function Composer(props: Props) {
-  const { label, action, onSend, onStop, commands = NONE, files = NONE, modes = NONE, mode, onMode } = props;
+  const { label, action, onSend, onStop, commands = NONE, files = NONE, modes = NONE, mode, onMode, images } = props;
+  const [attached, setAttached] = useState<Attached[]>([]);
+  /** Why images were not attached: the code of an error. */
+  const [refused, setRefused] = useState<string>();
+  // The addresses hold the images in memory until they are let go.
+  const held = useRef(attached);
+  held.current = attached;
+  useEffect(() => () => held.current.forEach(({ url }) => URL.revokeObjectURL(url)), []);
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -72,14 +96,51 @@ export default function Composer(props: Props) {
     setError(undefined);
     try {
       const text = draft.trim();
-      await onSend({ text, files: mentioned(text, files), mode: live || inMode === "" ? undefined : inMode });
+      await onSend({
+        text,
+        files: mentioned(text, files),
+        images: await Promise.all(attached.map(({ file }) => toPicture(file))),
+        mode: live || inMode === "" ? undefined : inMode,
+      });
       setDraft("");
+      attached.forEach(({ url }) => URL.revokeObjectURL(url));
+      setAttached([]);
       // The agent is in it from now on, and says so itself.
       setPicked("");
     } catch (e) {
       setError(e);
     }
     setSending(false);
+  }
+
+  /** Attaches image files to the message, or says why not. */
+  function attach(added: File[]) {
+    const why = images === false ? "imagesNotTaken" : refusal(added, attached.length);
+    setRefused(why ?? undefined);
+    if (why) return;
+    setAttached([...attached, ...added.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+  }
+
+  function detach(gone: Attached) {
+    URL.revokeObjectURL(gone.url);
+    setAttached(attached.filter((one) => one !== gone));
+    setRefused(undefined);
+  }
+
+  function onPaste(event: ClipboardEvent) {
+    const pasted = [...event.clipboardData.files].filter(({ type }) => type.startsWith("image/"));
+    // Anything else is pasted as text, as always.
+    if (pasted.length === 0) return;
+    event.preventDefault();
+    attach(pasted);
+  }
+
+  const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes("Files");
+
+  function onDrop(event: DragEvent) {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    attach([...event.dataTransfer.files]);
   }
 
   function onSubmit(event: SubmitEvent) {
@@ -126,8 +187,18 @@ export default function Composer(props: Props) {
   }
 
   return (
-    <form className="composer" onSubmit={onSubmit}>
+    <form
+      className="composer"
+      onSubmit={onSubmit}
+      onDragOver={(event) => carriesFiles(event) && event.preventDefault()}
+      onDrop={onDrop}
+    >
       {error !== undefined && <ErrorMessage error={error} />}
+      {refused !== undefined && (
+        <p className="refused" role="status">
+          {refused === "imagesNotTaken" ? t("chat.imagesNotTaken") : t(`errors.${refused as "imageType"}`)}
+        </p>
+      )}
       {options.length > 0 && (
         <ul className="suggestions" id={list} role="listbox" aria-label={t(`chat.${token?.kind === "file" ? "files" : "commands"}`)}>
           {options.map(({ word, command, file }, i) => (
@@ -164,6 +235,7 @@ export default function Composer(props: Props) {
         onChange={(event) => write(event.target.value, event.target.selectionStart)}
         onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
       />
       <div className="side">
         {modes.length > 0 && (
@@ -191,6 +263,18 @@ export default function Composer(props: Props) {
           </button>
         )}
       </div>
+      {attached.length > 0 && (
+        <ul className="attached" aria-label={t("chat.images")}>
+          {attached.map((one, i) => (
+            <li key={one.url}>
+              <img src={one.url} alt={t("chat.image", { number: i + 1 })} />
+              <IconButton label={t("chat.removeImage")} onClick={() => detach(one)}>
+                <X size={12} />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }
