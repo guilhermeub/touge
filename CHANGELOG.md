@@ -14,6 +14,10 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 - Lists under the message field have the agent's model, the model's parameters, how much the agent thinks and how fast it answers, when the agent offers them. They show what the agent uses and change it, and a new task can choose them before its first message.
 - The status bar shows how much of the agent's context the open task takes, and what its session has cost when the agent says so. The count changes color when the context is nearly full.
 
+### Changed
+
+- The list of agents is a list of rows, with a sign for the ones that need the user. The ways to log in keep the agent's own names, under a label in the language of the interface.
+
 ## 0.5.0 (2026-12-05)
 
 Files told apart at a glance, and releases that say what changed.

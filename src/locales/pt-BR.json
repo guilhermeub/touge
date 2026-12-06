@@ -107,7 +107,7 @@
     "needsLogin": "Precisa de login",
     "failed": "Não funciona",
     "check": "Verificar de novo",
-    "logIn": "Entrar: {{method}}",
+    "logInWith": "Entrar com",
     "inTerminal": "{{method}}: rode isto em um terminal e depois verifique de novo.",
     "copy": "Copiar",
     "close": "Fechar",

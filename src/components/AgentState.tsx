@@ -1,6 +1,8 @@
+import { Copy } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type Answer, check } from "../agents";
 import ErrorMessage from "./ErrorMessage";
+import IconButton from "./IconButton";
 
 /** One word for whether an agent is ready to work. */
 export function AgentWord({ answer }: { answer: Answer }) {
@@ -19,24 +21,33 @@ export function AgentLogin({ id, answer }: { id: string; answer: Answer }) {
   if ("error" in answer) return <ErrorMessage error={answer.error} />;
   const { connected, methods, problem } = answer.status;
   if (connected) return null;
+  const commands = methods.filter((method) => method.command);
+  const direct = methods.filter((method) => !method.command);
   return (
     <>
       {problem && <ErrorMessage error={problem} />}
-      {methods.map((method) =>
-        method.command ? (
-          <div key={method.id} className="login">
-            <span>{t("agents.inTerminal", { method: method.name })}</span>
-            <code>{method.command}</code>
-            <button type="button" onClick={() => navigator.clipboard.writeText(method.command!)}>
-              {t("agents.copy")}
+      {direct.length > 0 && (
+        <div className="methods">
+          {/* The names are the agent's own, so they are not part of the sentence. */}
+          <span>{t("agents.logInWith")}</span>
+          {direct.map((method) => (
+            <button key={method.id} type="button" title={method.description ?? undefined} onClick={() => check(id, method.id)}>
+              {method.name}
             </button>
-          </div>
-        ) : (
-          <button key={method.id} type="button" title={method.description ?? undefined} onClick={() => check(id, method.id)}>
-            {t("agents.logIn", { method: method.name })}
-          </button>
-        ),
+          ))}
+        </div>
       )}
+      {commands.map((method) => (
+        <div key={method.id} className="login">
+          <span>{t("agents.inTerminal", { method: method.name })}</span>
+          <div className="command">
+            <code>{method.command}</code>
+            <IconButton label={t("agents.copy")} onClick={() => navigator.clipboard.writeText(method.command!)}>
+              <Copy aria-hidden="true" size={13} />
+            </IconButton>
+          </div>
+        </div>
+      ))}
     </>
   );
 }
