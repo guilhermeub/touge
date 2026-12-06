@@ -13,6 +13,8 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-22.04
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -20,6 +22,19 @@ jobs:
           node-version: 22
       - name: the tag matches the version
         run: node scripts/check-version.mjs "${{ github.ref_name }}"
+      # The release's text is what the changelog says about this version. A tag
+      # whose version is not in the changelog fails here, before anything is built.
+      - name: the changelog has this version
+        id: notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="$(node scripts/release-notes.mjs "$TAG")"
+          {
+            echo 'notes<<END_OF_TOUGE_RELEASE_NOTES'
+            echo "$notes"
+            echo 'END_OF_TOUGE_RELEASE_NOTES'
+          } >> "$GITHUB_OUTPUT"
 
   build:
     needs: version
@@ -71,7 +86,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: 'Touge __VERSION__'
-          releaseBody: 'See CHANGELOG.md for what changed, and the README for how to install.'
+          releaseBody: ${{ needs.version.outputs.notes }}
           releaseDraft: true
           prerelease: true
           args: ${{ matrix.args }}
