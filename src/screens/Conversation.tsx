@@ -34,7 +34,7 @@ export default function Conversation({ task, items, onView }: Props) {
 
   function send(text: string) {
     pinned.current = true;
-    return promptTask(id, text);
+    return promptTask(id, { text });
   }
 
   function retry() {

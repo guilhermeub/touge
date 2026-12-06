@@ -50,7 +50,7 @@ export default function Review({ task, items, review, onView, onOpenFile }: Prop
     });
     setSending(true);
     try {
-      await promptTask(id, [t("review.request"), ...instructions].join("\n\n"));
+      await promptTask(id, { text: [t("review.request"), ...instructions].join("\n\n") });
       await review.markSent(toSend);
       onView("conversation");
     } catch (e) {

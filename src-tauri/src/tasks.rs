@@ -17,6 +17,7 @@ use crate::branches::{self, Branch};
 use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
+use crate::files;
 use crate::repo::Repo;
 use crate::review::{self, Change, Comment, Range, Review, Stretch, Undo};
 use crate::ship::{self, Approval};
@@ -107,9 +108,33 @@ struct Inner {
     notices: Option<Box<dyn Fn(Notice) + Send>>,
 }
 
+/// What the user asks a task's agent.
+#[derive(Debug, Default)]
+pub struct Ask {
+    pub text: String,
+    /// The files that the message points the agent to, relative to the task's
+    /// folder. The ones that are not there are left out.
+    pub files: Vec<String>,
+    /// The mode to work in from this message on. `None` keeps the agent's.
+    pub mode: Option<String>,
+}
+
+impl From<String> for Ask {
+    fn from(text: String) -> Self {
+        Self {
+            text,
+            ..Default::default()
+        }
+    }
+}
+
 /// A task with a running agent.
 struct Live {
     agent: Agent,
+    /// The commands and the modes that the session offers, as the agent last
+    /// said them. Shown to whoever opens the task while the agent runs.
+    commands: Option<Event>,
+    modes: Option<Event>,
     /// Permission requests without an answer.
     waiting: Vec<Request>,
     snapshots: Sender<Snapshot>,
@@ -211,6 +236,12 @@ impl Tasks {
     /// The agent that the user picked for the task.
     pub fn kind(&self, id: i64) -> Result<Option<String>> {
         Ok(self.lock().store.task(id)?.kind)
+    }
+
+    /// The folder of the open repository.
+    pub fn repository(&self) -> Result<PathBuf> {
+        let repo = self.lock().repo.clone().ok_or(Error::NotARepository)?;
+        Ok(repo.path)
     }
 
     /// The folder with the task's files.
@@ -332,6 +363,10 @@ impl Tasks {
     pub fn open(&self, id: i64, events: Channel<Vec<Value>>) -> Result<()> {
         let mut inner = self.lock();
         let _ = events.send(inner.store.events(id)?);
+        if let Some(live) = inner.live.get(&id) {
+            let offers = [&live.commands, &live.modes].into_iter().flatten();
+            let _ = events.send(offers.flat_map(serde_json::to_value).collect());
+        }
         inner.open = Some((id, events));
         Ok(())
     }
@@ -340,12 +375,12 @@ impl Tasks {
     pub fn create(
         &self,
         root: &Path,
-        prompt: String,
+        prompt: Ask,
         kind: Option<&str>,
         config: AgentConfig,
     ) -> Result<i64> {
         let repo = self.lock().repo.clone().ok_or(Error::NotARepository)?;
-        let title = prompt.trim().lines().next().unwrap_or_default();
+        let title = prompt.text.trim().lines().next().unwrap_or_default();
         let (path, branch) = worktree::create(&repo, root, title)?;
         let id = self
             .lock()
@@ -385,20 +420,32 @@ impl Tasks {
     }
 
     /// Sends a message to the task's agent, which is started if needed.
-    pub fn prompt(&self, id: i64, text: String, mut config: AgentConfig) -> Result<()> {
+    pub fn prompt(&self, id: i64, ask: impl Into<Ask>, mut config: AgentConfig) -> Result<()> {
+        let Ask { text, files, mode } = ask.into();
         let mut inner = self.lock();
         if inner.preparing.contains(&id) {
             return Err(Error::Outdated);
         }
-        let prompt = Event::Prompt { text: text.clone() };
+        let task = inner.store.task(id)?;
+        let worktree = Path::new(&task.worktree);
+        let files: Vec<String> = files
+            .into_iter()
+            .filter(|file| files::is_file(worktree, file))
+            .collect();
+        let prompt = Event::Prompt {
+            text: text.clone(),
+            files: files.clone(),
+        };
         if !inner.live.contains_key(&id) {
-            let task = inner.store.task(id)?;
             config
                 .env
                 .extend(inner.store.commands(task.repo.as_ref())?.env);
             let snapshots = self.take_snapshots(&task);
             let tasks = self.clone();
-            let emit = Arc::new(move |event| {
+            let emit = Arc::new(move |event: Event| {
+                if event.is_state() {
+                    return tasks.lock().offer(id, event);
+                }
                 let ended = matches!(event, Event::TurnEnded { .. });
                 let finished = matches!(
                     event,
@@ -433,6 +480,8 @@ impl Tasks {
                 Ok(agent) => {
                     let live = Live {
                         agent,
+                        commands: None,
+                        modes: None,
                         waiting: Vec::new(),
                         snapshots,
                         summarizing: false,
@@ -454,7 +503,10 @@ impl Tasks {
             true => text,
             false => format!("{}\n\n{text}", undone_note(&undone)),
         };
-        inner.live[&id].agent.send(Command::Prompt { text });
+        let files = files.iter().map(|file| worktree.join(file)).collect();
+        inner.live[&id]
+            .agent
+            .send(Command::Prompt { text, files, mode });
         inner.store.tell_undos(id)
     }
 
@@ -891,6 +943,14 @@ impl Tasks {
         Ok(())
     }
 
+    /// Asks the task's agent to work in another of its modes. Does nothing
+    /// when the agent is not running: a mode lasts as long as its session.
+    pub fn set_mode(&self, id: i64, mode: String) {
+        if let Some(live) = self.lock().live.get(&id) {
+            live.agent.send(Command::Mode { id: mode });
+        }
+    }
+
     /// Deletes a task with its worktree and branch.
     pub async fn delete(&self, id: i64) -> Result<()> {
         let live = self.lock().live.remove(&id);
@@ -969,6 +1029,22 @@ impl Inner {
         Ok(())
     }
 
+    /// Keeps what a task's session offers and shows it. Nothing is saved:
+    /// it is only true while the agent runs.
+    fn offer(&mut self, id: i64, event: Event) {
+        if let (Some((open, events)), Ok(shown)) = (&self.open, serde_json::to_value(&event))
+            && *open == id
+        {
+            let _ = events.send(vec![shown]);
+        }
+        if let Some(live) = self.live.get_mut(&id) {
+            match event {
+                Event::Commands { .. } => live.commands = Some(event),
+                _ => live.modes = Some(event),
+            }
+        }
+    }
+
     /// Saves what happened in a task and shows it.
     fn record(&mut self, id: i64, event: Event) -> Result<()> {
         let saved = self.store.add_event(id, &event)?;
@@ -994,7 +1070,7 @@ impl Inner {
                 }
                 // Catches what the user or a late process changed, and marks
                 // where the turn starts and ends.
-                Event::Prompt { text } => {
+                Event::Prompt { text, .. } => {
                     let _ = live.snapshots.send(Snapshot {
                         turn: Some(Edge::Start(text.clone())),
                         ..Default::default()
@@ -1062,7 +1138,9 @@ impl Inner {
                 task.status = Status::Running;
                 task.activity = None;
             }
-            Event::Text { .. } | Event::Plan { .. } => {}
+            Event::Text { .. } | Event::Thought { .. } | Event::Plan { .. } => {}
+            // Never get here: they are not part of the conversation.
+            Event::Commands { .. } | Event::Modes { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
             Event::Permission { id, tool, options } => {
                 task.status = Status::Approval;

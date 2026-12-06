@@ -65,6 +65,10 @@ function add(items: Item[], event: TaskEvent): Item[] {
       }
       return [...items, { kind: "agent", messageId, text }];
     }
+    case "thought":
+    case "commands":
+    case "modes":
+      return items;
     case "tool":
       return mergeTool(items, event.tool);
     case "plan":

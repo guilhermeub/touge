@@ -96,7 +96,10 @@ mod tests {
             Event::Cancelled,
             Event::Interrupted,
             Event::Answered { id: "p".into() },
-            Event::Prompt { text: "go".into() },
+            Event::Prompt {
+                text: "go".into(),
+                files: Vec::new(),
+            },
         ] {
             assert_eq!(kind(Status::Running, &own), None, "{own:?}");
         }

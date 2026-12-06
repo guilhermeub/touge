@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use agent_client_protocol::v1::schema::{
-    PermissionOption, PermissionOptionKind, PlanEntry, PlanEntryStatus, StopReason,
-    ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolKind,
+    AvailableCommand, AvailableCommandInput, PermissionOption, PermissionOptionKind, PlanEntry,
+    PlanEntryStatus, StopReason, ToolCallContent, ToolCallStatus, ToolCallUpdate, ToolKind,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -39,11 +39,31 @@ pub enum Event {
     /// The user's message.
     Prompt {
         text: String,
+        /// The files that the message points the agent to, relative to the
+        /// task's folder. Absent in tasks from before Touge had them.
+        #[serde(skip_serializing_if = "Vec::is_empty")]
+        files: Vec<String>,
     },
     /// A piece of the agent's reply.
     Text {
         message_id: Option<String>,
         text: String,
+    },
+    /// A piece of what the agent thinks before it answers or acts.
+    Thought {
+        message_id: Option<String>,
+        text: String,
+    },
+    /// The commands that the agent takes at the start of a message. Replaces
+    /// the previous ones. Says what the session offers now, so it is not stored.
+    Commands {
+        commands: Vec<SlashCommand>,
+    },
+    /// The ways of working that the agent offers, and the one it is in. Empty
+    /// when it offers none. Not stored, like the commands.
+    Modes {
+        modes: Vec<Mode>,
+        current: String,
     },
     /// A new tool call, or changes to a known one.
     Tool {
@@ -97,6 +117,47 @@ pub enum Event {
     Stopped {
         error: Error,
     },
+}
+
+impl Event {
+    /// Whether the event says what the running session offers, and not what
+    /// happened in the conversation.
+    pub fn is_state(&self) -> bool {
+        matches!(self, Event::Commands { .. } | Event::Modes { .. })
+    }
+}
+
+/// A command of the agent's own, written as `/name` at the start of a message.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SlashCommand {
+    pub name: String,
+    pub description: String,
+    /// What to write after the name, if the command takes anything.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+}
+
+impl From<AvailableCommand> for SlashCommand {
+    fn from(command: AvailableCommand) -> Self {
+        let hint = match command.input {
+            Some(AvailableCommandInput::Unstructured(input)) => Some(input.hint),
+            _ => None,
+        };
+        Self {
+            name: command.name,
+            description: command.description,
+            hint,
+        }
+    }
+}
+
+/// A way of working that the agent offers, such as planning before it edits.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Mode {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

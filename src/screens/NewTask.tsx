@@ -48,7 +48,7 @@ export default function NewTask({ onCreated }: { onCreated: (id: number) => void
       <Composer
         label={t("tasks.describe")}
         action={t("tasks.start")}
-        onSend={(prompt) => createTask(prompt, agent?.id).then(onCreated)}
+        onSend={(prompt) => createTask({ text: prompt }, agent?.id).then(onCreated)}
       />
     </main>
   );
