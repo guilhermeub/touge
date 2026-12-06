@@ -2,7 +2,9 @@
 
 What changed in each version of Touge. Versions follow [semantic versioning](https://semver.org); before 1.0, any version may change how things work.
 
-## Unreleased
+## 0.5.0 (2026-12-05)
+
+Files told apart at a glance, and releases that say what changed.
 
 ### Added
 
