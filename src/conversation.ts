@@ -1,4 +1,4 @@
-import type { Choice, CompactionStatus, PlanStep, Summary, TaskEvent, Tool } from "./backend";
+import type { Choice, CompactionStatus, PlanStep, Severity, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
   | { kind: "user"; text: string; files?: string[]; images?: string[] }
@@ -10,6 +10,8 @@ export type Item =
   | { kind: "agent"; text: string; messageId: string | null }
   | { kind: "thought"; text: string; messageId: string | null }
   | CompactionItem
+  /** Something the agent told the user here, outside what it says. The agent does not keep it. */
+  | { kind: "notice"; severity: Severity; title: string; description?: string }
   | Evidence
   | ToolItem;
 
@@ -100,6 +102,8 @@ function add(items: Item[], event: TaskEvent): Item[] {
         error: error ?? old.error,
       }));
     }
+    case "notice":
+      return [...items, { kind: "notice", severity: event.severity, title: event.title, description: event.description }];
     case "compactionSummary":
       return mergeCompaction(items, event.id, (old) => ({ ...old, summary: old.summary + event.text }));
     // What the session offers is not part of the conversation.

@@ -196,6 +196,12 @@
     "cost": "Quanto a sessão desta tarefa custou, na conta do agente"
   },
   "chat": {
+    "notice": {
+      "info": "O agente diz",
+      "warning": "O agente avisa",
+      "error": "O agente relata um problema",
+      "unknown": "O agente diz"
+    },
     "compaction": {
       "inProgress": "O agente está resumindo a conversa até aqui…",
       "completed": "O agente resumiu a conversa até aqui. Ele não tem mais os detalhes do que está acima.",

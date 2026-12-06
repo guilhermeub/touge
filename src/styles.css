@@ -1640,6 +1640,38 @@ label.line:hover {
   color: var(--text);
 }
 
+/* A notice from the agent: a sign and its words. Only one that warns or fails has a color, and only on the sign. */
+.item.told {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--secondary);
+}
+
+.item.told svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.item.told[data-severity="warning"] svg {
+  color: var(--attention);
+}
+
+.item.told[data-severity="error"] svg {
+  color: var(--removed);
+}
+
+.item.told b {
+  font-weight: 600;
+}
+
+.item.told p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
 .item.thought,
 .item.compaction {
   color: var(--muted);

@@ -77,6 +77,7 @@ Touge starts from that problem.
 - [x] **M29: Models.** The agent's model, its parameters and how much it thinks, as lists under the message, changed while it runs or chosen before a task starts.
 - [x] **M30: Usage.** How much of the agent's context a task takes and what its session has cost, in the status bar, with a warning when the context is nearly full.
 - [x] **M31: Compaction.** Where the agent made the conversation shorter in its own context, in the conversation and in the timeline, with the summary that it kept.
+- [x] **M32: Notices.** What the agent tells the user outside its messages, such as a limit that is near, in the conversation where it came.
 
 ## Installing
 

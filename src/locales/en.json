@@ -196,6 +196,12 @@
     "cost": "What this task's session has cost, as the agent counts it"
   },
   "chat": {
+    "notice": {
+      "info": "The agent says",
+      "warning": "The agent warns",
+      "error": "The agent reports a problem",
+      "unknown": "The agent says"
+    },
     "compaction": {
       "inProgress": "The agent is making the conversation so far shorter…",
       "completed": "The agent made the conversation up to here shorter. It no longer has the details of what is above.",

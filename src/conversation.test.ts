@@ -45,3 +45,10 @@ test("finds the turns in which the agent made its context shorter, from the last
   assert.deepEqual([...compactedTurns(items)].sort(), [0, 2]);
   assert.equal(compactedTurns([]).size, 0);
 });
+
+test("a notice stays where the agent sent it, and two that say the same are two", () => {
+  const notice: TaskEvent = { type: "notice", severity: "warning", title: "Usage limit is near" };
+  const items = addEvents([], [{ type: "text", messageId: "m1", text: "Working." }, notice, notice, { type: "interrupted" }]);
+  const kept = { kind: "notice", severity: "warning", title: "Usage limit is near", description: undefined };
+  assert.deepEqual(items.slice(1, 3), [kept, kept]);
+});
