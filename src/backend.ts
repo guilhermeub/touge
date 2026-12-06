@@ -100,6 +100,9 @@ export interface Setting {
   values: SettingValue[];
 }
 
+/** How far the agent is in making the conversation shorter in its own context. */
+export type CompactionStatus = "inProgress" | "completed" | "failed" | "cancelled" | "unknown";
+
 /** What a session has cost, in the unit that the agent counts in: a currency's code, or something else such as "credits". */
 export interface Cost {
   amount: number;
@@ -134,6 +137,9 @@ export type TaskEvent =
   | { type: "prompt"; text: string; files?: string[]; images?: string[] }
   | { type: "text"; messageId: string | null; text: string }
   | { type: "thought"; messageId: string | null; text: string }
+  /** A new compaction, or changes to the known one with this id. A summary replaces the pieces before it. */
+  | { type: "compaction"; id: string; status: CompactionStatus; summary?: string; error?: string }
+  | { type: "compactionSummary"; id: string; text: string }
   | { type: "commands"; commands: SlashCommand[] }
   | { type: "modes"; modes: Mode[]; current: string }
   | { type: "settings"; settings: Setting[] }

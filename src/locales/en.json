@@ -196,6 +196,13 @@
     "cost": "What this task's session has cost, as the agent counts it"
   },
   "chat": {
+    "compaction": {
+      "inProgress": "The agent is making the conversation so far shorter…",
+      "completed": "The agent made the conversation up to here shorter. It no longer has the details of what is above.",
+      "failed": "The agent tried to make the conversation shorter and could not.",
+      "cancelled": "The agent stopped making the conversation shorter.",
+      "unknown": "The agent says something about making the conversation shorter that this version of Touge does not know."
+    },
     "message": "Message to the agent",
     "commands": "The agent's commands",
     "files": "Files to point the agent to",

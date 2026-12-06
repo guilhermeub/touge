@@ -84,6 +84,17 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
             {item.text}
           </details>
         );
+      case "compaction": {
+        const said = t(`chat.compaction.${item.status}`);
+        const about = [item.error, item.summary].filter(Boolean).join("\n\n");
+        if (about === "") return said;
+        return (
+          <details>
+            <summary>{said}</summary>
+            {about}
+          </details>
+        );
+      }
       case "user":
         return (
           <>
