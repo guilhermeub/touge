@@ -194,6 +194,7 @@
     "commands": "Comandos do agente",
     "files": "Arquivos para indicar ao agente",
     "pointsTo": "Indica ao agente",
+    "thought": "Raciocínio do agente",
     "mode": "Como o agente trabalha",
     "agentsMode": "Modo do próprio agente",
     "send": "Enviar",

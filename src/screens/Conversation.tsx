@@ -72,6 +72,13 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
             )}
           </>
         );
+      case "thought":
+        return (
+          <details>
+            <summary>{t("chat.thought")}</summary>
+            {item.text}
+          </details>
+        );
       case "user":
         return (
           <>

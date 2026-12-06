@@ -194,6 +194,7 @@
     "commands": "The agent's commands",
     "files": "Files to point the agent to",
     "pointsTo": "Points the agent to",
+    "thought": "The agent's thoughts",
     "mode": "How the agent works",
     "agentsMode": "Agent's own mode",
     "send": "Send",

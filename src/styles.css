@@ -1640,6 +1640,18 @@ label.line:hover {
   color: var(--text);
 }
 
+.item.thought {
+  color: var(--muted);
+}
+
+.item.thought summary {
+  cursor: pointer;
+}
+
+.item.thought details[open] summary {
+  margin-bottom: 4px;
+}
+
 .item.note,
 .item.merged,
 .item.pullRequest {
