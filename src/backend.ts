@@ -100,6 +100,12 @@ export interface Setting {
   values: SettingValue[];
 }
 
+/** What a session has cost, in the unit that the agent counts in: a currency's code, or something else such as "credits". */
+export interface Cost {
+  amount: number;
+  currency: string;
+}
+
 /** An image as it travels between the screen and Touge: its kind and its bytes in base64. */
 export interface Picture {
   mime: string;
@@ -132,6 +138,8 @@ export type TaskEvent =
   | { type: "modes"; modes: Mode[]; current: string }
   | { type: "settings"; settings: Setting[] }
   | { type: "accepts"; images: boolean }
+  /** Kept apart from the conversation: only the last one of a task, which also comes when no agent runs. */
+  | { type: "usage"; used: number; size: number; cost?: Cost }
   | { type: "tool"; tool: Tool }
   | { type: "plan"; steps: PlanStep[] }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }

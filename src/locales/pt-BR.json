@@ -189,6 +189,12 @@
     "testsFailed": "{{task}}: os testes falharam",
     "open": "Clique para abrir a tarefa."
   },
+  "usage": {
+    "of": "{{used}} / {{size}}",
+    "context": "Tokens no contexto do agente, dos que ele comporta",
+    "nearlyFull": "O contexto do agente está quase cheio",
+    "cost": "Quanto a sessão desta tarefa custou, na conta do agente"
+  },
   "chat": {
     "message": "Mensagem para o agente",
     "commands": "Comandos do agente",
