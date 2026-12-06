@@ -15,8 +15,9 @@ test("keeps the last commands and modes that the agent said", () => {
     { type: "modes", modes, current: "ask" },
     { type: "commands", commands },
     { type: "modes", modes, current: "plan" },
+    { type: "accepts", images: true },
   ];
-  assert.deepEqual(addOffers(NOTHING, events), { commands, modes, current: "plan", live: true });
+  assert.deepEqual(addOffers(NOTHING, events), { commands, modes, current: "plan", live: true, images: true });
 });
 
 test("an agent that stopped offers nothing", () => {

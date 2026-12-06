@@ -8,6 +8,8 @@ export interface Offers {
   current: string;
   /** Whether the agent runs and said its modes, so that one of them can be asked of it now. */
   live: boolean;
+  /** Whether a message may carry images. Absent until the agent says. */
+  images?: boolean;
 }
 
 export const NOTHING: Offers = { commands: [], modes: [], current: "", live: false };
@@ -18,6 +20,8 @@ function add(offers: Offers, event: TaskEvent): Offers {
       return { ...offers, commands: event.commands };
     case "modes":
       return { ...offers, modes: event.modes, current: event.current, live: event.modes.length > 0 };
+    case "accepts":
+      return { ...offers, images: event.images };
     // The agent is gone, and what it offered with it.
     case "stopped":
     case "interrupted":
@@ -30,18 +34,18 @@ function add(offers: Offers, event: TaskEvent): Offers {
 /** What the agent offers after `events`. */
 export const addOffers = (offers: Offers, events: TaskEvent[]) => events.reduce(add, offers);
 
-type Remembered = Pick<Offers, "commands" | "modes">;
+type Remembered = Pick<Offers, "commands" | "modes" | "images">;
 
 const key = (agent: string | null | undefined) => `touge.offers.${agent ?? "default"}`;
 
 /**
- * What an agent of this kind offered the last time that one ran. An agent says its commands and modes only
- * once its session starts, so this is what a new task, and a task whose agent is not running, can show.
+ * What an agent of this kind offered the last time that one ran. An agent says its commands, its modes and
+ * whether it takes images only once its session starts, so this is what a new task, and a task whose agent is not running, can show.
  */
 export function remembered(agent: string | null | undefined): Remembered {
   try {
     const saved = JSON.parse(localStorage.getItem(key(agent)) ?? "null") as Partial<Remembered> | null;
-    return { commands: saved?.commands ?? [], modes: saved?.modes ?? [] };
+    return { commands: saved?.commands ?? [], modes: saved?.modes ?? [], images: saved?.images };
   } catch {
     return { commands: [], modes: [] };
   }
@@ -53,6 +57,7 @@ export function remember(agent: string | null | undefined, offers: Offers) {
   const next: Remembered = {
     commands: offers.commands.length > 0 ? offers.commands : old.commands,
     modes: offers.live ? offers.modes : old.modes,
+    images: offers.images ?? old.images,
   };
   localStorage.setItem(key(agent), JSON.stringify(next));
 }
@@ -65,5 +70,7 @@ export function shown(agent: string | null | undefined, offers: Offers) {
     modes: offers.live ? offers.modes : old.modes,
     /** Set while the agent runs. */
     current: offers.live ? offers.current : undefined,
+    /** Whether a message may carry images. Absent when no agent of this kind has said yet. */
+    images: offers.images ?? old.images,
   };
 }

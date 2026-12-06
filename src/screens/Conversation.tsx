@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Ask, answerTask, cancelTask, promptTask, setTaskMode, type Task } from "../backend";
+import { type Ask, answerTask, cancelTask, promptTask, setTaskMode, type Task, taskImage } from "../backend";
 import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
 import FileIcon from "../components/FileIcon";
 import Setup from "../components/Setup";
 import TaskBar, { type View } from "../components/TaskBar";
+import TaskImages from "../components/TaskImages";
 import ToolCall from "../components/ToolCall";
 import type { Evidence, Item } from "../conversation";
 import { type Offers, shown } from "../offers";
@@ -27,7 +28,7 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
   const pinned = useRef(true);
   const { id, status } = task;
   const working = status === "running" || status === "approval";
-  const { commands, modes, current } = shown(task.kind, offers);
+  const { commands, modes, current, images: accepts } = shown(task.kind, offers);
 
   // Follow the reply, unless the user scrolled up to read.
   useEffect(() => {
@@ -44,9 +45,13 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
     return promptTask(id, ask);
   }
 
-  function retry() {
+  async function retry() {
     const last = items.findLast((item) => item.kind === "user");
-    if (last) send({ text: last.text, files: last.files });
+    if (!last) return;
+    // An agent that takes no images failed because of them.
+    const names = accepts === false ? [] : (last.images ?? []);
+    const images = await Promise.all(names.map((name) => taskImage(id, name)));
+    await send({ text: last.text, files: last.files, images });
   }
 
   function content(item: Exclude<Item, Evidence>, isLast: boolean) {
@@ -83,6 +88,7 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
         return (
           <>
             {item.text}
+            {item.images && item.images.length > 0 && <TaskImages task={id} names={item.images} />}
             {item.files && item.files.length > 0 && (
               <ul className="mentions" aria-label={t("chat.pointsTo")}>
                 {item.files.map((file) => (
@@ -126,6 +132,7 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
           modes={modes}
           mode={current}
           onMode={(mode) => setTaskMode(id, mode)}
+          images={accepts}
           onStop={working ? () => cancelTask(id) : undefined}
         />
       )}

@@ -18,6 +18,7 @@ use crate::commands::{self, Commands};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
 use crate::files;
+use crate::images::{self, Images, Picture};
 use crate::repo::Repo;
 use crate::review::{self, Change, Comment, Range, Review, Stretch, Undo};
 use crate::ship::{self, Approval};
@@ -93,6 +94,7 @@ pub struct Tasks(Arc<Mutex<Inner>>);
 
 struct Inner {
     store: Store,
+    images: Images,
     repo: Option<Repo>,
     live: HashMap<i64, Live>,
     /// Tasks whose setup command is running. Their agent has not started.
@@ -114,6 +116,8 @@ pub struct Ask {
     /// The files that the message points the agent to, relative to the task's
     /// folder. The ones that are not there are left out.
     pub files: Vec<String>,
+    /// The images that go with the message.
+    pub images: Vec<Picture>,
     /// The mode to work in from this message on. `None` keeps the agent's.
     pub mode: Option<String>,
 }
@@ -130,10 +134,10 @@ impl From<String> for Ask {
 /// A task with a running agent.
 struct Live {
     agent: Agent,
-    /// The commands and the modes that the session offers, as the agent last
-    /// said them. Shown to whoever opens the task while the agent runs.
-    commands: Option<Event>,
-    modes: Option<Event>,
+    /// What the session offers, as the agent last said it: its commands, its
+    /// modes and what a message may carry. One event of each kind, shown to
+    /// whoever opens the task while the agent runs.
+    offers: Vec<Event>,
     /// Permission requests without an answer.
     waiting: Vec<Request>,
     snapshots: Sender<Snapshot>,
@@ -163,10 +167,12 @@ enum Edge {
 }
 
 impl Tasks {
-    pub fn new(store: Store) -> Result<Self> {
+    /// `images` is the folder for the images that go with messages.
+    pub fn new(store: Store, images: PathBuf) -> Result<Self> {
         let interrupted = store.unfinished_tasks()?;
         let mut inner = Inner {
             store,
+            images: Images::new(images),
             repo: None,
             live: HashMap::new(),
             preparing: HashSet::new(),
@@ -235,6 +241,12 @@ impl Tasks {
     /// The agent that the user picked for the task.
     pub fn kind(&self, id: i64) -> Result<Option<String>> {
         Ok(self.lock().store.task(id)?.kind)
+    }
+
+    /// An image that went with a message of the task, by the name that the
+    /// conversation has for it.
+    pub fn image(&self, id: i64, name: &str) -> Result<Picture> {
+        self.lock().images.read(id, name)
     }
 
     /// The folder of the open repository.
@@ -363,8 +375,8 @@ impl Tasks {
         let mut inner = self.lock();
         let _ = events.send(inner.store.events(id)?);
         if let Some(live) = inner.live.get(&id) {
-            let offers = [&live.commands, &live.modes].into_iter().flatten();
-            let _ = events.send(offers.flat_map(serde_json::to_value).collect());
+            let offers = live.offers.iter().flat_map(serde_json::to_value);
+            let _ = events.send(offers.collect());
         }
         inner.open = Some((id, events));
         Ok(())
@@ -379,6 +391,8 @@ impl Tasks {
         config: AgentConfig,
     ) -> Result<i64> {
         let repo = self.lock().repo.clone().ok_or(Error::NotARepository)?;
+        // Before there is a task to clean up.
+        images::check(&prompt.images)?;
         let title = prompt.text.trim().lines().next().unwrap_or_default();
         let (path, branch) = worktree::create(&repo, root, title)?;
         let id = self
@@ -420,7 +434,13 @@ impl Tasks {
 
     /// Sends a message to the task's agent, which is started if needed.
     pub fn prompt(&self, id: i64, ask: impl Into<Ask>, mut config: AgentConfig) -> Result<()> {
-        let Ask { text, files, mode } = ask.into();
+        let Ask {
+            text,
+            files,
+            images,
+            mode,
+        } = ask.into();
+        images::check(&images)?;
         let mut inner = self.lock();
         if inner.preparing.contains(&id) {
             return Err(Error::Outdated);
@@ -431,9 +451,11 @@ impl Tasks {
             .into_iter()
             .filter(|file| files::is_file(worktree, file))
             .collect();
+        let kept = images.iter().map(|image| inner.images.save(id, image));
         let prompt = Event::Prompt {
             text: text.clone(),
             files: files.clone(),
+            images: kept.collect::<Result<_>>()?,
         };
         if !inner.live.contains_key(&id) {
             config
@@ -479,8 +501,7 @@ impl Tasks {
                 Ok(agent) => {
                     let live = Live {
                         agent,
-                        commands: None,
-                        modes: None,
+                        offers: Vec::new(),
                         waiting: Vec::new(),
                         snapshots,
                         summarizing: false,
@@ -503,9 +524,12 @@ impl Tasks {
             false => format!("{}\n\n{text}", undone_note(&undone)),
         };
         let files = files.iter().map(|file| worktree.join(file)).collect();
-        inner.live[&id]
-            .agent
-            .send(Command::Prompt { text, files, mode });
+        inner.live[&id].agent.send(Command::Prompt {
+            text,
+            files,
+            images,
+            mode,
+        });
         inner.store.tell_undos(id)
     }
 
@@ -962,6 +986,7 @@ impl Tasks {
         worktree::remove(task.repo.as_ref(), task.worktree.as_ref(), &task.branch)?;
         let inner = self.lock();
         inner.store.delete_task(id)?;
+        inner.images.delete(id);
         inner.show_list()
     }
 
@@ -1037,10 +1062,10 @@ impl Inner {
             let _ = events.send(vec![shown]);
         }
         if let Some(live) = self.live.get_mut(&id) {
-            match event {
-                Event::Commands { .. } => live.commands = Some(event),
-                _ => live.modes = Some(event),
-            }
+            let kind = std::mem::discriminant(&event);
+            live.offers
+                .retain(|old| std::mem::discriminant(old) != kind);
+            live.offers.push(event);
         }
     }
 
@@ -1139,7 +1164,7 @@ impl Inner {
             }
             Event::Text { .. } | Event::Thought { .. } | Event::Plan { .. } => {}
             // Never get here: they are not part of the conversation.
-            Event::Commands { .. } | Event::Modes { .. } => {}
+            Event::Commands { .. } | Event::Modes { .. } | Event::Accepts { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
             Event::Permission { id, tool, options } => {
                 task.status = Status::Approval;

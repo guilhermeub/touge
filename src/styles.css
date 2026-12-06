@@ -1733,6 +1733,77 @@ label.line:hover {
   text-overflow: ellipsis;
 }
 
+.composer .refused {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--attention);
+}
+
+.attached,
+.pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attached {
+  flex-basis: 100%;
+}
+
+.attached li {
+  position: relative;
+}
+
+.attached img,
+.pictures img {
+  display: block;
+  height: 56px;
+  max-width: 160px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  object-fit: cover;
+  background: var(--ground);
+}
+
+.attached .icon {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pictures {
+  margin-top: 6px;
+}
+
+.pictures button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.pictures button.large {
+  cursor: zoom-out;
+}
+
+.pictures .large img {
+  height: auto;
+  max-width: 100%;
+  max-height: 480px;
+  object-fit: contain;
+}
+
 .composer .side {
   display: flex;
   flex-direction: column;

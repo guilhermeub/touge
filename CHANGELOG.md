@@ -10,6 +10,7 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 - An at sign in a message lists the task's files. The files that a message names are sent to the agent with it, and shown under the message.
 - A list next to the message field has the modes that the agent offers, such as planning before it edits. It shows the mode that the agent is in, and changes it.
 - The conversation shows what the agent thinks before it answers, closed until it is clicked.
+- An image pasted into a message, or dropped on it, goes to the agent with the message: PNG, JPEG, GIF or WebP, at most 5 MB each and 8 in a message. The conversation shows the images under the message.
 
 ## 0.5.0 (2026-12-05)
 

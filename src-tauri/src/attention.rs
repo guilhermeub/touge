@@ -99,6 +99,7 @@ mod tests {
             Event::Prompt {
                 text: "go".into(),
                 files: Vec::new(),
+                images: Vec::new(),
             },
         ] {
             assert_eq!(kind(Status::Running, &own), None, "{own:?}");

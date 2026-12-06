@@ -5,10 +5,10 @@ use std::sync::{Arc, Mutex};
 
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
-    CancelNotification, ContentBlock, Implementation, InitializeRequest, NewSessionRequest,
-    PromptRequest, RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse,
-    ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId,
-    SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    CancelNotification, ContentBlock, ImageContent, Implementation, InitializeRequest,
+    NewSessionRequest, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
+    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
     SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
     SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
 };
@@ -18,6 +18,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::events::{Event, Mode};
 use crate::error;
+use crate::images::Picture;
 use crate::review::{Comment, Hunk};
 use crate::summary;
 
@@ -30,6 +31,8 @@ pub enum Command {
         text: String,
         /// The files that the message points the agent to.
         files: Vec<PathBuf>,
+        /// The images that go with the message.
+        images: Vec<Picture>,
         /// The mode to work in from this message on. `None` keeps the agent's.
         mode: Option<String>,
     },
@@ -172,15 +175,18 @@ fn file_uri(path: &Path) -> String {
     uri
 }
 
-/// A message for the agent: its text, then a link to each of `files`. Links,
-/// which every agent takes, and not the files' text.
-fn blocks(text: String, files: &[PathBuf]) -> Vec<ContentBlock> {
+/// A message for the agent: its text, its images, then a link to each of
+/// `files`. Links, which every agent takes, and not the files' text.
+fn blocks(text: String, images: Vec<Picture>, files: &[PathBuf]) -> Vec<ContentBlock> {
+    let images = images
+        .into_iter()
+        .map(|image| ContentBlock::Image(ImageContent::new(image.data, image.mime)));
     let links = files.iter().map(|file| {
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         ContentBlock::ResourceLink(ResourceLink::new(name, file_uri(file)))
     });
     let text = ContentBlock::Text(TextContent::new(text));
-    std::iter::once(text).chain(links).collect()
+    std::iter::once(text).chain(images).chain(links).collect()
 }
 
 /// Asks the agent to work in the mode `id`, if it offers it and is in another.
@@ -346,10 +352,15 @@ pub async fn run(
                     response.session_id
                 }
             };
+            // ACP lets a message carry images only to an agent that says so.
+            let takes_images = agent.agent_capabilities.prompt_capabilities.image;
             emit(Event::Ready {
                 agent: agent.agent_info.map(|info| info.title.unwrap_or(info.name)),
                 session: session.to_string(),
                 forgot,
+            });
+            emit(Event::Accepts {
+                images: takes_images,
             });
             if offered.is_some() {
                 let mut modes = modes.lock().unwrap();
@@ -362,12 +373,22 @@ pub async fn run(
 
             while let Some(command) = commands.recv().await {
                 match command {
-                    Command::Prompt { text, files, mode } => {
+                    Command::Prompt { images, .. } if !images.is_empty() && !takes_images => {
+                        emit(Event::TurnFailed {
+                            error: error::Error::ImagesNotAccepted,
+                        });
+                    }
+                    Command::Prompt {
+                        text,
+                        files,
+                        images,
+                        mode,
+                    } => {
                         permissions.lock().unwrap().cancelled = false;
                         if let Some(id) = mode {
                             set_mode(&cx, &session, &modes, id, &emit)?;
                         }
-                        let prompt = blocks(text, &files);
+                        let prompt = blocks(text, images, &files);
                         let emit = emit.clone();
                         // The ordered callback runs after every update of the turn.
                         cx.prepare_request(PromptRequest::new(session.clone(), prompt))
@@ -571,6 +592,7 @@ mod tests {
         let prompt = Command::Prompt {
             text: "hi".into(),
             files: Vec::new(),
+            images: Vec::new(),
             mode: None,
         };
         commands.send(prompt).unwrap();
@@ -610,6 +632,7 @@ mod tests {
     async fn summaries_do_not_ask_the_user_for_permission() {
         let (commands, mut events) = start(None);
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Accepts { .. })));
         assert!(matches!(events.recv().await, Some(Event::Modes { .. })));
 
         let hunks = Vec::new();
@@ -653,6 +676,7 @@ mod tests {
     async fn tells_the_modes_and_changes_to_one_that_the_agent_offers() {
         let (commands, mut events) = start(None);
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Accepts { .. })));
         assert_eq!(current(events.recv().await), "ask");
 
         // Neither is asked of the agent: it has no such mode, and it is in the other.
@@ -669,10 +693,12 @@ mod tests {
         let prompt = Command::Prompt {
             text: "hi".into(),
             files: Vec::new(),
+            images: Vec::new(),
             mode: Some("plan".into()),
         };
         commands.send(prompt).unwrap();
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert_eq!(events.recv().await, Some(Event::Accepts { images: false }));
         assert_eq!(current(events.recv().await), "ask");
         assert_eq!(current(events.recv().await), "plan");
     }
@@ -708,10 +734,23 @@ mod tests {
     #[test]
     fn a_message_links_its_files_after_its_text() {
         let files = [PathBuf::from("/repo/my app/src/café.ts")];
-        let blocks = blocks("see @src/café.ts".into(), &files);
-        let [ContentBlock::Text(text), ContentBlock::ResourceLink(link)] = blocks.as_slice() else {
-            panic!("not a text and a link: {blocks:?}");
+        let image = Picture {
+            mime: "image/png".into(),
+            data: "aGk=".into(),
         };
+        let blocks = blocks("see @src/café.ts".into(), vec![image], &files);
+        let [
+            ContentBlock::Text(text),
+            ContentBlock::Image(image),
+            ContentBlock::ResourceLink(link),
+        ] = blocks.as_slice()
+        else {
+            panic!("not a text, an image and a link: {blocks:?}");
+        };
+        assert_eq!(
+            (image.mime_type.as_str(), image.data.as_str()),
+            ("image/png", "aGk=")
+        );
         assert_eq!(text.text, "see @src/café.ts");
         assert_eq!(link.name, "café.ts");
         assert_eq!(link.uri, "file:///repo/my%20app/src/caf%C3%A9.ts");
@@ -743,5 +782,26 @@ mod tests {
         assert_eq!(commands[0].name, "web");
         assert_eq!(commands[0].hint.as_deref(), Some("what"));
         assert_eq!(commands[1].hint, None);
+    }
+
+    #[tokio::test]
+    async fn an_agent_that_takes_no_images_is_not_sent_one() {
+        let (commands, mut events) = start(None);
+        let image = Picture {
+            mime: "image/png".into(),
+            data: "aGk=".into(),
+        };
+        let prompt = Command::Prompt {
+            text: "hi".into(),
+            files: Vec::new(),
+            images: vec![image],
+            mode: None,
+        };
+        commands.send(prompt).unwrap();
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert_eq!(events.recv().await, Some(Event::Accepts { images: false }));
+        assert!(matches!(events.recv().await, Some(Event::Modes { .. })));
+        let error = error::Error::ImagesNotAccepted;
+        assert_eq!(events.recv().await, Some(Event::TurnFailed { error }));
     }
 }
