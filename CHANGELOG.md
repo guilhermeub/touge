@@ -11,6 +11,7 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 - A list next to the message field has the modes that the agent offers, such as planning before it edits. It shows the mode that the agent is in, and changes it.
 - The conversation shows what the agent thinks before it answers, closed until it is clicked.
 - An image pasted into a message, or dropped on it, goes to the agent with the message: PNG, JPEG, GIF or WebP, at most 5 MB each and 8 in a message. The conversation shows the images under the message.
+- Lists under the message field have the agent's model, the model's parameters, how much the agent thinks and how fast it answers, when the agent offers them. They show what the agent uses and change it, and a new task can choose them before its first message.
 
 ## 0.5.0 (2026-12-05)
 
