@@ -9,14 +9,15 @@ use agent_client_protocol::v1::schema::{
     NewSessionRequest, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
     RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
     SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
-    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
+    SessionConfigSelectOption, SessionConfigSelectOptions, SessionId, SessionModeState,
+    SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::{Event, Mode};
+use super::events::{Event, Mode, Setting, SettingValue};
 use crate::error;
 use crate::images::Picture;
 use crate::review::{Comment, Hunk};
@@ -35,10 +36,17 @@ pub enum Command {
         images: Vec<Picture>,
         /// The mode to work in from this message on. `None` keeps the agent's.
         mode: Option<String>,
+        /// Settings to change before the message, each with its new value.
+        settings: Vec<(String, String)>,
     },
     /// Changes how the agent works, to one of the modes that it offers.
     Mode {
         id: String,
+    },
+    /// Changes one of the agent's settings to one of its values.
+    Set {
+        setting: String,
+        value: String,
     },
     /// Asks for a summary of these changes, outside the conversation.
     /// Also asks what the agent did about these comments. Either may be empty.
@@ -156,6 +164,87 @@ fn modes_event(modes: &Option<Modes>) -> Event {
     }
 }
 
+/// The settings among a session's options: the selects that choose a model,
+/// something of the model, how much the agent thinks or how fast it answers,
+/// in the agent's order. The mode has its own list, and an option of a kind
+/// that Touge does not know is left as the agent has it.
+fn settings_of(options: &[SessionConfigOption]) -> Vec<Setting> {
+    let shown = |category: &SessionConfigOptionCategory| match category {
+        SessionConfigOptionCategory::Model
+        | SessionConfigOptionCategory::ModelConfig
+        | SessionConfigOptionCategory::ThoughtLevel => true,
+        // The crate still keeps this category behind an unstable feature.
+        SessionConfigOptionCategory::Other(name) => name == "speed",
+        _ => false,
+    };
+    let value = |value: &SessionConfigSelectOption, group: Option<&str>| SettingValue {
+        id: value.value.0.to_string(),
+        name: value.name.clone(),
+        description: value.description.clone(),
+        group: group.map(Into::into),
+    };
+    let setting = |option: &SessionConfigOption| {
+        let SessionConfigKind::Select(select) = &option.kind else {
+            return None;
+        };
+        if !option.category.as_ref().is_some_and(shown) {
+            return None;
+        }
+        let values = match &select.options {
+            SessionConfigSelectOptions::Ungrouped(values) => {
+                values.iter().map(|each| value(each, None)).collect()
+            }
+            SessionConfigSelectOptions::Grouped(groups) => groups
+                .iter()
+                .flat_map(|group| {
+                    let name = group.name.as_str();
+                    group.options.iter().map(move |each| (each, name))
+                })
+                .map(|(each, name)| value(each, Some(name)))
+                .collect(),
+            _ => return None,
+        };
+        Some(Setting {
+            id: option.id.0.to_string(),
+            name: option.name.clone(),
+            description: option.description.clone(),
+            current: select.current_value.0.to_string(),
+            values,
+        })
+    };
+    options.iter().filter_map(setting).collect()
+}
+
+/// What a session knows of the lists that the agent offers.
+#[derive(Default)]
+struct Offered {
+    modes: Option<Modes>,
+    settings: Vec<Setting>,
+}
+
+impl Offered {
+    fn of(options: Option<Vec<SessionConfigOption>>, state: Option<SessionModeState>) -> Self {
+        let settings = settings_of(options.as_deref().unwrap_or_default());
+        let modes = Modes::of(options, state);
+        Self { modes, settings }
+    }
+
+    /// Takes the agent's whole list of options, which it sends when any
+    /// changes, and tells the screen.
+    fn replace(&mut self, options: Vec<SessionConfigOption>, emit: &Emit) {
+        let settings = settings_of(&options);
+        if settings != self.settings {
+            self.settings = settings.clone();
+            emit(Event::Settings { settings });
+        }
+        // An agent that is asked the older way says so the older way.
+        if !matches!(&self.modes, Some(known) if matches!(known.via, Via::Mode)) {
+            self.modes = Modes::of_options(options);
+        }
+        emit(modes_event(&self.modes));
+    }
+}
+
 /// The `file:` address of `path`, which must be absolute.
 fn file_uri(path: &Path) -> String {
     let path = path.to_string_lossy().replace('\\', "/");
@@ -193,44 +282,74 @@ fn blocks(text: String, images: Vec<Picture>, files: &[PathBuf]) -> Vec<ContentB
 fn set_mode(
     cx: &ConnectionTo<Agent>,
     session: &SessionId,
-    modes: &Arc<Mutex<Option<Modes>>>,
+    offered: &Arc<Mutex<Offered>>,
     id: String,
     emit: &Emit,
 ) -> Result<(), Error> {
-    let via = match modes.lock().unwrap().as_ref() {
+    let via = match offered.lock().unwrap().modes.as_ref() {
         Some(known) if known.current != id && known.modes.iter().any(|mode| mode.id == id) => {
             known.via.clone()
         }
         _ => return Ok(()),
     };
-    let (modes, emit) = (modes.clone(), emit.clone());
     match via {
-        Via::Option(option) => {
-            let request = SetSessionConfigOptionRequest::new(session.clone(), option, id.as_str());
-            cx.prepare_request(request)
+        Via::Option(option) => set_option(cx, session, offered, option, id, emit),
+        Via::Mode => {
+            let (offered, emit) = (offered.clone(), emit.clone());
+            cx.prepare_request(SetSessionModeRequest::new(session.clone(), id.clone()))
                 .on_receiving_result(async move |result| {
-                    // The answer has every option, because one may change another.
-                    if let Ok(response) = result {
-                        let mut modes = modes.lock().unwrap();
-                        *modes = Modes::of_options(response.config_options);
-                        emit(modes_event(&modes));
+                    if result.is_ok() {
+                        let mut offered = offered.lock().unwrap();
+                        if let Some(known) = offered.modes.as_mut() {
+                            known.current = id;
+                        }
+                        emit(modes_event(&offered.modes));
                     }
                     Ok(())
                 })
         }
-        Via::Mode => cx
-            .prepare_request(SetSessionModeRequest::new(session.clone(), id.clone()))
-            .on_receiving_result(async move |result| {
-                if result.is_ok() {
-                    let mut modes = modes.lock().unwrap();
-                    if let Some(known) = modes.as_mut() {
-                        known.current = id;
-                    }
-                    emit(modes_event(&modes));
-                }
-                Ok(())
-            }),
     }
+}
+
+/// Asks the agent to set `setting` to `value`, if it offers both and the
+/// setting has another value.
+fn set_setting(
+    cx: &ConnectionTo<Agent>,
+    session: &SessionId,
+    offered: &Arc<Mutex<Offered>>,
+    (setting, value): (String, String),
+    emit: &Emit,
+) -> Result<(), Error> {
+    let known = offered.lock().unwrap().settings.iter().any(|known| {
+        known.id == setting
+            && known.current != value
+            && known.values.iter().any(|known| known.id == value)
+    });
+    match known {
+        true => set_option(cx, session, offered, setting.into(), value, emit),
+        false => Ok(()),
+    }
+}
+
+fn set_option(
+    cx: &ConnectionTo<Agent>,
+    session: &SessionId,
+    offered: &Arc<Mutex<Offered>>,
+    option: SessionConfigId,
+    value: String,
+    emit: &Emit,
+) -> Result<(), Error> {
+    let (offered, emit) = (offered.clone(), emit.clone());
+    let request = SetSessionConfigOptionRequest::new(session.clone(), option, value.as_str());
+    cx.prepare_request(request)
+        .on_receiving_result(async move |result| {
+            // The answer has every option, because one may change another.
+            if let Ok(response) = result {
+                let mut offered = offered.lock().unwrap();
+                offered.replace(response.config_options, &emit);
+            }
+            Ok(())
+        })
 }
 
 /// Runs one ACP session in `cwd` until the connection fails or `commands` closes.
@@ -245,7 +364,7 @@ pub async fn run(
     let permissions = Arc::new(Mutex::new(Permissions::default()));
     // The text of the summary that the agent is writing, if it is.
     let summary = Arc::new(Mutex::new(None::<String>));
-    let modes = Arc::new(Mutex::new(None::<Modes>));
+    let offered = Arc::new(Mutex::new(Offered::default()));
     Client
         .v1()
         .name("touge")
@@ -253,24 +372,20 @@ pub async fn run(
             {
                 let emit = emit.clone();
                 let summary = summary.clone();
-                let modes = modes.clone();
+                let offered = offered.clone();
                 async move |notification: SessionNotification, _cx| {
                     let event = match notification.update {
                         SessionUpdate::CurrentModeUpdate(update) => {
-                            let mut modes = modes.lock().unwrap();
-                            if let Some(known) = modes.as_mut() {
+                            let mut offered = offered.lock().unwrap();
+                            if let Some(known) = offered.modes.as_mut() {
                                 known.current = update.current_mode_id.0.to_string();
                             }
-                            Some(modes_event(&modes))
+                            Some(modes_event(&offered.modes))
                         }
                         SessionUpdate::ConfigOptionUpdate(update) => {
-                            let mut modes = modes.lock().unwrap();
-                            // An agent that is asked the older way says so the older way.
-                            if !matches!(modes.as_ref(), Some(known) if matches!(known.via, Via::Mode))
-                            {
-                                *modes = Modes::of_options(update.config_options);
-                            }
-                            Some(modes_event(&modes))
+                            let mut offered = offered.lock().unwrap();
+                            offered.replace(update.config_options, &emit);
+                            None
                         }
                         update => translate(update),
                     };
@@ -327,12 +442,12 @@ pub async fn run(
                 .resume
                 .is_some();
             let mut resumed = None;
-            let mut offered = None;
+            let mut setup = Offered::default();
             if let Some(id) = previous.clone().filter(|_| can_resume) {
                 let request = ResumeSessionRequest::new(id.clone(), cwd.clone());
                 match cx.send_request(request).block_task().await {
                     Ok(response) => {
-                        offered = Modes::of(response.config_options, response.modes);
+                        setup = Offered::of(response.config_options, response.modes);
                         resumed = Some(id.into());
                     }
                     Err(error) if error.code == ErrorCode::AUTH_REQUIRED => return Err(error),
@@ -348,7 +463,7 @@ pub async fn run(
                         .send_request(NewSessionRequest::new(cwd))
                         .block_task()
                         .await?;
-                    offered = Modes::of(response.config_options, response.modes);
+                    setup = Offered::of(response.config_options, response.modes);
                     response.session_id
                 }
             };
@@ -362,13 +477,20 @@ pub async fn run(
             emit(Event::Accepts {
                 images: takes_images,
             });
-            if offered.is_some() {
-                let mut modes = modes.lock().unwrap();
+            {
+                let mut offered = offered.lock().unwrap();
                 // An update that came first is newer than the session's setup.
-                if modes.is_none() {
-                    *modes = offered;
+                if setup.modes.is_some() {
+                    if offered.modes.is_none() {
+                        offered.modes = setup.modes;
+                    }
+                    emit(modes_event(&offered.modes));
                 }
-                emit(modes_event(&modes));
+                if !setup.settings.is_empty() && offered.settings.is_empty() {
+                    offered.settings = setup.settings;
+                    let settings = offered.settings.clone();
+                    emit(Event::Settings { settings });
+                }
             }
 
             while let Some(command) = commands.recv().await {
@@ -383,10 +505,14 @@ pub async fn run(
                         files,
                         images,
                         mode,
+                        settings,
                     } => {
                         permissions.lock().unwrap().cancelled = false;
                         if let Some(id) = mode {
-                            set_mode(&cx, &session, &modes, id, &emit)?;
+                            set_mode(&cx, &session, &offered, id, &emit)?;
+                        }
+                        for setting in settings {
+                            set_setting(&cx, &session, &offered, setting, &emit)?;
                         }
                         let prompt = blocks(text, images, &files);
                         let emit = emit.clone();
@@ -428,7 +554,10 @@ pub async fn run(
                                 Ok(())
                             })?;
                     }
-                    Command::Mode { id } => set_mode(&cx, &session, &modes, id, &emit)?,
+                    Command::Mode { id } => set_mode(&cx, &session, &offered, id, &emit)?,
+                    Command::Set { setting, value } => {
+                        set_setting(&cx, &session, &offered, (setting, value), &emit)?;
+                    }
                     Command::Cancel => {
                         cx.send_notification(CancelNotification::new(session.clone()))?;
                         permissions.lock().unwrap().cancel()?;
@@ -491,18 +620,31 @@ mod tests {
     use agent_client_protocol::v1::schema::{
         AgentCapabilities, AvailableCommand, AvailableCommandsUpdate, ContentChunk,
         InitializeResponse, NewSessionResponse, PermissionOptionKind, PromptResponse,
-        ResumeSessionResponse, SessionCapabilities, SessionConfigSelectOption, SessionMode,
-        SessionResumeCapabilities, SetSessionModeResponse, StopReason, ToolCallUpdateFields,
-        UnstructuredCommandInput,
+        ResumeSessionResponse, SessionCapabilities, SessionConfigSelectGroup, SessionMode,
+        SessionResumeCapabilities, SetSessionConfigOptionResponse, SetSessionModeResponse,
+        StopReason, ToolCallUpdateFields, UnstructuredCommandInput,
     };
     use agent_client_protocol::v1::schema::{AvailableCommandInput, PermissionOption};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
     use super::*;
 
+    /// The options of the test agent: its model, set to `current`.
+    fn models(current: &str) -> Vec<SessionConfigOption> {
+        let models = vec![
+            SessionConfigSelectOption::new("m1", "Model 1"),
+            SessionConfigSelectOption::new("m2", "Model 2"),
+        ];
+        vec![
+            SessionConfigOption::select("model", "Model", current.to_owned(), models)
+                .category(SessionConfigOptionCategory::Model),
+        ]
+    }
+
     /// Starts a session with an agent that asks for permission on every prompt.
     /// It refuses the turn unless the answer is "yes". It can resume session "old".
-    /// A new session offers the modes "ask" and "plan", the older way.
+    /// A new session offers the modes "ask" and "plan", the older way, and
+    /// the models "m1" and "m2" among its options.
     fn start(previous: Option<&str>) -> (UnboundedSender<Command>, UnboundedReceiver<Event>) {
         let agent = Agent
             .v1()
@@ -535,7 +677,16 @@ mod tests {
                         SessionMode::new("plan", "Plan"),
                     ];
                     let modes = SessionModeState::new("ask", modes);
-                    responder.respond(NewSessionResponse::new("s1").modes(modes))
+                    let response = NewSessionResponse::new("s1").modes(modes);
+                    responder.respond(response.config_options(models("m1")))
+                },
+                agent_client_protocol::on_receive_request!(),
+            )
+            .on_receive_request(
+                async |request: SetSessionConfigOptionRequest, responder, _cx| {
+                    let value = request.value.as_value_id().map(ToString::to_string);
+                    let options = models(&value.unwrap_or_default());
+                    responder.respond(SetSessionConfigOptionResponse::new(options))
                 },
                 agent_client_protocol::on_receive_request!(),
             )
@@ -594,6 +745,7 @@ mod tests {
             files: Vec::new(),
             images: Vec::new(),
             mode: None,
+            settings: Vec::new(),
         };
         commands.send(prompt).unwrap();
         loop {
@@ -634,6 +786,7 @@ mod tests {
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
         assert!(matches!(events.recv().await, Some(Event::Accepts { .. })));
         assert!(matches!(events.recv().await, Some(Event::Modes { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Settings { .. })));
 
         let hunks = Vec::new();
         let comments = Vec::new();
@@ -678,6 +831,7 @@ mod tests {
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
         assert!(matches!(events.recv().await, Some(Event::Accepts { .. })));
         assert_eq!(current(events.recv().await), "ask");
+        assert!(matches!(events.recv().await, Some(Event::Settings { .. })));
 
         // Neither is asked of the agent: it has no such mode, and it is in the other.
         for id in ["fast", "ask"] {
@@ -695,11 +849,13 @@ mod tests {
             files: Vec::new(),
             images: Vec::new(),
             mode: Some("plan".into()),
+            settings: Vec::new(),
         };
         commands.send(prompt).unwrap();
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
         assert_eq!(events.recv().await, Some(Event::Accepts { images: false }));
         assert_eq!(current(events.recv().await), "ask");
+        assert!(matches!(events.recv().await, Some(Event::Settings { .. })));
         assert_eq!(current(events.recv().await), "plan");
     }
 
@@ -796,12 +952,91 @@ mod tests {
             files: Vec::new(),
             images: vec![image],
             mode: None,
+            settings: Vec::new(),
         };
         commands.send(prompt).unwrap();
         assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
         assert_eq!(events.recv().await, Some(Event::Accepts { images: false }));
         assert!(matches!(events.recv().await, Some(Event::Modes { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Settings { .. })));
         let error = error::Error::ImagesNotAccepted;
         assert_eq!(events.recv().await, Some(Event::TurnFailed { error }));
+    }
+
+    fn model(event: Option<Event>) -> String {
+        match event {
+            Some(Event::Settings { settings }) => settings[0].current.clone(),
+            other => panic!("not the agent's settings: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn tells_the_settings_and_changes_one_to_a_value_that_the_agent_offers() {
+        let (commands, mut events) = start(None);
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Accepts { .. })));
+        assert_eq!(current(events.recv().await), "ask");
+        assert_eq!(model(events.recv().await), "m1");
+
+        // None is asked of the agent: no such setting, no such value, no change.
+        for (setting, value) in [("speed", "m2"), ("model", "m9"), ("model", "m1")] {
+            let (setting, value) = (setting.into(), value.into());
+            commands.send(Command::Set { setting, value }).unwrap();
+        }
+        let (setting, value) = ("model".into(), "m2".into());
+        commands.send(Command::Set { setting, value }).unwrap();
+        assert_eq!(model(events.recv().await), "m2");
+        // The options chose no mode, so the older modes stay.
+        assert_eq!(current(events.recv().await), "ask");
+    }
+
+    #[tokio::test]
+    async fn a_message_can_change_a_setting_before_it_is_sent() {
+        let (commands, mut events) = start(None);
+        let prompt = Command::Prompt {
+            text: "hi".into(),
+            files: Vec::new(),
+            images: Vec::new(),
+            mode: None,
+            settings: vec![("model".into(), "m2".into())],
+        };
+        commands.send(prompt).unwrap();
+        assert!(matches!(events.recv().await, Some(Event::Ready { .. })));
+        assert!(matches!(events.recv().await, Some(Event::Accepts { .. })));
+        assert_eq!(current(events.recv().await), "ask");
+        assert_eq!(model(events.recv().await), "m1");
+        assert_eq!(model(events.recv().await), "m2");
+    }
+
+    #[test]
+    fn the_settings_are_the_selects_about_the_model_in_the_agents_order() {
+        let levels = vec![SessionConfigSelectOption::new("low", "Low")];
+        let fast = vec![SessionConfigSelectGroup::new(
+            "quick",
+            "Quick",
+            vec![SessionConfigSelectOption::new("m1", "Model 1").description("Fast")],
+        )];
+        let options = vec![
+            SessionConfigOption::select("effort", "Effort", "low", levels.clone())
+                .category(SessionConfigOptionCategory::ThoughtLevel),
+            SessionConfigOption::select("mode", "Mode", "low", levels.clone())
+                .category(SessionConfigOptionCategory::Mode),
+            SessionConfigOption::select("model", "Model", "m1", fast)
+                .category(SessionConfigOptionCategory::Model),
+            SessionConfigOption::select("theme", "Theme", "low", levels.clone()),
+            SessionConfigOption::select("other", "Other", "low", levels.clone())
+                .category(SessionConfigOptionCategory::Other("_mine".into())),
+            SessionConfigOption::select("speed", "Speed", "low", levels)
+                .category(SessionConfigOptionCategory::Other("speed".into())),
+        ];
+
+        let settings = settings_of(&options);
+        let ids: Vec<&str> = settings.iter().map(|each| each.id.as_str()).collect();
+        assert_eq!(ids, ["effort", "model", "speed"]);
+        assert_eq!(settings[0].values[0].group, None);
+        let value = &settings[1].values[0];
+        assert_eq!(value.group.as_deref(), Some("Quick"));
+        assert_eq!(value.description.as_deref(), Some("Fast"));
+        assert_eq!(settings[1].current, "m1");
     }
 }

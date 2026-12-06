@@ -1811,7 +1811,16 @@ label.line:hover {
   gap: 6px;
 }
 
-.composer .side select {
+/* The agent's model and the like, in a row under the field. */
+.composer .settings {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.composer .side select,
+.composer .settings select {
   min-height: 26px;
   max-width: 180px;
   padding: 0 6px;

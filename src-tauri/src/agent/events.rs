@@ -69,6 +69,12 @@ pub enum Event {
         modes: Vec<Mode>,
         current: String,
     },
+    /// What the agent lets the user choose besides the mode, such as its model,
+    /// and what each is set to. Replaces the previous ones. Not stored, like
+    /// the commands.
+    Settings {
+        settings: Vec<Setting>,
+    },
     /// What a message to the agent may carry besides text and files. Not
     /// stored, like the commands.
     Accepts {
@@ -134,7 +140,10 @@ impl Event {
     pub fn is_state(&self) -> bool {
         matches!(
             self,
-            Event::Commands { .. } | Event::Modes { .. } | Event::Accepts { .. }
+            Event::Commands { .. }
+                | Event::Modes { .. }
+                | Event::Settings { .. }
+                | Event::Accepts { .. }
         )
     }
 }
@@ -170,6 +179,31 @@ pub struct Mode {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+/// Something of the agent that the user chooses from a list, such as its
+/// model or how much it thinks.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Setting {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The id of the value that it is set to.
+    pub current: String,
+    pub values: Vec<SettingValue>,
+}
+
+/// One of the values that a setting can have.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct SettingValue {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// The name of the group that the agent lists it under, if it groups them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]

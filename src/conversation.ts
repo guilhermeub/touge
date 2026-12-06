@@ -77,6 +77,7 @@ function add(items: Item[], event: TaskEvent): Item[] {
     // What the session offers is not part of the conversation.
     case "commands":
     case "modes":
+    case "settings":
     case "accepts":
       return items;
     case "tool":

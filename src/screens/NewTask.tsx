@@ -59,6 +59,7 @@ export default function NewTask({ onCreated }: { onCreated: (id: number) => void
         onSend={(ask) => createTask(ask, agent?.id).then(onCreated)}
         commands={offers.commands}
         modes={offers.modes}
+        settings={offers.settings}
         images={offers.images}
         files={files}
       />

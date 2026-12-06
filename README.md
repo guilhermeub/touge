@@ -74,6 +74,7 @@ Touge starts from that problem.
 - [x] **M26: File icons.** An icon before each file's name, a drawing for a kind of file or a language's letters, in the four colors of the code's syntax.
 - [x] **M27: Asking.** The agent's own commands after a slash, files pointed to with an at sign, the agent's modes next to the message, and what the agent thinks in the conversation.
 - [x] **M28: Images.** Images pasted or dropped into a message, kept as files next to the conversation and sent to an agent that takes them.
+- [x] **M29: Models.** The agent's model, its parameters and how much it thinks, as lists under the message, changed while it runs or chosen before a task starts.
 
 ## Installing
 

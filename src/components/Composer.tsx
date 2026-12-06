@@ -10,9 +10,10 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import type { Ask, Mode, SlashCommand } from "../backend";
+import type { Ask, Mode, Setting, SlashCommand } from "../backend";
 import { complete, matchCommands, matchFiles, mentioned, tokenAt } from "../completion";
 import ErrorMessage from "./ErrorMessage";
+import { grouped } from "../offers";
 import { refusal, toPicture } from "../pictures";
 import FileIcon from "./FileIcon";
 import IconButton from "./IconButton";
@@ -33,6 +34,10 @@ interface Props {
   mode?: string;
   /** Asks the running agent to work in another mode. */
   onMode?: (mode: string) => void;
+  /** What else the agent lets the user choose, such as its model. */
+  settings?: Setting[];
+  /** Asks the running agent to change a setting. Without it, the chosen values go with the next message. */
+  onSetting?: (setting: string, value: string) => void;
   /** Whether the agent takes images. Absent when it has not said: then they are tried. */
   images?: boolean;
 }
@@ -48,6 +53,10 @@ const NONE: never[] = [];
 /** A message field. Keeps the text if sending it fails. */
 export default function Composer(props: Props) {
   const { label, action, onSend, onStop, commands = NONE, files = NONE, modes = NONE, mode, onMode, images } = props;
+  const { settings = NONE, onSetting } = props;
+  /** The values for an agent that is not running yet, by setting. A setting that is not here stays the agent's. */
+  const [set, setSet] = useState<Record<string, string>>({});
+  const chosenValue = ({ id, values }: Setting) => (values.some((value) => value.id === set[id]) ? set[id] : "");
   const [attached, setAttached] = useState<Attached[]>([]);
   /** Why images were not attached: the code of an error. */
   const [refused, setRefused] = useState<string>();
@@ -101,12 +110,16 @@ export default function Composer(props: Props) {
         files: mentioned(text, files),
         images: await Promise.all(attached.map(({ file }) => toPicture(file))),
         mode: live || inMode === "" ? undefined : inMode,
+        settings: onSetting
+          ? undefined
+          : Object.fromEntries(settings.map((one) => [one.id, chosenValue(one)]).filter(([, value]) => value !== "")),
       });
       setDraft("");
       attached.forEach(({ url }) => URL.revokeObjectURL(url));
       setAttached([]);
       // The agent is in it from now on, and says so itself.
       setPicked("");
+      setSet({});
     } catch (e) {
       setError(e);
     }
@@ -263,6 +276,38 @@ export default function Composer(props: Props) {
           </button>
         )}
       </div>
+      {settings.length > 0 && (
+        <div className="settings">
+          {settings.map((setting) => {
+            const value = onSetting ? setting.current : chosenValue(setting);
+            const about = setting.values.find(({ id }) => id === value)?.description ?? setting.description;
+            return (
+              <select
+                key={setting.id}
+                aria-label={setting.name}
+                title={about ?? setting.name}
+                value={value}
+                onChange={(event) =>
+                  onSetting
+                    ? onSetting(setting.id, event.target.value)
+                    : setSet({ ...set, [setting.id]: event.target.value })
+                }
+              >
+                {/* Not chosen: the setting's own name, and the agent keeps its value. */}
+                {!onSetting && <option value="">{setting.name}</option>}
+                {grouped(setting.values).map(({ name, values }) => {
+                  const options = values.map((each) => (
+                    <option key={each.id} value={each.id}>
+                      {each.name}
+                    </option>
+                  ));
+                  return name === undefined ? options : <optgroup key={`group ${name}`} label={name}>{options}</optgroup>;
+                })}
+              </select>
+            );
+          })}
+        </div>
+      )}
       {attached.length > 0 && (
         <ul className="attached" aria-label={t("chat.images")}>
           {attached.map((one, i) => (
