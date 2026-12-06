@@ -66,7 +66,7 @@ The interface is 12.5px. Labels are 11px at weight 600. Code is 11.5px, and 12px
 
 ## Rules for implementation
 
-- The interface is gray. Color is for the diff, for tests and for what needs the user. Code is the one exception: keywords, functions, literals and comments have the four colors of the mockup, in the diff and in the editor (ADR 0010).
+- The interface is gray. Color is for the diff, for tests and for what needs the user. Code is the one exception: keywords, functions, literals and comments have the four colors of the mockup, in the diff and in the editor (ADR 0010). File icons are the other: a 14px mark before a file's name, a Lucide drawing or a language's letters in 8.5px bold, in the same four colors, one for each family of file (ADR 0028).
 - No colored chips and no uppercase labels. A state is a word, with a color only when the rule above gives it one.
 - Nothing is told apart by color alone: diff lines carry a `+` or `−` sign, and task states have different marks.
 - Every UI string goes through i18n (en and pt-BR). Agent output and code are never translated.

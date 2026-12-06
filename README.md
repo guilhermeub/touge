@@ -71,6 +71,7 @@ Touge starts from that problem.
 - [x] **M23: App preview.** The page of a task's web app inside Touge, next to its output, limited to local addresses, and whether the app runs in the evidence of a review.
 - [x] **M24: Updates.** A mark on the version when a newer one is published, what it is in the About dialog, and a switch that stops Touge from asking.
 - [x] **M25: Release notes.** A release's text is its version's part of the changelog, read by a script, and a version with no notes fails the checks.
+- [x] **M26: File icons.** An icon before each file's name, a drawing for a kind of file or a language's letters, in the four colors of the code's syntax.
 
 ## Installing
 
