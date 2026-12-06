@@ -137,44 +137,33 @@ async fn check_agent(app: AppHandle, agent: String, method: Option<String>) -> R
 async fn create_task(
     app: AppHandle,
     tasks: State<'_, Tasks>,
-    prompt: String,
+    ask: Ask,
     agent: Option<String>,
-    files: Option<Vec<String>>,
-    images: Option<Vec<Picture>>,
-    mode: Option<String>,
 ) -> Result<i64> {
     let config = agent_config(&app, agent.as_deref()).await?;
     let home = app
         .path()
         .home_dir()
         .map_err(|e| Error::Config(e.to_string()))?;
-    let ask = Ask {
-        text: prompt,
-        files: files.unwrap_or_default(),
-        images: images.unwrap_or_default(),
-        mode,
-    };
     tasks.create(&home.join(WORKTREES), ask, agent.as_deref(), config)
 }
 
 #[tauri::command]
-async fn prompt_task(
-    app: AppHandle,
+async fn prompt_task(app: AppHandle, tasks: State<'_, Tasks>, id: i64, ask: Ask) -> Result<()> {
+    let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
+    tasks.prompt(id, ask, config)
+}
+
+/// Asks a task's running agent to change one of its settings, such as its model.
+#[tauri::command]
+async fn set_task_setting(
     tasks: State<'_, Tasks>,
     id: i64,
-    prompt: String,
-    files: Option<Vec<String>>,
-    images: Option<Vec<Picture>>,
-    mode: Option<String>,
+    setting: String,
+    value: String,
 ) -> Result<()> {
-    let config = agent_config(&app, tasks.kind(id)?.as_deref()).await?;
-    let ask = Ask {
-        text: prompt,
-        files: files.unwrap_or_default(),
-        images: images.unwrap_or_default(),
-        mode,
-    };
-    tasks.prompt(id, ask, config)
+    tasks.set_setting(id, setting, value);
+    Ok(())
 }
 
 /// An image that went with a message of a task.
@@ -715,6 +704,7 @@ pub fn run() {
             create_task,
             prompt_task,
             set_task_mode,
+            set_task_setting,
             task_image,
             list_repository_files,
             cancel_task,

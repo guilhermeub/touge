@@ -291,11 +291,9 @@ export const checkAgent = (agent: string, method?: string) =>
   invoke<AgentStatus>("check_agent", { agent, method });
 
 /** Returns the new task's id. */
-export const createTask = ({ text, files, images, mode }: Ask, agent?: string) =>
-  invoke<number>("create_task", { prompt: text, agent, files, images, mode });
+export const createTask = (ask: Ask, agent?: string) => invoke<number>("create_task", { ask, agent });
 
-export const promptTask = (id: number, { text, files, images, mode }: Ask) =>
-  invoke<void>("prompt_task", { id, prompt: text, files, images, mode });
+export const promptTask = (id: number, ask: Ask) => invoke<void>("prompt_task", { id, ask });
 
 /** An image that went with a message of a task, by the name that the conversation has for it. */
 export const taskImage = (id: number, name: string) => invoke<Picture>("task_image", { id, name });

@@ -4,7 +4,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use agent_client_protocol::v1::schema::{StopReason, ToolCallStatus};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::Channel;
 use tokio::sync::oneshot;
@@ -110,7 +110,8 @@ struct Inner {
 }
 
 /// What the user asks a task's agent.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 pub struct Ask {
     pub text: String,
     /// The files that the message points the agent to, relative to the task's
@@ -120,6 +121,9 @@ pub struct Ask {
     pub images: Vec<Picture>,
     /// The mode to work in from this message on. `None` keeps the agent's.
     pub mode: Option<String>,
+    /// Settings of the agent to change before the message, such as its
+    /// model: the id of each and of its new value.
+    pub settings: HashMap<String, String>,
 }
 
 impl From<String> for Ask {
@@ -439,6 +443,7 @@ impl Tasks {
             files,
             images,
             mode,
+            settings,
         } = ask.into();
         images::check(&images)?;
         let mut inner = self.lock();
@@ -529,6 +534,7 @@ impl Tasks {
             files,
             images,
             mode,
+            settings: settings.into_iter().collect(),
         });
         inner.store.tell_undos(id)
     }
@@ -974,6 +980,14 @@ impl Tasks {
         }
     }
 
+    /// Asks the task's agent to change one of its settings, such as its
+    /// model. Does nothing when the agent is not running, like a mode.
+    pub fn set_setting(&self, id: i64, setting: String, value: String) {
+        if let Some(live) = self.lock().live.get(&id) {
+            live.agent.send(Command::Set { setting, value });
+        }
+    }
+
     /// Deletes a task with its worktree and branch.
     pub async fn delete(&self, id: i64) -> Result<()> {
         let live = self.lock().live.remove(&id);
@@ -1164,7 +1178,10 @@ impl Inner {
             }
             Event::Text { .. } | Event::Thought { .. } | Event::Plan { .. } => {}
             // Never get here: they are not part of the conversation.
-            Event::Commands { .. } | Event::Modes { .. } | Event::Accepts { .. } => {}
+            Event::Commands { .. }
+            | Event::Modes { .. }
+            | Event::Settings { .. }
+            | Event::Accepts { .. } => {}
             Event::Tool { tool } => task.activity = tool.title.or(task.activity.take()),
             Event::Permission { id, tool, options } => {
                 task.status = Status::Approval;
