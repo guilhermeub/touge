@@ -1,7 +1,7 @@
 import type { Choice, PlanStep, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; files?: string[] }
   | { kind: "note"; note: "stopped" | "endedEarly" | "interrupted" | "forgot" }
   | SetupItem
   | { kind: "merged"; branch: string }
@@ -56,7 +56,7 @@ function add(items: Item[], event: TaskEvent): Item[] {
         item.kind === "setup" && item.ok === undefined ? { ...item, ok: event.ok, output: event.output } : item,
       );
     case "prompt":
-      return [...items, { kind: "user", text: event.text }];
+      return [...items, { kind: "user", text: event.text, files: event.files }];
     case "text": {
       const { messageId, text } = event;
       const last = items.at(-1);

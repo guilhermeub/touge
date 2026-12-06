@@ -4,6 +4,7 @@ import { type Ask, answerTask, cancelTask, promptTask, type Task } from "../back
 import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
+import FileIcon from "../components/FileIcon";
 import Setup from "../components/Setup";
 import TaskBar, { type View } from "../components/TaskBar";
 import ToolCall from "../components/ToolCall";
@@ -15,10 +16,12 @@ interface Props {
   items: Item[];
   /** What the task's agent offers in the session that runs. */
   offers: Offers;
+  /** The task's files, which a message can point the agent to. */
+  files: string[];
   onView: (view: View) => void;
 }
 
-export default function Conversation({ task, items, offers, onView }: Props) {
+export default function Conversation({ task, items, offers, files, onView }: Props) {
   const { t } = useTranslation();
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
@@ -43,7 +46,7 @@ export default function Conversation({ task, items, offers, onView }: Props) {
 
   function retry() {
     const last = items.findLast((item) => item.kind === "user");
-    if (last) send({ text: last.text });
+    if (last) send({ text: last.text, files: last.files });
   }
 
   function content(item: Exclude<Item, Evidence>, isLast: boolean) {
@@ -66,6 +69,22 @@ export default function Conversation({ task, items, offers, onView }: Props) {
               <button type="button" onClick={retry}>
                 {t("agent.retry")}
               </button>
+            )}
+          </>
+        );
+      case "user":
+        return (
+          <>
+            {item.text}
+            {item.files && item.files.length > 0 && (
+              <ul className="mentions" aria-label={t("chat.pointsTo")}>
+                {item.files.map((file) => (
+                  <li key={file}>
+                    <FileIcon path={file} />
+                    {file}
+                  </li>
+                ))}
+              </ul>
             )}
           </>
         );
@@ -96,6 +115,7 @@ export default function Conversation({ task, items, offers, onView }: Props) {
           action={t("chat.send")}
           onSend={send}
           commands={commands}
+          files={files}
           onStop={working ? () => cancelTask(id) : undefined}
         />
       )}

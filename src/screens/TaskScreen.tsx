@@ -110,7 +110,7 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
       case "review":
         return <Review task={task} items={items} review={review} onView={setView} onOpenFile={(path, line) => openFile(path, line === undefined ? undefined : { line })} />;
       case "conversation":
-        return <Conversation task={task} items={items} offers={offers} onView={setView} />;
+        return <Conversation task={task} items={items} offers={offers} files={editor.files} onView={setView} />;
       case "files":
         return <Files task={task} review={review} editor={editor} status={status} onView={setView} />;
       case "run":

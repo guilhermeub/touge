@@ -1,8 +1,9 @@
 import { type KeyboardEvent, type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Ask, SlashCommand } from "../backend";
-import { complete, matchCommands, tokenAt } from "../completion";
+import { complete, matchCommands, matchFiles, mentioned, tokenAt } from "../completion";
 import ErrorMessage from "./ErrorMessage";
+import FileIcon from "./FileIcon";
 
 interface Props {
   label: string;
@@ -12,10 +13,17 @@ interface Props {
   onStop?: () => void;
   /** The agent's own commands, listed when the message starts with a slash. */
   commands?: SlashCommand[];
+  /** The files that the message can point the agent to, listed after an at sign. */
+  files?: string[];
 }
 
+/** A line of the list under the field: the word that it writes, and the command or the file that it is. */
+type Option = { word: string; command?: SlashCommand; file?: string };
+
+const NONE: never[] = [];
+
 /** A message field. Keeps the text if sending it fails. */
-export default function Composer({ label, action, onSend, onStop, commands = [] }: Props) {
+export default function Composer({ label, action, onSend, onStop, commands = NONE, files = NONE }: Props) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -29,8 +37,12 @@ export default function Composer({ label, action, onSend, onStop, commands = [] 
   const [dismissed, setDismissed] = useState(false);
   const [chosen, setChosen] = useState(0);
   const token = dismissed ? null : tokenAt(draft, caret);
-  const found = token ? matchCommands(commands, token.query) : [];
-  const options = found.map((command) => ({ word: `/${command.name}`, command }));
+  const options: Option[] =
+    token?.kind === "command"
+      ? matchCommands(commands, token.query).map((command) => ({ word: `/${command.name}`, command }))
+      : token?.kind === "file"
+        ? matchFiles(files, token.query).map((file) => ({ word: `@${file}`, file }))
+        : [];
   const index = Math.min(chosen, options.length - 1);
 
   useEffect(() => {
@@ -48,7 +60,8 @@ export default function Composer({ label, action, onSend, onStop, commands = [] 
     setSending(true);
     setError(undefined);
     try {
-      await onSend({ text: draft.trim() });
+      const text = draft.trim();
+      await onSend({ text, files: mentioned(text, files) });
       setDraft("");
     } catch (e) {
       setError(e);
@@ -103,8 +116,8 @@ export default function Composer({ label, action, onSend, onStop, commands = [] 
     <form className="composer" onSubmit={onSubmit}>
       {error !== undefined && <ErrorMessage error={error} />}
       {options.length > 0 && (
-        <ul className="suggestions" id={list} role="listbox" aria-label={t("chat.commands")}>
-          {options.map(({ word, command }, i) => (
+        <ul className="suggestions" id={list} role="listbox" aria-label={t(`chat.${token?.kind === "file" ? "files" : "commands"}`)}>
+          {options.map(({ word, command, file }, i) => (
             <li
               key={word}
               id={`${list}-${i}`}
@@ -114,11 +127,14 @@ export default function Composer({ label, action, onSend, onStop, commands = [] 
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => accept(word)}
             >
+              {file !== undefined && <FileIcon path={file} />}
               <span className="word">
-                {word}
-                {command.hint && <span className="hint"> {command.hint}</span>}
+                {file === undefined ? word : file.slice(file.lastIndexOf("/") + 1)}
+                {command?.hint && <span className="hint"> {command.hint}</span>}
               </span>
-              <span className="about">{command.description}</span>
+              <span className="about">
+                {command?.description ?? file?.slice(0, Math.max(0, file.lastIndexOf("/")))}
+              </span>
             </li>
           ))}
         </ul>
