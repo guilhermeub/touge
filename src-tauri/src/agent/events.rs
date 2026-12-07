@@ -124,9 +124,26 @@ pub enum Event {
     Tool {
         tool: Tool,
     },
-    /// The agent's whole plan. Replaces the previous one.
+    /// One of the agent's plans, whole, as steps. Replaces the plan with this
+    /// id, whatever it was. A plan without an id is the only one of an agent
+    /// that does not name its plans, and replaces the one before it.
     Plan {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        id: Option<String>,
         steps: Vec<PlanStep>,
+    },
+    /// One of the agent's plans, whole, as Markdown. Replaces the plan with
+    /// this id, whatever it was.
+    PlanText {
+        id: String,
+        text: String,
+        /// The file in which the agent keeps the plan, if it says. Absolute.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        path: Option<PathBuf>,
+    },
+    /// The agent gave up the plan with this id.
+    PlanRemoved {
+        id: String,
     },
     /// The agent waits until the user picks one of `options`.
     Permission {

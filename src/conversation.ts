@@ -22,7 +22,9 @@ export type SetupItem = { kind: "setup"; command: string; ok?: boolean; output?:
 /** Not part of the conversation: the review shows it. */
 export type Evidence =
   | { kind: "summary"; summary: Summary | null }
-  | { kind: "plan"; steps: PlanStep[] };
+  | { kind: "plan"; id?: string; steps: PlanStep[]; fresh: boolean }
+  | { kind: "planText"; id: string; text: string; path?: string; fresh: boolean }
+  | { kind: "planRemoved"; id: string };
 
 /**
  * The agent made the conversation shorter in its own context, here. `summary` is what it kept in its place,
@@ -69,6 +71,14 @@ function replied(items: Item[], id: string, reply: QuestionReply): Item[] {
   const index = items.findLastIndex((item) => item.kind === "question" && item.id === id);
   if (index < 0) return items;
   return items.with(index, { ...(items[index] as QuestionItem), reply });
+}
+
+/** Whether the agent has a plan with this id now: it showed one and did not give it up since. */
+function planned(items: Item[], id: string | undefined): boolean {
+  const last = items.findLast(
+    (item) => (item.kind === "plan" || item.kind === "planText" || item.kind === "planRemoved") && item.id === id,
+  );
+  return last !== undefined && last.kind !== "planRemoved";
 }
 
 /** Closes tool calls that will not finish and permissions nobody can answer. */
@@ -140,7 +150,14 @@ function add(items: Item[], event: TaskEvent): Item[] {
     case "tool":
       return mergeTool(items, event.tool);
     case "plan":
-      return [...items, { kind: "plan", steps: event.steps }];
+      return [...items, { kind: "plan", id: event.id, steps: event.steps, fresh: !planned(items, event.id) }];
+    case "planText": {
+      const { id, text, path } = event;
+      return [...items, { kind: "planText", id, text, path, fresh: !planned(items, id) }];
+    }
+    case "planRemoved":
+      // The protocol asks to ignore one for a plan that is not there.
+      return planned(items, event.id) ? [...items, { kind: "planRemoved", id: event.id }] : items;
     case "permission":
       return mergeTool(items, event.tool, event.options);
     case "answered":

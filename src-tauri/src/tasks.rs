@@ -1221,6 +1221,8 @@ impl Inner {
             Event::Text { .. }
             | Event::Thought { .. }
             | Event::Plan { .. }
+            | Event::PlanText { .. }
+            | Event::PlanRemoved { .. }
             | Event::Compaction { .. }
             | Event::CompactionSummary { .. }
             // Whatever it says, a notice does not stop the agent's work.

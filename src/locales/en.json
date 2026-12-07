@@ -232,7 +232,12 @@
     "interrupted": "This reply was interrupted. Send a message to continue.",
     "forgot": "The agent could not resume its earlier session and does not know the conversation above.",
     "merged": "Merged into {{branch}}.",
-    "pullRequest": "Pull request: {{url}}"
+    "pullRequest": "Pull request: {{url}}",
+    "plan": {
+      "shown": "The agent wrote a plan. It is in the evidence of each change.",
+      "changed": "The agent changed its plan.",
+      "removed": "The agent gave up a plan."
+    }
   },
   "tool": {
     "untitled": "Tool call",

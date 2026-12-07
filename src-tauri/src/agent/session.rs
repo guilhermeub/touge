@@ -9,12 +9,13 @@ use agent_client_protocol::v1::schema::{
     CancelNotification, ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities,
     ContentBlock, CreateElicitationRequest, CreateElicitationResponse, ElicitationAction,
     ElicitationCapabilities, ElicitationFormCapabilities, ElicitationMode, ImageContent,
-    Implementation, InitializeRequest, NewSessionRequest, NoticeCapabilities, PromptRequest,
-    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, ResourceLink,
-    ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId, SessionConfigKind,
-    SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
-    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
-    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
+    Implementation, InitializeRequest, NewSessionRequest, NoticeCapabilities, PlanCapabilities,
+    PlanUpdateContent, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
+    RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
+    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
+    SessionConfigSelectOption, SessionConfigSelectOptions, SessionId, SessionModeState,
+    SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
@@ -489,9 +490,11 @@ pub async fn run(
                 .notices(NoticeCapabilities::new());
             // The agent may ask the user with a form. Not with a page to open.
             let forms = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
+            // The agent may have several plans, as steps or as text, and give one up.
             let capabilities = ClientCapabilities::new()
                 .session(session)
-                .elicitation(forms);
+                .elicitation(forms)
+                .plan(PlanCapabilities::new());
             let info = Implementation::new("touge", env!("CARGO_PKG_VERSION"));
             let request = InitializeRequest::new(ProtocolVersion::V1)
                 .client_capabilities(capabilities)
@@ -723,7 +726,23 @@ fn translate(update: SessionUpdate) -> Option<Event> {
             }),
         }),
         SessionUpdate::Plan(plan) => Some(Event::Plan {
+            id: None,
             steps: plan.entries.into_iter().map(Into::into).collect(),
+        }),
+        SessionUpdate::PlanUpdate(update) => match update.plan {
+            PlanUpdateContent::Items(plan) => Some(Event::Plan {
+                id: Some(plan.plan_id.0.to_string()),
+                steps: plan.entries.into_iter().map(Into::into).collect(),
+            }),
+            PlanUpdateContent::Markdown(plan) => Some(Event::PlanText {
+                id: plan.plan_id.0.to_string(),
+                text: plan.content,
+                path: plan.path,
+            }),
+            _ => None,
+        },
+        SessionUpdate::PlanRemoved(removed) => Some(Event::PlanRemoved {
+            id: removed.plan_id.0.to_string(),
         }),
         _ => None,
     }
@@ -1245,6 +1264,47 @@ mod tests {
             error,
         };
         assert_eq!(translate(update(failed)), Some(expected));
+    }
+
+    #[test]
+    fn tells_the_agents_plans_by_their_ids() {
+        let update = |json| {
+            translate(SessionUpdate::PlanUpdate(
+                serde_json::from_value(json).unwrap(),
+            ))
+        };
+        let entry =
+            serde_json::json!({ "content": "Write it", "priority": "high", "status": "pending" });
+
+        let steps =
+            serde_json::json!({ "plan": { "type": "items", "planId": "p1", "entries": [entry] } });
+        assert!(
+            matches!(update(steps), Some(Event::Plan { id: Some(id), steps }) if id == "p1" && steps.len() == 1)
+        );
+
+        let text = serde_json::json!({
+            "plan": { "type": "markdown", "planId": "p1", "content": "# Plan", "path": "/w/plan.md" },
+        });
+        let expected = Event::PlanText {
+            id: "p1".into(),
+            text: "# Plan".into(),
+            path: Some("/w/plan.md".into()),
+        };
+        assert_eq!(update(text), Some(expected));
+
+        let removed = serde_json::from_value(serde_json::json!({ "planId": "p1" })).unwrap();
+        let expected = Event::PlanRemoved { id: "p1".into() };
+        assert_eq!(
+            translate(SessionUpdate::PlanRemoved(removed)),
+            Some(expected)
+        );
+
+        // An agent that does not name its plans has one.
+        let old = serde_json::from_value(serde_json::json!({ "entries": [] })).unwrap();
+        assert!(matches!(
+            translate(SessionUpdate::Plan(old)),
+            Some(Event::Plan { id: None, .. })
+        ));
     }
 
     #[test]
