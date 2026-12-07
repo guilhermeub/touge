@@ -61,6 +61,9 @@ pub struct Asked {
     pub id: String,
     /// In the agent's own words.
     pub message: String,
+    /// The page that the agent asks the user to go to, if it asks that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
     /// The subagent that asks, if one does and not the task's own session.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<Subagent>,
@@ -1008,6 +1011,15 @@ impl Tasks {
         Ok(())
     }
 
+    /// The page that a question of the task's agent asks the user to go to,
+    /// if the question still waits and asks that.
+    pub fn link(&self, id: i64, question: &str) -> Option<String> {
+        let inner = self.lock();
+        let asking = &inner.live.get(&id)?.asking;
+        let asked = asking.iter().find(|asked| asked.id == question)?;
+        asked.link.clone()
+    }
+
     /// Answers a question of the task's agent.
     pub fn reply(&self, id: i64, question: String, reply: Reply) -> Result<()> {
         let mut inner = self.lock();
@@ -1311,10 +1323,19 @@ impl Inner {
             }
             // Already answered for the user.
             Event::Question { shown: false, .. } => {}
-            Event::Question { id, message, .. } => {
+            // The question was answered when the user went to its page.
+            Event::Finished { .. } => {}
+            Event::Question {
+                id, message, link, ..
+            } => {
                 task.status = Status::Approval;
                 if let Some(live) = self.live.get_mut(&task.id) {
-                    live.asking.push(Asked { id, message, from });
+                    live.asking.push(Asked {
+                        id,
+                        message,
+                        link,
+                        from,
+                    });
                 }
             }
             Event::Replied { id, .. } => {

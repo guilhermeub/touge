@@ -81,6 +81,7 @@ Touge starts from that problem.
 - [x] **M33: Questions.** What the agent asks the user while it works, as a form in the conversation that the task waits for.
 - [x] **M34: Plans.** Every plan that the agent has, as steps or as the text it wrote, in the evidence of a change.
 - [x] **M35: Subagents.** The sessions that the agent hands work to, each as a block in the conversation, with what they ask and what they changed.
+- [x] **M36: Questions by link.** A page that the agent asks the user to go to, shown with where it leads, and opened in the browser only when the user agrees.
 
 ## Installing
 

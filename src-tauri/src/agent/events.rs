@@ -163,8 +163,14 @@ pub enum Event {
         #[serde(skip_serializing_if = "Option::is_none")]
         title: Option<String>,
         fields: Vec<Field>,
+        /// The page that the agent asks the user to go to, instead of
+        /// `fields`: what it asks for is given there and not to Touge. With
+        /// `shown` false, an address that Touge does not open, as the agent
+        /// wrote it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        link: Option<String>,
         /// Whether Touge can show the question. One that it cannot show is
-        /// answered as cancelled before it gets here, and waits for nothing.
+        /// closed before it gets here, and waits for nothing.
         shown: bool,
     },
     /// The user answered a question, or it was answered for them when the
@@ -172,6 +178,11 @@ pub enum Event {
     Replied {
         id: String,
         reply: Reply,
+    },
+    /// The agent says that what the user went to do at a question's link is
+    /// done. An agent does not have to say so.
+    Finished {
+        id: String,
     },
     /// The user asked the agent to stop the turn. From a subagent: it stopped
     /// with work unfinished, and no longer waits for any answer.
@@ -484,6 +495,9 @@ pub fn fields(schema: schema::ElicitationSchema) -> Option<Vec<Field>> {
 pub enum Reply {
     /// The values of the fields, by name. A field left empty has none.
     Accept { values: BTreeMap<String, Value> },
+    /// The user agreed to go to the question's link. Says nothing of what
+    /// they did there.
+    Open,
     /// The user does not want to answer.
     Decline,
     /// Nobody answered: the turn was stopped, or the question was closed.
@@ -518,6 +532,7 @@ impl From<Reply> for schema::ElicitationAction {
                         .content(content.collect::<BTreeMap<_, _>>()),
                 )
             }
+            Reply::Open => Self::Accept(schema::ElicitationAcceptAction::new()),
             Reply::Decline => Self::Decline,
             Reply::Cancel => Self::Cancel,
         }

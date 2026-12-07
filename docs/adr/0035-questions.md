@@ -11,7 +11,7 @@ ACP has a request for it, `elicitation/create`, that an agent sends only to a cl
 
 ## Decision
 
-1. **Touge declares form mode only.** Opening a page because an agent asked needs care of its own, and is left for later. A question in another mode is answered with the error that the protocol gives for it.
+1. **Touge declares form mode only.** Opening a page because an agent asked needs care of its own, and is left for later (ADR 0038 adds it). A question in another mode is answered with the error that the protocol gives for it.
 2. **A form in the conversation, where the question came.** Under the name of the agent that asks: its message, one field for each thing it asks for, a button that answers and one that refuses. It is not a dialog: a question from one task must not interrupt the review of another.
 3. **The task waits for the user**, as with a permission: the same state, a system notification with the agent's message, and a line in the list of what waits for the user, which opens the task. The answer puts the task back to work.
 4. **Values are checked before they are sent**: what is required, the limits of length, of size and of how many, and that an e-mail address or a URL looks like one. What is wrong is said under its field, only after the user tries to send. A field that is not required may stay empty and is then left out of the answer.

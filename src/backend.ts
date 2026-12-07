@@ -122,9 +122,11 @@ export type Field = { name: string; title?: string; description?: string; requir
 /** A value of a field in an answer. */
 export type Answer = string | number | boolean | string[];
 
-/** What the user did with a question: answered it, refused to, or nobody answered. */
+/** What the user did with a question: answered it, went to its page, refused to, or nobody answered. */
 export type QuestionReply =
   | { action: "accept"; values: Record<string, Answer> }
+  /** The user agreed to go to the question's page. Says nothing of what they did there. */
+  | { action: "open" }
   | { action: "decline" }
   | { action: "cancel" };
 
@@ -132,6 +134,8 @@ export type QuestionReply =
 export interface Asked {
   id: string;
   message: string;
+  /** The page that the agent asks the user to go to, if it asks that. */
+  link?: string;
   /** The subagent that asks, if one does and not the task's own session. */
   from?: Subagent;
 }
@@ -192,7 +196,9 @@ export type TaskEvent =
   | { type: "planRemoved"; id: string }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
   /** The agent asks the user something. One that is not `shown` was closed by Touge and waits for nothing. */
-  | { type: "question"; id: string; message: string; title?: string; fields: Field[]; shown: boolean }
+  | { type: "question"; id: string; message: string; title?: string; fields: Field[]; link?: string; shown: boolean }
+  /** The agent says that what the user went to do at a question's page is done. */
+  | { type: "finished"; id: string }
   | { type: "replied"; id: string; reply: QuestionReply }
   | { type: "answered"; id: string }
   /** From a subagent: it stopped with work unfinished, and no longer waits for any answer. */

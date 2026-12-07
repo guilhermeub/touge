@@ -71,8 +71,12 @@ export type QuestionItem = {
   message: string;
   title?: string;
   fields: Field[];
+  /** The page that the agent asks the user to go to, instead of `fields`. Not `shown`: an address that Touge does not open. */
+  link?: string;
   shown: boolean;
   reply?: QuestionReply;
+  /** The agent said that what was to do at the page is done. */
+  finished?: boolean;
 };
 
 /**
@@ -100,9 +104,13 @@ function mergeCompaction(items: Item[], id: string, change: (old: CompactionItem
 
 /** Puts the answer on the newest question with this id: an agent that starts again counts its questions from one. */
 function replied(items: Item[], id: string, reply: QuestionReply): Item[] {
+  return asked(items, id, (item) => ({ ...item, reply }));
+}
+
+function asked(items: Item[], id: string, change: (item: QuestionItem) => QuestionItem): Item[] {
   const index = items.findLastIndex((item) => item.kind === "question" && item.id === id);
   if (index < 0) return items;
-  return items.with(index, { ...(items[index] as QuestionItem), reply });
+  return items.with(index, change(items[index] as QuestionItem));
 }
 
 /** Whether the agent has a plan with this id now: it showed one and did not give it up since. */
@@ -255,11 +263,13 @@ function add(items: Item[], event: TaskEvent): Item[] {
         item.kind === "tool" && item.tool.id === event.id ? { ...item, options: undefined } : item,
       );
     case "question": {
-      const { id, message, title, fields, shown } = event;
-      return [...items, { kind: "question", id, message, title, fields, shown }];
+      const { id, message, title, fields, link, shown } = event;
+      return [...items, { kind: "question", id, message, title, fields, link, shown }];
     }
     case "replied":
       return replied(items, event.id, event.reply);
+    case "finished":
+      return asked(items, event.id, (item) => ({ ...item, finished: true }));
     case "cancelled":
       return abandonTools(items);
     case "subagent": {

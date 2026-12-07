@@ -96,6 +96,7 @@ mod tests {
             message: "Which database?".into(),
             title: None,
             fields: Vec::new(),
+            link: None,
             shown,
         };
         let told = kind(Status::Running, &question(true));

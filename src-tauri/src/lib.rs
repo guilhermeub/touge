@@ -7,6 +7,7 @@ mod config;
 mod error;
 mod files;
 mod images;
+mod link;
 mod problems;
 mod program;
 mod repo;
@@ -204,6 +205,14 @@ async fn reply_task(
     question: String,
     reply: Reply,
 ) -> Result<()> {
+    // Agreeing to a question's link is what opens it, and nothing else does.
+    // Only a question that asks for a page is answered that way.
+    if reply == Reply::Open {
+        let Some(page) = tasks.link(id, &question) else {
+            return Ok(());
+        };
+        link::open(&page)?;
+    }
     tasks.reply(id, question, reply)
 }
 
