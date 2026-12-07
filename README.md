@@ -79,6 +79,7 @@ Touge starts from that problem.
 - [x] **M31: Compaction.** Where the agent made the conversation shorter in its own context, in the conversation and in the timeline, with the summary that it kept.
 - [x] **M32: Notices.** What the agent tells the user outside its messages, such as a limit that is near, in the conversation where it came.
 - [x] **M33: Questions.** What the agent asks the user while it works, as a form in the conversation that the task waits for.
+- [x] **M34: Plans.** Every plan that the agent has, as steps or as the text it wrote, in the evidence of a change.
 
 ## Installing
 
