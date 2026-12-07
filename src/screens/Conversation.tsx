@@ -21,7 +21,7 @@ import TaskBar, { type View } from "../components/TaskBar";
 import TaskImages from "../components/TaskImages";
 import Question from "../components/Question";
 import ToolCall from "../components/ToolCall";
-import type { Evidence, Item } from "../conversation";
+import type { Item } from "../conversation";
 import { type Offers, shown } from "../offers";
 
 interface Props {
@@ -66,7 +66,7 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
     await send({ text: last.text, files: last.files, images });
   }
 
-  function content(item: Exclude<Item, Evidence>, isLast: boolean) {
+  function content(item: Exclude<Item, { kind: "summary" }>, isLast: boolean) {
     switch (item.kind) {
       case "tool":
         return <ToolCall item={item} onAnswer={(request, option) => answerTask(id, request, option)} />;
@@ -107,6 +107,11 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
           </details>
         );
       }
+      case "plan":
+      case "planText":
+        return t(item.fresh ? "chat.plan.shown" : "chat.plan.changed");
+      case "planRemoved":
+        return t("chat.plan.removed");
       case "question":
         return <Question item={item} agent={task.agent} onReply={(question, reply) => replyTask(id, question, reply)} />;
       case "notice": {
@@ -150,7 +155,8 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
         {items.map(
           (item, i) =>
             item.kind !== "summary" &&
-            item.kind !== "plan" && (
+            // A plan is in the evidence. Here is only that the agent showed, changed or gave up one.
+            !(item.kind === "plan" && !(item.id && item.fresh)) && (
               <div key={i} className={item.kind === "notice" ? "item told" : `item ${item.kind}`}
                 data-severity={item.kind === "notice" ? item.severity : undefined}>
                 {content(item, i === items.length - 1)}

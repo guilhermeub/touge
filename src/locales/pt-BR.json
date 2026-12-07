@@ -232,7 +232,12 @@
     "interrupted": "Esta resposta foi interrompida. Envie uma mensagem para continuar.",
     "forgot": "O agente não conseguiu retomar a sessão anterior e não conhece a conversa acima.",
     "merged": "Mesclada em {{branch}}.",
-    "pullRequest": "Pull request: {{url}}"
+    "pullRequest": "Pull request: {{url}}",
+    "plan": {
+      "shown": "O agente escreveu um plano. Ele está nas evidências de cada mudança.",
+      "changed": "O agente mudou o plano.",
+      "removed": "O agente desistiu de um plano."
+    }
   },
   "tool": {
     "untitled": "Chamada de ferramenta",

@@ -24,17 +24,38 @@ export function lastSummary(items: Item[]) {
   return item?.summary ?? undefined;
 }
 
-/** The agent's last plan. Marks the steps it was at when it made `change`. */
-export function planOf(items: Item[], change: Change) {
-  const at = new Set<string>();
-  let plan: PlanStep[] = [];
+/** One of the agent's plans: steps, or a text with the file that the agent keeps it in. */
+export type Planned =
+  | { id?: string; steps: { text: string; status: PlanStep["status"]; current: boolean }[] }
+  | { id: string; text: string; path?: string };
+
+/**
+ * The plans that the agent has now, oldest first, without the ones it gave up and the ones with nothing in
+ * them. Marks the steps it was at when it made `change`.
+ */
+export function plansOf(items: Item[], change: Change): Planned[] {
+  // By id. An agent that names no plan has one, under no id.
+  const plans = new Map<string | undefined, { steps: PlanStep[] } | { text: string; path?: string }>();
+  const at = new Map<string | undefined, Set<string>>();
   for (const item of items) {
-    if (item.kind === "plan") plan = item.steps;
+    if (item.kind === "plan") plans.set(item.id, { steps: item.steps });
+    if (item.kind === "planText") plans.set(item.id, { text: item.text, path: item.path });
+    if (item.kind === "planRemoved") plans.delete(item.id);
     if (item.kind === "tool" && change.hunks.some(({ step }) => step === item.tool.id)) {
-      plan.filter(({ status }) => status === "in_progress").forEach(({ text }) => at.add(text));
+      for (const [id, plan] of plans) {
+        if (!("steps" in plan)) continue;
+        const marked = at.get(id) ?? new Set();
+        plan.steps.filter(({ status }) => status === "in_progress").forEach(({ text }) => marked.add(text));
+        at.set(id, marked);
+      }
     }
   }
-  return plan.map(({ text, status }) => ({ text, status, current: at.has(text) }));
+  return [...plans].flatMap(([id, plan]): Planned[] => {
+    if (!("steps" in plan)) return plan.text.trim() === "" ? [] : [{ id: id!, ...plan }];
+    if (plan.steps.length === 0) return [];
+    const steps = plan.steps.map(({ text, status }) => ({ text, status, current: !!at.get(id)?.has(text) }));
+    return [{ id, steps }];
+  });
 }
 
 /** The last tool call that ran `command`, maybe with others. */

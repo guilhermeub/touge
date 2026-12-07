@@ -1509,6 +1509,26 @@ label.line:hover {
   color: var(--muted);
 }
 
+/* A plan that the agent wrote as text: its Markdown as it is, and the file that it keeps it in. */
+.plan-text {
+  max-height: 360px;
+  overflow: auto;
+  margin: 0;
+  color: var(--secondary);
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-file {
+  align-self: flex-start;
+  margin-top: 6px;
+  color: var(--muted);
+  font-family: var(--mono, monospace);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
 .plan li {
   display: flex;
   gap: 8px;
@@ -1674,7 +1694,10 @@ label.line:hover {
 }
 
 .item.thought,
-.item.compaction {
+.item.compaction,
+.item.plan,
+.item.planText,
+.item.planRemoved {
   color: var(--muted);
 }
 

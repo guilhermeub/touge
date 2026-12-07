@@ -7,7 +7,7 @@ import ContextTab from "./ContextTab";
 import ErrorMessage from "./ErrorMessage";
 import Step from "./Step";
 import Splitter, { usePanel } from "./Splitter";
-import { type Change, findCommand, lastSummary, planOf, toolItems } from "../review";
+import { type Change, findCommand, lastSummary, plansOf, toolItems } from "../review";
 import { useApp } from "../run";
 import { useStored } from "../stored";
 import type { ReviewState } from "../useReview";
@@ -30,7 +30,8 @@ interface Props {
 export default function EvidencePanel({ task, items, change, review, onOpenFile, onShowApp }: Props) {
   const { t } = useTranslation();
   const [tab, setTab] = useStored<(typeof tabs)[number]>("touge.inspector", "evidence");
-  const plan = change ? planOf(items, change) : [];
+  const plans = change ? plansOf(items, change) : [];
+  const root = review.data?.root ?? "";
   const steps = toolItems(items);
   const own = steps.filter(({ tool }) => change?.hunks.some(({ step }) => step === tool.id));
   const summary = lastSummary(items);
@@ -56,22 +57,38 @@ export default function EvidencePanel({ task, items, change, review, onOpenFile,
         {tab === "timeline" && <Timeline task={task} items={items} review={review} />}
         {tab === "context" && <ContextTab items={items} change={change} root={review.data?.root ?? ""} onOpenFile={onOpenFile} />}
         <div className="evidence-body" hidden={tab !== "evidence"}>
-          {plan.length > 0 && (
-            <section>
+          {plans.map((plan, i) => (
+            <section key={plan.id ?? i}>
               <h3>{t("evidence.plan")}</h3>
-              <ol className="plan">
-                {plan.map(({ text, status, current }, i) => {
-                  const Mark = current ? ChevronRight : status === "completed" ? Check : Dot;
-                  return (
-                    <li key={i} className={status} aria-current={current ? "step" : undefined}>
-                      <Mark aria-hidden="true" size={13} />
-                      {text}
-                    </li>
-                  );
-                })}
-              </ol>
+              {"steps" in plan ? (
+                <ol className="plan">
+                  {plan.steps.map(({ text, status, current }, i) => {
+                    const Mark = current ? ChevronRight : status === "completed" ? Check : Dot;
+                    return (
+                      <li key={i} className={status} aria-current={current ? "step" : undefined}>
+                        <Mark aria-hidden="true" size={13} />
+                        {text}
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <>
+                  {/* The agent's Markdown, as it wrote it. */}
+                  <pre className="plan-text">{plan.text}</pre>
+                  {plan.path &&
+                    // Only a file of the task opens here. Another one is named, and nothing more.
+                    (plan.path.startsWith(`${root}/`) ? (
+                      <button type="button" className="plan-file" onClick={() => onOpenFile(plan.path!.slice(root.length + 1))}>
+                        {plan.path.slice(root.length + 1)}
+                      </button>
+                    ) : (
+                      <code className="plan-file">{plan.path}</code>
+                    ))}
+                </>
+              )}
             </section>
-          )}
+          ))}
           <section>
             <h3>{t("evidence.steps")}</h3>
             {own.length === 0 && <p>{t("evidence.noSteps")}</p>}

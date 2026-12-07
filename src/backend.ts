@@ -183,7 +183,11 @@ export type TaskEvent =
   /** Kept apart from the conversation: only the last one of a task, which also comes when no agent runs. */
   | { type: "usage"; used: number; size: number; cost?: Cost }
   | { type: "tool"; tool: Tool }
-  | { type: "plan"; steps: PlanStep[] }
+  /** One of the agent's plans, whole. Replaces the plan with this id, or the only plan of an agent that names none. */
+  | { type: "plan"; id?: string; steps: PlanStep[] }
+  /** The same, for a plan that is Markdown. `path` is the file the agent keeps it in, absolute. */
+  | { type: "planText"; id: string; text: string; path?: string }
+  | { type: "planRemoved"; id: string }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
   /** The agent asks the user something. One that is not `shown` was closed by Touge and waits for nothing. */
   | { type: "question"; id: string; message: string; title?: string; fields: Field[]; shown: boolean }
