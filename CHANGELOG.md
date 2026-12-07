@@ -18,6 +18,7 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 - An agent can ask you something while it works: a form in the conversation, with text, numbers, yes or no and lists to choose from. The task waits for you until you answer or refuse, and Touge notifies you as it does for a permission.
 - The evidence of a change shows every plan that the agent has, not only one list of steps: a plan written as text is shown whole, with the file that the agent keeps it in. The conversation says where the agent wrote, changed or gave up a plan.
 - The conversation shows the subagents that an agent hands work to, each as a block that opens to what happened in it. A permission or a question of a subagent is answered in its block, the list of what waits says which subagent asks, and the steps of a change say which subagent made them.
+- An agent can ask you to go to a page, to sign in to a service or to allow access to it. The conversation shows the whole address, with the place it leads to in a stronger color, and the page opens in your browser only when you press the button. Touge opens pages over HTTPS only, or on this computer, and warns of a name that may pass for another.
 
 ### Changed
 
