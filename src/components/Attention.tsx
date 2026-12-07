@@ -38,12 +38,15 @@ export default function Attention({ pending, enabled, onEnabled, onOpen }: Props
         <h2 id="attention-title">{t("attention.title")}</h2>
         <div className="attention-items">
           {pending.length === 0 && <p className="muted">{t("attention.empty")}</p>}
-          {pending.map(({ task, kind, request, question }) => (
+          {pending.map(({ task, kind, request, question }) => {
+            const from = (request ?? question)?.from;
+            return (
             <section key={`${task.id}-${kind}-${request?.id ?? question?.id}`} className={kind}>
               <button type="button" className="row" onClick={() => show(task.id)}>
                 <span className="name">{task.title}</span>
                 <small>{t(`attention.kind.${kind}`)}</small>
               </button>
+              {from && <p className="asked by">{t("subagent.asks", { name: from.title ?? t("subagent.untitled") })}</p>}
               {/* Answered in the task, next to what the agent was doing when it asked. */}
               {question && <p className="asked">{question.message}</p>}
               {request && (
@@ -53,7 +56,8 @@ export default function Attention({ pending, enabled, onEnabled, onOpen }: Props
                 />
               )}
             </section>
-          ))}
+            );
+          })}
         </div>
         <label className="check">
           <input type="checkbox" checked={enabled} onChange={(event) => onEnabled(event.target.checked)} />

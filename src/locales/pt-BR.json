@@ -197,6 +197,21 @@
     "nearlyFull": "O contexto do agente está quase cheio",
     "cost": "Quanto a sessão desta tarefa custou, na conta do agente"
   },
+  "subagent": {
+    "untitled": "Subagente",
+    "main": "o agente principal",
+    "other": "outra sessão",
+    "from": "De {{from}}",
+    "fromTo": "De {{from}} para {{to}}",
+    "by": "por {{name}}",
+    "asks": "Quem pede: {{name}}",
+    "state": {
+      "running": "Trabalhando",
+      "requiresAction": "Aguardando você",
+      "done": "Concluído",
+      "halted": "Parado"
+    }
+  },
   "chat": {
     "notice": {
       "info": "O agente diz",

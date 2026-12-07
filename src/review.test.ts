@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { Hunk, TaskEvent } from "./backend.ts";
 import { addEvents } from "./conversation.ts";
-import { plansOf } from "./review.ts";
+import { groupBySteps, plansOf, toolItems } from "./review.ts";
 
 const step = (text: string, status: "pending" | "in_progress" | "completed") => ({ text, status });
 const tool = (id: string): TaskEvent => ({ type: "tool", tool: { id, title: id, status: "completed" } });
@@ -43,4 +43,20 @@ test("an agent that names no plan has one, and a plan may change from steps to t
     { id: undefined, steps: [{ ...step("Two", "pending"), current: false }] },
     { id: "a", text: "Now as text", path: undefined },
   ]);
+});
+
+test("a change that a subagent made has its steps, and marks the task's plan like any other", () => {
+  const events: TaskEvent[] = [
+    { type: "plan", id: "a", steps: [step("Write", "in_progress")] },
+    { type: "subagent", session: "c1", title: "Writer", state: "running" },
+    { type: "child", session: "c1", event: { type: "plan", id: "a", steps: [step("Its own", "in_progress")] } },
+    { type: "child", session: "c1", event: tool("t1") },
+    tool("t2"),
+  ];
+  const items = addEvents([], events);
+  assert.deepEqual(toolItems(items).map(({ tool, by }) => [tool.id, by]), [["t1", "Writer"], ["t2", undefined]]);
+  // The subagent's own plan is not the task's.
+  assert.deepEqual(plansOf(items, change), [{ id: "a", steps: [{ ...step("Write", "in_progress"), current: true }] }]);
+  const [group] = groupBySteps([{ id: "h", step: "t1" } as Hunk], items);
+  assert.equal(group.title, "t1");
 });

@@ -1,4 +1,15 @@
-import type { Choice, CompactionStatus, Field, PlanStep, QuestionReply, Severity, Summary, TaskEvent, Tool } from "./backend";
+import type {
+  Choice,
+  CompactionStatus,
+  Field,
+  PlanStep,
+  QuestionReply,
+  Severity,
+  Summary,
+  TaskEvent,
+  Tool,
+  Work,
+} from "./backend";
 
 export type Item =
   | { kind: "user"; text: string; files?: string[]; images?: string[] }
@@ -14,7 +25,25 @@ export type Item =
   /** Something the agent told the user here, outside what it says. The agent does not keep it. */
   | { kind: "notice"; severity: Severity; title: string; description?: string }
   | Evidence
+  | SubagentItem
+  | MessageItem
   | ToolItem;
+
+/**
+ * A session that the agent handed part of the work to, where the agent first spoke of it. `items` is what
+ * happened in it, which may have subagents of its own. Without a `title` the agent gave it none.
+ */
+export type SubagentItem = {
+  kind: "subagent";
+  session: string;
+  title?: string;
+  description?: string;
+  state: Work;
+  items: Item[];
+};
+
+/** A message between two of the agent's sessions. Without `from`, the agent does not say who wrote it. */
+export type MessageItem = { kind: "message"; id: string; from?: string; to?: string; text: string };
 
 /** The repository's setup command. `ok` is set when it has ended. */
 export type SetupItem = { kind: "setup"; command: string; ok?: boolean; output?: string };
@@ -46,8 +75,11 @@ export type QuestionItem = {
   reply?: QuestionReply;
 };
 
-/** `options` is set while the tool call waits for the user's permission. */
-export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
+/**
+ * `options` is set while the tool call waits for the user's permission. `by` is the subagent that made the
+ * call, where the calls of all sessions are told together: its title, empty if it has none.
+ */
+export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[]; by?: string };
 
 /** Adds a tool call, or merges changes into the one with the same id. */
 function mergeTool(items: Item[], tool: Tool, options?: Choice[]): Item[] {
@@ -81,7 +113,56 @@ function planned(items: Item[], id: string | undefined): boolean {
   return last !== undefined && last.kind !== "planRemoved";
 }
 
-/** Closes tool calls that will not finish and permissions nobody can answer. */
+/** Changes the message with this id, which is added where the agent first sent it. */
+function mergeMessage(items: Item[], id: string, change: (old: MessageItem) => MessageItem): Item[] {
+  const index = items.findLastIndex((item) => item.kind === "message" && item.id === id);
+  if (index < 0) return [...items, change({ kind: "message", id, text: "" })];
+  return items.with(index, change(items[index] as MessageItem));
+}
+
+/** Changes the subagent with this session, however deep. Returns nothing if no subagent has it. */
+function inSubagent(items: Item[], session: string, change: (old: SubagentItem) => SubagentItem): Item[] | undefined {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (item.kind !== "subagent") continue;
+    if (item.session === session) return items.with(i, change(item));
+    const inner = inSubagent(item.items, session, change);
+    if (inner) return items.with(i, { ...item, items: inner });
+  }
+}
+
+/** Whether something in these items waits for the user: a permission or a question. */
+export const waits = (items: Item[]): boolean =>
+  items.some(
+    (item) =>
+      (item.kind === "tool" && item.options !== undefined) ||
+      (item.kind === "question" && item.shown && !item.reply) ||
+      (item.kind === "subagent" && waits(item.items)),
+  );
+
+/** The tool calls of a subagent and of its own subagents, in order, each with who made it. */
+function toolsOf(subagent: SubagentItem): ToolItem[] {
+  return subagent.items.flatMap((item) => {
+    if (item.kind === "tool") return [{ ...item, by: subagent.title ?? "" }];
+    return item.kind === "subagent" ? toolsOf(item) : [];
+  });
+}
+
+/** The conversation with each subagent replaced by its tool calls: what was done, whoever did it. */
+export const withSubagentTools = (items: Item[]): Item[] =>
+  items.flatMap((item) => (item.kind === "subagent" ? toolsOf(item) : [item]));
+
+/** What each subagent is called, by its session. One without a title has none here either. */
+export function subagentTitles(items: Item[], titles = new Map<string, string | undefined>()) {
+  for (const item of items) {
+    if (item.kind !== "subagent") continue;
+    titles.set(item.session, item.title);
+    subagentTitles(item.items, titles);
+  }
+  return titles;
+}
+
+/** Closes tool calls that will not finish and permissions nobody can answer. Leaves the subagents' own. */
 function abandonTools(items: Item[]): Item[] {
   return items.map((item) => {
     // An agent that is gone finishes nothing.
@@ -92,6 +173,15 @@ function abandonTools(items: Item[]): Item[] {
     const done = item.tool.status === "completed" || item.tool.status === "failed";
     const tool: Tool = done ? item.tool : { ...item.tool, status: "cancelled" };
     return { kind: "tool", tool };
+  });
+}
+
+/** The same in every subagent, when the agent is gone: nobody knows what they were doing. */
+function abandonAll(items: Item[]): Item[] {
+  return abandonTools(items).map((item) => {
+    if (item.kind !== "subagent") return item;
+    const live = item.state === "running" || item.state === "requiresAction";
+    return { ...item, state: live ? "unknown" : item.state, items: abandonAll(item.items) };
   });
 }
 
@@ -172,6 +262,31 @@ function add(items: Item[], event: TaskEvent): Item[] {
       return replied(items, event.id, event.reply);
     case "cancelled":
       return abandonTools(items);
+    case "subagent": {
+      const { session, title, description, state } = event;
+      // Absent leaves what was there. Null takes it away.
+      const change = (old: SubagentItem): SubagentItem => ({
+        ...old,
+        title: title === undefined ? old.title : (title ?? undefined),
+        description: description === undefined ? old.description : (description ?? undefined),
+        state: state ?? old.state,
+      });
+      const index = items.findLastIndex((item) => item.kind === "subagent" && item.session === session);
+      if (index >= 0) return items.with(index, change(items[index] as SubagentItem));
+      return [...items, change({ kind: "subagent", session, state: "unknown", items: [] })];
+    }
+    case "child": {
+      const { session, event: inner } = event;
+      const known = inSubagent(items, session, (old) => ({ ...old, items: add(old.items, inner) }));
+      // A session that the agent never spoke of. It is shown by itself, because nobody knows whose it is.
+      return known ?? [...items, { kind: "subagent", session, state: "unknown", items: add([], inner) }];
+    }
+    case "message": {
+      const { id, from, to, text } = event;
+      return mergeMessage(items, id, (old) => ({ ...old, from, to, text: text ?? old.text }));
+    }
+    case "messagePiece":
+      return mergeMessage(items, event.id, (old) => ({ ...old, text: old.text + event.text }));
     case "turnEnded":
       if (event.reason === "end_turn") return items;
       return [...items, { kind: "note", note: event.reason === "cancelled" ? "stopped" : "endedEarly" }];
@@ -184,9 +299,9 @@ function add(items: Item[], event: TaskEvent): Item[] {
     case "turnFailed":
       return [...items, { kind: "error", error: event.error }];
     case "interrupted":
-      return [...abandonTools(items).map(abandonSetup), { kind: "note", note: "interrupted" }];
+      return [...abandonAll(items).map(abandonSetup), { kind: "note", note: "interrupted" }];
     case "stopped":
-      return [...abandonTools(items), { kind: "error", error: event.error }];
+      return [...abandonAll(items), { kind: "error", error: event.error }];
   }
 }
 

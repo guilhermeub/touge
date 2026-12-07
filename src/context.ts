@@ -1,4 +1,4 @@
-import type { Item, ToolItem } from "./conversation.ts";
+import { type Item, type ToolItem, withSubagentTools } from "./conversation.ts";
 import type { Change } from "./review.ts";
 
 /** What the agent looked at in the turns that made a change, as far as its steps tell. */
@@ -18,7 +18,9 @@ export interface Context {
 /** A path as the diff has it: inside the worktree and without it. */
 const inside = (root: string, path: string) => (path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path);
 
-export function contextOf(items: Item[], change: Change, root: string): Context {
+export function contextOf(all: Item[], change: Change, root: string): Context {
+  // What a subagent read or ran counts like what the task's own session did.
+  const items = withSubagentTools(all);
   const steps = new Set(change.hunks.map(({ step }) => step));
   const made = (item: Item) => item.kind === "tool" && steps.has(item.tool.id);
   const turns: Item[][] = [[]];

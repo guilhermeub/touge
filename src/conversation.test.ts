@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TaskEvent } from "./backend.ts";
-import { addEvents, compactedTurns } from "./conversation.ts";
+import { addEvents, compactedTurns, type Item, subagentTitles, waits, withSubagentTools } from "./conversation.ts";
 
 test("a compaction stays where it began and takes what the agent says of it later", () => {
   const events: TaskEvent[] = [
@@ -63,4 +63,90 @@ test("a question takes its answer, and one that nobody answered is closed with t
   // One that Touge closed by itself has no answer to wait for.
   const [closed] = addEvents([], [ask("q2", false), { type: "interrupted" }]);
   assert.equal(closed.kind === "question" && closed.reply, undefined);
+});
+
+const child = (session: string, event: TaskEvent): TaskEvent => ({ type: "child", session, event });
+
+test("what a subagent does stays in its block, however deep, where the agent first spoke of it", () => {
+  const events: TaskEvent[] = [
+    { type: "text", messageId: "m1", text: "Handing it over." },
+    { type: "subagent", session: "c1", title: "Tests", description: "Runs them", state: "running" },
+    { type: "text", messageId: "m2", text: "Meanwhile." },
+    child("c1", { type: "text", messageId: "a", text: "On " }),
+    child("c1", { type: "text", messageId: "a", text: "it." }),
+    // Its own subagent is told in its session, and so is inside it.
+    child("c1", { type: "subagent", session: "c2", state: "running" }),
+    child("c2", { type: "tool", tool: { id: "t1", title: "cargo test", status: "completed" } }),
+    // Absent leaves the title, and null takes the description away.
+    { type: "subagent", session: "c1", description: null, state: "done" },
+    { type: "message", id: "x", from: "c1", to: "main", text: "All " },
+    { type: "messagePiece", id: "x", text: "green." },
+  ];
+  const items = addEvents([], events);
+  assert.deepEqual(items, [
+    { kind: "agent", messageId: "m1", text: "Handing it over." },
+    {
+      kind: "subagent",
+      session: "c1",
+      title: "Tests",
+      description: undefined,
+      state: "done",
+      items: [
+        { kind: "agent", messageId: "a", text: "On it." },
+        {
+          kind: "subagent",
+          session: "c2",
+          title: undefined,
+          description: undefined,
+          state: "running",
+          items: [{ kind: "tool", tool: { id: "t1", title: "cargo test", status: "completed" }, options: undefined }],
+        },
+      ],
+    },
+    { kind: "agent", messageId: "m2", text: "Meanwhile." },
+    { kind: "message", id: "x", from: "c1", to: "main", text: "All green." },
+  ]);
+  assert.deepEqual([...subagentTitles(items)], [["c1", "Tests"], ["c2", undefined]]);
+  // Where every session's calls are told together, each says who made it.
+  const [call] = withSubagentTools(items).filter((item) => item.kind === "tool");
+  assert.equal(call.kind === "tool" && call.by, "");
+
+  // A session that the agent never spoke of is shown by itself.
+  const [lost] = addEvents([], [child("c9", { type: "text", messageId: null, text: "Hello" })]);
+  assert.equal(lost.kind === "subagent" && lost.session === "c9" && lost.state === "unknown" && lost.items.length, 1);
+});
+
+test("stopping the turn leaves what a subagent waits for until the subagent stops", () => {
+  const tool = { id: "t1", title: "rm -rf build" };
+  const asks: TaskEvent[] = [
+    { type: "tool", tool: { id: "t0", title: "ls", status: "in_progress" } },
+    { type: "subagent", session: "c1", state: "requiresAction" },
+    child("c1", { type: "permission", id: "t1", tool, options: [{ id: "yes", name: "Allow", kind: "allow_once" }] }),
+    child("c1", { type: "question", id: "q1", message: "Sure?", fields: [], shown: true }),
+  ];
+  const inside = (items: Item[]) => {
+    const block = items.find((item) => item.kind === "subagent");
+    return block?.kind === "subagent" ? block : assert.fail();
+  };
+  const waiting = addEvents([], asks);
+  assert.equal(waits(waiting), true);
+
+  const stopped = addEvents(waiting, [{ type: "cancelled" }]);
+  assert.equal(stopped[0].kind === "tool" && stopped[0].tool.status, "cancelled");
+  assert.equal(waits(stopped), true);
+
+  // An answer finds the request in the subagent's session.
+  const answered = addEvents(stopped, [child("c1", { type: "answered", id: "t1" })]);
+  assert.equal(waits(answered), true);
+  const replied = addEvents(answered, [child("c1", { type: "replied", id: "q1", reply: { action: "decline" } })]);
+  assert.equal(waits(replied), false);
+
+  const closed = addEvents(stopped, [{ type: "subagent", session: "c1", state: "halted" }, child("c1", { type: "cancelled" })]);
+  assert.equal(waits(closed), false);
+  assert.deepEqual(inside(closed).items[0], { kind: "tool", tool: { ...tool, status: "cancelled" } });
+
+  // An agent that is gone takes its subagents with it: nobody knows what they were doing.
+  const gone = addEvents(waiting, [{ type: "interrupted" }]);
+  assert.equal(waits(gone), false);
+  assert.equal(inside(gone).state, "unknown");
 });

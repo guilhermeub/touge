@@ -39,7 +39,7 @@ pub struct Task {
     /// What the agent is doing, in its own words.
     pub activity: Option<String>,
     pub agent: Option<String>,
-    #[serde(skip)]
+    /// The agent's session, which tells its own messages from its subagents'.
     pub session: Option<String>,
     /// Which agent runs the task. Tasks from before there was a choice have none.
     pub kind: Option<String>,
