@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Field } from "./backend.ts";
-import { answer, problem, said, start } from "./question.ts";
+import { answer, page, problem, said, start } from "./question.ts";
 
 const name: Field = { name: "name", required: true, kind: "text", min: 2, max: 5, format: null, default: null };
 const mail: Field = { name: "mail", required: false, kind: "text", min: null, max: null, format: "email", default: null };
@@ -47,4 +47,15 @@ test("an answer is read with the titles of its options", () => {
   assert.equal(said(tags, ["pg", "my"]), "Postgres, MySQL");
   assert.equal(said(port, 5433), "5433");
   assert.equal(said(undefined, true), "true");
+});
+
+test("the address of a page is split around the place it leads to", () => {
+  const plain = page("https://agent.example.com:8443/connect?id=1#top");
+  assert.deepEqual(plain, { before: "https://", host: "agent.example.com:8443", after: "/connect?id=1#top", odd: false });
+  assert.deepEqual(page("http://localhost:3000/"), { before: "http://", host: "localhost:3000", after: "/", odd: false });
+  // A name that is not written as it is read may pass for another.
+  assert.equal(page("https://xn--pple-43d.com/")?.odd, true);
+  assert.equal(page("https://login.xn--pple-43d.com/")?.odd, true);
+  assert.equal(page("https://xn.example.com/")?.odd, false);
+  assert.equal(page("not an address"), undefined);
 });

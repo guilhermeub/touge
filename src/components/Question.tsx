@@ -2,13 +2,14 @@ import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Field, QuestionReply } from "../backend";
 import type { QuestionItem } from "../conversation";
-import { answer, type Draft, problem, said, start } from "../question";
+import { answer, type Draft, page, problem, said, start } from "../question";
+import ErrorMessage from "./ErrorMessage";
 
 interface Props {
   item: QuestionItem;
   /** The name of the agent that asks. */
   agent: string | null;
-  onReply: (id: string, reply: QuestionReply) => void;
+  onReply: (id: string, reply: QuestionReply) => Promise<void>;
 }
 
 /** A question of the agent: a form while it waits, and then what the user did with it. */
@@ -18,24 +19,53 @@ export default function Question({ item, agent, onReply }: Props) {
   const [draft, setDraft] = useState<Draft>(() => start(item.fields));
   // Nothing is called wrong before the user tries to send it.
   const [tried, setTried] = useState(false);
+  const [error, setError] = useState<unknown>();
   const asks = t("question.asks", { agent: agent ?? t("question.agent") });
+  const parts = item.link ? page(item.link) : undefined;
+  // Text and never a link: only the button opens it, after the user read where it leads.
+  const address = item.link && (
+    <p className="page">
+      {parts ? (
+        <>
+          {parts.before}
+          <b>{parts.host}</b>
+          {parts.after}
+        </>
+      ) : (
+        item.link
+      )}
+    </p>
+  );
 
   if (!item.shown) {
     return (
       <section className="ask closed">
-        <p className="muted">{t("question.unknown")}</p>
+        <p className="muted">{t(item.link ? "question.link.refused" : "question.unknown")}</p>
         <p>{item.message}</p>
+        {address}
       </section>
     );
   }
 
   if (item.reply) {
     const values = item.reply.action === "accept" ? Object.entries(item.reply.values) : [];
+    // Done some other way while the question waited here.
+    const elsewhere = item.reply.action === "cancel" && item.finished;
+    const refused = item.reply.action === "decline" && item.link;
+    const outcome = elsewhere
+      ? "question.link.elsewhere"
+      : refused
+        ? "question.link.declined"
+        : (`question.reply.${item.reply.action}` as const);
     return (
       <section className="ask closed">
         <p className="muted">{asks}</p>
         <p>{item.message}</p>
-        <p className="muted">{t(`question.reply.${item.reply.action}`)}</p>
+        {address}
+        <p className="muted">{t(outcome)}</p>
+        {item.reply.action === "open" && (
+          <p className="muted">{t(item.finished ? "question.link.finished" : "question.link.waiting")}</p>
+        )}
         {values.length > 0 && (
           <dl>
             {values.map(([name, value]) => {
@@ -49,6 +79,34 @@ export default function Question({ item, agent, onReply }: Props) {
             })}
           </dl>
         )}
+      </section>
+    );
+  }
+
+  if (item.link) {
+    return (
+      <section className="ask">
+        <p className="muted">{asks}</p>
+        <p>{item.message}</p>
+        <p className="muted">{t("question.link.leads")}</p>
+        {address}
+        {parts?.odd && <p className="wrong">{t("question.link.odd", { host: parts.host })}</p>}
+        {error !== undefined && <ErrorMessage error={error} />}
+        <div className="choices">
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setError(undefined);
+              onReply(item.id, { action: "open" }).catch(setError);
+            }}
+          >
+            {t("question.link.open")}
+          </button>
+          <button type="button" onClick={() => onReply(item.id, { action: "decline" })}>
+            {t("question.link.decline")}
+          </button>
+        </div>
       </section>
     );
   }

@@ -617,7 +617,8 @@
     "noCheckCommand": "This repository has no check command. Set one in Commands.",
     "notification": "The system refused the notification.",
     "fileExists": "There already is a file with this name.",
-    "pattern": "This regular expression is not valid."
+    "pattern": "This regular expression is not valid.",
+    "link": "The page could not be opened in the browser."
   },
   "question": {
     "asks": "{{agent}} asks",
@@ -631,6 +632,7 @@
     "unknown": "The agent asked something that this version of Touge cannot show, so Touge closed the question without an answer.",
     "reply": {
       "accept": "You answered:",
+      "open": "You agreed to go to the page.",
       "decline": "You did not want to answer.",
       "cancel": "Nobody answered: the agent stopped first."
     },
@@ -646,6 +648,17 @@
       "tooLarge": "At most {{limit}}.",
       "tooFew": "Choose at least {{limit}}.",
       "tooMany": "Choose at most {{limit}}."
+    },
+    "link": {
+      "leads": "The agent asks you to go to this page. What you do there is not shown to Touge.",
+      "odd": "Check the name {{host}}: it has letters that can look like those of another name.",
+      "open": "Open in the browser",
+      "decline": "Do not open",
+      "waiting": "The agent has not said whether what it asked for is done.",
+      "finished": "The agent says that it is done.",
+      "elsewhere": "It was done before you answered here.",
+      "declined": "You did not want to open the page.",
+      "refused": "The agent asked you to go to an address that Touge does not open, so Touge refused the question. Touge opens pages over HTTPS only."
     }
   }
 }

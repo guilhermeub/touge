@@ -76,3 +76,24 @@ export function said(field: Field | undefined, value: Answer): string {
   if (Array.isArray(value)) return value.map(title).join(", ");
   return typeof value === "string" ? title(value) : String(value);
 }
+
+/** A page's address in three parts, so that the place it leads to stands out from the rest. */
+export type Page = {
+  before: string;
+  /** The host, and the port if the address has one. */
+  host: string;
+  after: string;
+  /** Whether the host's name may look like another: it has letters that are not written as they are read. */
+  odd: boolean;
+};
+
+/** Splits the address of a page that a question sends the user to. `undefined` if it is not an address. */
+export function page(link: string): Page | undefined {
+  if (!URL.canParse(link)) return undefined;
+  const { protocol, host, hostname } = new URL(link);
+  const before = `${protocol}//`;
+  // Touge's own check wrote the address, so it starts with these two.
+  if (!link.startsWith(before + host)) return undefined;
+  const odd = hostname.split(".").some((label) => label.startsWith("xn--"));
+  return { before, host, after: link.slice(before.length + host.length), odd };
+}

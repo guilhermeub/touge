@@ -65,6 +65,22 @@ test("a question takes its answer, and one that nobody answered is closed with t
   assert.equal(closed.kind === "question" && closed.reply, undefined);
 });
 
+test("a question with a page tells that the user went there, and then that it is done", () => {
+  const link = "https://agent.example.com/connect";
+  const ask: TaskEvent = { type: "question", id: "q1", message: "Authorize.", fields: [], link, shown: true };
+  const asked = (items: Item[]) => {
+    const item = items.at(-1);
+    return item?.kind === "question" ? item : assert.fail();
+  };
+  const waiting = addEvents([], [ask]);
+  assert.deepEqual([asked(waiting).link, waits(waiting)], [link, true]);
+  const opened = addEvents(waiting, [{ type: "replied", id: "q1", reply: { action: "open" } }]);
+  assert.deepEqual([asked(opened).finished, waits(opened)], [undefined, false]);
+  // Said for a question that nobody asked, it changes nothing.
+  const done = addEvents(opened, [{ type: "finished", id: "q9" }, { type: "finished", id: "q1" }]);
+  assert.deepEqual([asked(done).reply, asked(done).finished], [{ action: "open" }, true]);
+});
+
 const child = (session: string, event: TaskEvent): TaskEvent => ({ type: "child", session, event });
 
 test("what a subagent does stays in its block, however deep, where the agent first spoke of it", () => {
