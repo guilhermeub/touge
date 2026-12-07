@@ -197,6 +197,21 @@
     "nearlyFull": "The agent's context is nearly full",
     "cost": "What this task's session has cost, as the agent counts it"
   },
+  "subagent": {
+    "untitled": "Subagent",
+    "main": "the main agent",
+    "other": "another session",
+    "from": "From {{from}}",
+    "fromTo": "From {{from}} to {{to}}",
+    "by": "by {{name}}",
+    "asks": "Asked by {{name}}",
+    "state": {
+      "running": "Working",
+      "requiresAction": "Waiting for you",
+      "done": "Done",
+      "halted": "Stopped"
+    }
+  },
   "chat": {
     "notice": {
       "info": "The agent says",

@@ -1,5 +1,5 @@
 import type { Comment, Hunk, Line, PlanStep, Summary } from "./backend";
-import type { Item, ToolItem } from "./conversation";
+import { type Item, type ToolItem, withSubagentTools } from "./conversation.ts";
 
 /** Hunks that are reviewed together. */
 export interface Change {
@@ -11,7 +11,9 @@ export interface Change {
   hunks: Hunk[];
 }
 
-export const toolItems = (items: Item[]) => items.filter((item): item is ToolItem => item.kind === "tool");
+/** Every tool call, with the subagents' where each subagent started. */
+export const toolItems = (items: Item[]) =>
+  withSubagentTools(items).filter((item): item is ToolItem => item.kind === "tool");
 
 /** What a step did: the agent's description, or else the command or file. */
 export function describe({ tool }: ToolItem) {
@@ -37,7 +39,8 @@ export function plansOf(items: Item[], change: Change): Planned[] {
   // By id. An agent that names no plan has one, under no id.
   const plans = new Map<string | undefined, { steps: PlanStep[] } | { text: string; path?: string }>();
   const at = new Map<string | undefined, Set<string>>();
-  for (const item of items) {
+  // The plans are the task's own. A change may be a subagent's.
+  for (const item of withSubagentTools(items)) {
     if (item.kind === "plan") plans.set(item.id, { steps: item.steps });
     if (item.kind === "planText") plans.set(item.id, { text: item.text, path: item.path });
     if (item.kind === "planRemoved") plans.delete(item.id);

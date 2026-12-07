@@ -11,6 +11,7 @@ export default function Step({ item }: { item: ToolItem }) {
       <summary>
         {describe(item) ?? t("tool.untitled")}
         {tool.status === "failed" && <b> {t("tool.status.failed")}</b>}
+        {item.by !== undefined && <small> {t("subagent.by", { name: item.by || t("subagent.untitled") })}</small>}
       </summary>
       <pre>{[tool.title, output(item)].filter(Boolean).join("\n\n")}</pre>
     </details>

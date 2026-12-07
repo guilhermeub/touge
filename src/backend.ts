@@ -132,6 +132,8 @@ export type QuestionReply =
 export interface Asked {
   id: string;
   message: string;
+  /** The subagent that asks, if one does and not the task's own session. */
+  from?: Subagent;
 }
 
 /** How much a notice matters, as the agent sees it. Only a hint. */
@@ -193,7 +195,18 @@ export type TaskEvent =
   | { type: "question"; id: string; message: string; title?: string; fields: Field[]; shown: boolean }
   | { type: "replied"; id: string; reply: QuestionReply }
   | { type: "answered"; id: string }
+  /** From a subagent: it stopped with work unfinished, and no longer waits for any answer. */
   | { type: "cancelled" }
+  /**
+   * A session that the agent handed work to: a new one, or changes to the known one. An absent title,
+   * description or state stays as it was, and a null one is taken away.
+   */
+  | { type: "subagent"; session: string; title?: string | null; description?: string | null; state?: Work }
+  /** Something that happened in a subagent's session, and not in the task's own. */
+  | { type: "child"; session: string; event: TaskEvent }
+  /** A message between two of the agent's sessions, whole. A text replaces the pieces before it. */
+  | { type: "message"; id: string; from?: string; to?: string; text?: string }
+  | { type: "messagePiece"; id: string; text: string }
   | { type: "turnEnded"; reason: string }
   | { type: "summary"; summary: Summary | null }
   | { type: "merged"; branch: string }
@@ -201,6 +214,15 @@ export type TaskEvent =
   | { type: "turnFailed"; error: AppError }
   | { type: "interrupted" }
   | { type: "stopped"; error: AppError };
+
+/** What a subagent is doing, as the agent last said. `halted` stopped before the end of its work. */
+export type Work = "running" | "requiresAction" | "done" | "halted" | "unknown";
+
+/** A session that a task's agent handed work to. Without a title, the agent gave it none. */
+export interface Subagent {
+  session: string;
+  title: string | null;
+}
 
 export interface Task {
   id: number;
@@ -210,6 +232,8 @@ export interface Task {
   /** What the agent is doing, in its own words. */
   activity: string | null;
   agent: string | null;
+  /** The agent's session of the task, once it has one. */
+  session: string | null;
   /** Which agent runs the task: its id among the agents. Tasks from before there was a choice have none. */
   kind: string | null;
   /** The permissions that the agent waits for, oldest first. */
@@ -228,6 +252,8 @@ export interface Request {
   /** What the agent wants to do. */
   tool: Tool;
   options: Choice[];
+  /** The subagent that asks, if one does and not the task's own session. */
+  from?: Subagent;
 }
 
 /** Removed lines have no new number, and added lines have no old one. */

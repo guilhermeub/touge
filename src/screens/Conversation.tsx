@@ -1,5 +1,5 @@
 import { CircleX, Info, TriangleAlert } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type Ask,
@@ -21,7 +21,7 @@ import TaskBar, { type View } from "../components/TaskBar";
 import TaskImages from "../components/TaskImages";
 import Question from "../components/Question";
 import ToolCall from "../components/ToolCall";
-import type { Item } from "../conversation";
+import { type Item, subagentTitles, waits } from "../conversation";
 import { type Offers, shown } from "../offers";
 
 interface Props {
@@ -41,6 +41,13 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
   const { id, status } = task;
   const working = status === "running" || status === "approval";
   const { commands, modes, current, settings, set, images: accepts } = shown(task.kind, offers);
+  const titles = useMemo(() => subagentTitles(items), [items]);
+
+  /** Who a session of the agent is, in a message between two of them. */
+  function party(session?: string) {
+    if (session !== undefined && titles.has(session)) return titles.get(session) ?? t("subagent.untitled");
+    return session !== undefined && session === task.session ? t("subagent.main") : t("subagent.other");
+  }
 
   // Follow the reply, unless the user scrolled up to read.
   useEffect(() => {
@@ -112,6 +119,29 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
         return t(item.fresh ? "chat.plan.shown" : "chat.plan.changed");
       case "planRemoved":
         return t("chat.plan.removed");
+      case "subagent":
+        return (
+          // Closed, unless it waits for the user: the agent follows its subagents, and tells what came of them.
+          <details open={waits(item.items)}>
+            <summary>
+              <span className="name">{item.title ?? t("subagent.untitled")}</span>
+              {item.state !== "unknown" && <small>{t(`subagent.state.${item.state}`)}</small>}
+            </summary>
+            {item.description && <p className="muted">{item.description}</p>}
+            {item.items.length > 0 && <div className="sublog">{list(item.items, false)}</div>}
+          </details>
+        );
+      case "message":
+        return (
+          <>
+            <small>
+              {item.to === undefined
+                ? t("subagent.from", { from: party(item.from) })
+                : t("subagent.fromTo", { from: party(item.from), to: party(item.to) })}
+            </small>
+            {item.text}
+          </>
+        );
       case "question":
         return <Question item={item} agent={task.agent} onReply={(question, reply) => replyTask(id, question, reply)} />;
       case "notice": {
@@ -148,21 +178,26 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
     }
   }
 
+  /** `top` is the task's own conversation, and not a subagent's. */
+  function list(items: Item[], top: boolean) {
+    return items.map(
+      (item, i) =>
+        item.kind !== "summary" &&
+        // A plan is in the evidence. Here is only that the agent showed, changed or gave up one.
+        !(item.kind === "plan" && !(item.id && item.fresh)) && (
+          <div key={i} className={item.kind === "notice" ? "item told" : `item ${item.kind}`}
+            data-severity={item.kind === "notice" ? item.severity : undefined}>
+            {content(item, top && i === items.length - 1)}
+          </div>
+        ),
+    );
+  }
+
   return (
     <main className="conversation">
       <TaskBar task={task} view="conversation" onView={onView} />
       <div className="log" ref={log} onScroll={onScroll}>
-        {items.map(
-          (item, i) =>
-            item.kind !== "summary" &&
-            // A plan is in the evidence. Here is only that the agent showed, changed or gave up one.
-            !(item.kind === "plan" && !(item.id && item.fresh)) && (
-              <div key={i} className={item.kind === "notice" ? "item told" : `item ${item.kind}`}
-                data-severity={item.kind === "notice" ? item.severity : undefined}>
-                {content(item, i === items.length - 1)}
-              </div>
-            ),
-        )}
+        {list(items, true)}
       </div>
       {task.gone ? (
         <p className="muted gone">{t("branches.gone")}</p>
