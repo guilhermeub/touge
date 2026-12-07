@@ -58,6 +58,9 @@ pub enum Error {
     NoTerminal,
     /// The system refused a notification. Holds its message.
     Notification(String),
+    /// A page that an agent asked for could not be opened in the browser.
+    /// Holds the address, or the system's message.
+    Link(String),
     Config(String),
     Agent(String),
     UnsupportedAgent,

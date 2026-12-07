@@ -7,8 +7,9 @@ use agent_client_protocol::schema::MaybeUndefined;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities,
-    ContentBlock, CreateElicitationRequest, CreateElicitationResponse, ElicitationAction,
-    ElicitationCapabilities, ElicitationFormCapabilities, ElicitationMode, ElicitationScope,
+    CompleteElicitationNotification, ContentBlock, CreateElicitationRequest,
+    CreateElicitationResponse, ElicitationAction, ElicitationCapabilities,
+    ElicitationFormCapabilities, ElicitationMode, ElicitationScope, ElicitationUrlCapabilities,
     IdleStopReason, ImageContent, Implementation, InitializeRequest, NewSessionRequest,
     NoticeCapabilities, PlanCapabilities, PlanUpdateContent, PromptRequest,
     RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, ResourceLink,
@@ -25,6 +26,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use super::events::{self, Cost, Event, Mode, Reply, Setting, SettingValue, Work};
 use crate::error;
 use crate::images::Picture;
+use crate::link;
 use crate::review::{Comment, Hunk};
 use crate::summary;
 
@@ -83,6 +85,10 @@ struct Permissions {
     /// came from, by the request's id. Those of the task's own session are
     /// not here.
     owners: HashMap<String, String>,
+    /// The questions that send the user to a page, by the id that the agent
+    /// gave each: the question's own id and the subagent that asked, if one
+    /// did. Kept after the answer, until the agent says that it is done.
+    links: HashMap<String, (String, Option<String>)>,
     /// Set between a cancel and the next prompt, because ACP requires requests
     /// that arrive in that window to be answered as cancelled. Also set during
     /// summaries, which do not need any tools.
@@ -111,6 +117,7 @@ impl Permissions {
             waiting,
             asking,
             owners,
+            links,
             ..
         } = self;
         let mut closed = false;
@@ -120,8 +127,9 @@ impl Permissions {
                 RequestPermissionOutcome::Cancelled,
             ))?;
         }
-        for (_, responder) in asking.extract_if(|id, _| closes(owners.get(id))) {
+        for (id, responder) in asking.extract_if(|id, _| closes(owners.get(id))) {
             closed = true;
+            links.retain(|_, (question, _)| *question != id);
             responder.respond(CreateElicitationResponse::new(ElicitationAction::Cancel))?;
         }
         Ok(closed)
@@ -146,6 +154,21 @@ fn within(child: Option<String>, event: Event) -> Event {
             event: Box::new(event),
         },
         None => event,
+    }
+}
+
+/// A question with a link that Touge does not open. It waits for nothing.
+/// The link is kept as the agent wrote it, to be read and never opened.
+fn unshown(permissions: &Mutex<Permissions>, message: String, link: String) -> Event {
+    let mut permissions = permissions.lock().unwrap();
+    permissions.asked += 1;
+    Event::Question {
+        id: format!("q{}", permissions.asked),
+        message,
+        title: None,
+        fields: Vec::new(),
+        link: Some(link),
+        shown: false,
     }
 }
 
@@ -547,12 +570,26 @@ pub async fn run(
                         ElicitationScope::Session(scope) => child(&main, &scope.session_id),
                         _ => None,
                     };
-                    // Touge said that it shows forms and nothing else.
-                    let ElicitationMode::Form(form) = request.mode else {
-                        return responder.respond_with_error(Error::invalid_params());
+                    let (title, fields, link) = match request.mode {
+                        ElicitationMode::Form(form) => {
+                            let title = form.requested_schema.title.clone();
+                            (title, events::fields(form.requested_schema), None)
+                        }
+                        ElicitationMode::Url(page) => match link::accepted(&page.url) {
+                            Some(link) => {
+                                let asked = (page.elicitation_id.to_string(), link);
+                                (None, Some(Vec::new()), Some(asked))
+                            }
+                            // Not a page that Touge sends the user to.
+                            None => {
+                                let asked = unshown(&permissions, request.message, page.url);
+                                emit(within(child, asked));
+                                return responder.respond_with_error(Error::invalid_params());
+                            }
+                        },
+                        // Touge said that it shows forms and links.
+                        _ => return responder.respond_with_error(Error::invalid_params()),
                     };
-                    let title = form.requested_schema.title.clone();
-                    let fields = events::fields(form.requested_schema);
                     let id = {
                         let mut permissions = permissions.lock().unwrap();
                         permissions.asked += 1;
@@ -570,6 +607,10 @@ pub async fn run(
                             let cancel = CreateElicitationResponse::new(ElicitationAction::Cancel);
                             responder.map_or(Ok(()), |responder| responder.respond(cancel))?;
                         }
+                        if let Some((page, _)) = &link {
+                            let asked = (id.clone(), child.clone());
+                            permissions.links.insert(page.clone(), asked);
+                        }
                         id
                     };
                     let event = Event::Question {
@@ -578,12 +619,43 @@ pub async fn run(
                         title,
                         shown: fields.is_some(),
                         fields: fields.unwrap_or_default(),
+                        link: link.map(|(_, link)| link),
                     };
                     emit(within(child, event));
                     Ok(())
                 }
             },
             agent_client_protocol::on_receive_request!(),
+        )
+        .on_receive_notification(
+            {
+                let emit = emit.clone();
+                let permissions = permissions.clone();
+                async move |done: CompleteElicitationNotification, _cx| {
+                    let found = {
+                        let mut permissions = permissions.lock().unwrap();
+                        let known = permissions.links.remove(&*done.elicitation_id.0);
+                        known.map(|(id, child)| {
+                            permissions.owners.remove(&id);
+                            (permissions.asking.remove(&id), id, child)
+                        })
+                    };
+                    // The protocol asks to ignore an id that is unknown or done.
+                    let Some((responder, id, child)) = found else {
+                        return Ok(());
+                    };
+                    // Done some other way before the user answered here.
+                    if let Some(responder) = responder {
+                        let reply = Reply::Cancel;
+                        responder.respond(CreateElicitationResponse::new(reply.clone()))?;
+                        let id = id.clone();
+                        emit(within(child.clone(), Event::Replied { id, reply }));
+                    }
+                    emit(within(child, Event::Finished { id }));
+                    Ok(())
+                }
+            },
+            agent_client_protocol::on_receive_notification!(),
         )
         .connect_with(transport, async move |cx: ConnectionTo<Agent>| {
             // No file system or terminal capabilities: the agent uses its own tools.
@@ -592,8 +664,10 @@ pub async fn run(
             let session = ClientSessionCapabilities::new()
                 .compaction(CompactionCapabilities::new())
                 .notices(NoticeCapabilities::new());
-            // The agent may ask the user with a form. Not with a page to open.
-            let forms = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
+            // The agent may ask the user with a form, or with a page to go to.
+            let forms = ElicitationCapabilities::new()
+                .form(ElicitationFormCapabilities::new())
+                .url(ElicitationUrlCapabilities::new());
             // The agent may have several plans, as steps or as text, and give one up.
             // It may tell of the sessions that it hands work to, and send what
             // happens in them.
@@ -1044,6 +1118,46 @@ mod tests {
                             }))
                         });
                     }
+                    if asks("link") || asks("odd link") || asks("done elsewhere") {
+                        // A page to go to: one that Touge opens, or a file.
+                        let page = match asks("odd link") {
+                            true => "file:///etc/passwd",
+                            false => "https://agent.example.com/connect?id=p1",
+                        };
+                        let question: CreateElicitationRequest = serde_json::from_value(serde_json::json!({
+                            "sessionId": prompt.session_id,
+                            "mode": "url",
+                            "elicitationId": "p1",
+                            "url": page,
+                            "message": "Authorize access to your repositories.",
+                        }))
+                        .unwrap();
+                        let done = CompleteElicitationNotification::new("p1");
+                        let elsewhere = asks("done elsewhere");
+                        return cx.clone().spawn(async move {
+                            let answer = cx.send_request(question);
+                            // Done some other way, before the user answers.
+                            if elsewhere {
+                                cx.send_notification(done.clone())?;
+                            }
+                            let answer = answer.block_task().await;
+                            let Ok(answer) = answer else {
+                                return responder.respond(PromptResponse::new(StopReason::MaxTokens));
+                            };
+                            responder.respond(PromptResponse::new(match answer.action {
+                                // Agreeing to go there carries no values.
+                                ElicitationAction::Accept(accept) if accept.content.is_none() => {
+                                    // Twice, and one that nobody asked: both are ignored.
+                                    cx.send_notification(done.clone())?;
+                                    cx.send_notification(done)?;
+                                    cx.send_notification(CompleteElicitationNotification::new("p9"))?;
+                                    StopReason::EndTurn
+                                }
+                                ElicitationAction::Decline => StopReason::Refusal,
+                                _ => StopReason::Cancelled,
+                            }))
+                        });
+                    }
                     if asks("ask") || asks("ask more") {
                         // A form with one field of each kind, or one that Touge does not know.
                         let odd = serde_json::json!({ "later": { "type": "color" } });
@@ -1291,6 +1405,7 @@ mod tests {
             title,
             fields,
             shown,
+            ..
         } = prompt_until_question(&commands, &mut events, "ask").await
         else {
             unreachable!()
@@ -1350,6 +1465,85 @@ mod tests {
         prompt_until_question(&commands, &mut events, "ask").await;
         commands.send(Command::Cancel).unwrap();
         let reason = StopReason::Cancelled;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+    }
+
+    #[tokio::test]
+    async fn asks_the_user_to_go_to_a_page_and_tells_when_it_is_done() {
+        let (commands, mut events) = start(None);
+        let Event::Question {
+            id,
+            message,
+            fields,
+            link,
+            shown,
+            ..
+        } = prompt_until_question(&commands, &mut events, "link").await
+        else {
+            unreachable!()
+        };
+        assert_eq!(message, "Authorize access to your repositories.");
+        let page = "https://agent.example.com/connect?id=p1";
+        assert_eq!(
+            (link.as_deref(), shown, fields.len()),
+            (Some(page), true, 0)
+        );
+        let reply = Reply::Open;
+        commands
+            .send(Command::Reply {
+                id: id.clone(),
+                reply,
+            })
+            .unwrap();
+        // Said once, although the agent says it twice.
+        assert_eq!(events.recv().await, Some(Event::Finished { id }));
+        let reason = StopReason::EndTurn;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+
+        // The user may refuse to go, and stopping the turn answers for them.
+        let Event::Question { id, .. } =
+            prompt_until_question(&commands, &mut events, "link").await
+        else {
+            unreachable!()
+        };
+        let reply = Reply::Decline;
+        commands.send(Command::Reply { id, reply }).unwrap();
+        let reason = StopReason::Refusal;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+        prompt_until_question(&commands, &mut events, "link").await;
+        commands.send(Command::Cancel).unwrap();
+        let reason = StopReason::Cancelled;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+    }
+
+    #[tokio::test]
+    async fn closes_a_link_that_was_done_before_the_user_answered() {
+        let (commands, mut events) = start(None);
+        let Event::Question { id, .. } =
+            prompt_until_question(&commands, &mut events, "done elsewhere").await
+        else {
+            unreachable!()
+        };
+        let (reply, id_) = (Reply::Cancel, id.clone());
+        assert_eq!(events.recv().await, Some(Event::Replied { id: id_, reply }));
+        assert_eq!(events.recv().await, Some(Event::Finished { id }));
+        let reason = StopReason::Cancelled;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+    }
+
+    #[tokio::test]
+    async fn refuses_a_link_that_is_not_a_page() {
+        let (commands, mut events) = start(None);
+        let question = prompt_until_question(&commands, &mut events, "odd link").await;
+        let Event::Question { shown, link, .. } = question else {
+            unreachable!()
+        };
+        assert_eq!(
+            (shown, link.as_deref()),
+            (false, Some("file:///etc/passwd"))
+        );
+        // The agent got an error, and not an answer.
+        let reason = StopReason::MaxTokens;
         assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
     }
 
