@@ -32,6 +32,7 @@ use tauri_plugin_notification::NotificationExt;
 use tokio::sync::oneshot;
 
 use agent::connect::{self, Status};
+use agent::events::Reply;
 use attention::Notice;
 use commands::Commands;
 use config::{AgentConfig, Kind};
@@ -193,6 +194,17 @@ async fn answer_task(
     option: String,
 ) -> Result<()> {
     tasks.answer(id, request, option)
+}
+
+/// Answers a question of a task's agent.
+#[tauri::command]
+async fn reply_task(
+    tasks: State<'_, Tasks>,
+    id: i64,
+    question: String,
+    reply: Reply,
+) -> Result<()> {
+    tasks.reply(id, question, reply)
 }
 
 /// Returns what a task would change in the repository's current branch.
@@ -709,6 +721,7 @@ pub fn run() {
             list_repository_files,
             cancel_task,
             answer_task,
+            reply_task,
             review_task,
             task_timeline,
             undo_changes,

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use agent_client_protocol::v1::schema::{
@@ -5,7 +6,7 @@ use agent_client_protocol::v1::schema::{
     PlanEntry, PlanEntryStatus, StopReason, ToolCallContent, ToolCallStatus, ToolCallUpdate,
     ToolKind,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::Error;
@@ -137,6 +138,24 @@ pub enum Event {
     Answered {
         id: String,
     },
+    /// The agent asks the user something and waits for `fields` to be filled
+    /// in. `message` is in the agent's own words.
+    Question {
+        id: String,
+        message: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        title: Option<String>,
+        fields: Vec<Field>,
+        /// Whether Touge can show the question. One that it cannot show is
+        /// answered as cancelled before it gets here, and waits for nothing.
+        shown: bool,
+    },
+    /// The user answered a question, or it was answered for them when the
+    /// turn was stopped.
+    Replied {
+        id: String,
+        reply: Reply,
+    },
     /// The user asked the agent to stop the turn.
     Cancelled,
     TurnEnded {
@@ -219,6 +238,225 @@ pub struct Mode {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+}
+
+/// One thing that a question of the agent asks for.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Field {
+    /// The key of the value in the answer.
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    pub required: bool,
+    #[serde(flatten)]
+    pub kind: FieldKind,
+}
+
+/// What a field takes. A limit that is `None` is not set.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FieldKind {
+    #[serde(rename_all = "camelCase")]
+    Text {
+        min: Option<u32>,
+        max: Option<u32>,
+        /// "email", "uri", "date" or "dateTime".
+        format: Option<&'static str>,
+        default: Option<String>,
+    },
+    #[serde(rename_all = "camelCase")]
+    Number {
+        integer: bool,
+        min: Option<f64>,
+        max: Option<f64>,
+        default: Option<f64>,
+    },
+    Toggle {
+        default: Option<bool>,
+    },
+    /// One of `options`.
+    Choice {
+        options: Vec<Pick>,
+        default: Option<String>,
+    },
+    /// Any of `options`, at least `min` and at most `max` of them.
+    Choices {
+        options: Vec<Pick>,
+        min: Option<u64>,
+        max: Option<u64>,
+        default: Vec<String>,
+    },
+}
+
+/// An option of a field. `title` is what the user reads.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Pick {
+    pub value: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+impl Pick {
+    fn plain(value: String) -> Self {
+        Self {
+            title: value.clone(),
+            value,
+            description: None,
+        }
+    }
+}
+
+impl From<schema::EnumOption> for Pick {
+    fn from(option: schema::EnumOption) -> Self {
+        Self {
+            value: option.value,
+            title: option.title,
+            description: option.description,
+        }
+    }
+}
+
+/// The fields that a question's schema asks for, by name. `None` if one of
+/// them is of a type that this version of Touge does not know: a form that
+/// leaves out part of the question would get an answer to another question.
+pub fn fields(schema: schema::ElicitationSchema) -> Option<Vec<Field>> {
+    use schema::{ElicitationPropertySchema as Property, MultiSelectItems, StringFormat};
+    let required = schema.required.unwrap_or_default();
+    let field = |(name, property): (String, Property)| {
+        let (title, description, kind) = match property {
+            Property::String(text) => {
+                let options = match (text.one_of, text.enum_values) {
+                    (Some(options), _) => Some(options.into_iter().map(Into::into).collect()),
+                    (None, Some(values)) => Some(values.into_iter().map(Pick::plain).collect()),
+                    (None, None) => None,
+                };
+                let default = text.default;
+                let kind = match options {
+                    Some(options) => FieldKind::Choice { options, default },
+                    None => FieldKind::Text {
+                        min: text.min_length,
+                        max: text.max_length,
+                        format: text.format.and_then(|format| match format {
+                            StringFormat::Email => Some("email"),
+                            StringFormat::Uri => Some("uri"),
+                            StringFormat::Date => Some("date"),
+                            StringFormat::DateTime => Some("dateTime"),
+                            // Only says what the text is. Not a reason to refuse it.
+                            _ => None,
+                        }),
+                        default,
+                    },
+                };
+                (text.title, text.description, kind)
+            }
+            Property::Number(number) => {
+                let (min, max, default) = (number.minimum, number.maximum, number.default);
+                let integer = false;
+                let kind = FieldKind::Number {
+                    integer,
+                    min,
+                    max,
+                    default,
+                };
+                (number.title, number.description, kind)
+            }
+            Property::Integer(number) => {
+                let float = |limit: Option<i64>| limit.map(|limit| limit as f64);
+                let kind = FieldKind::Number {
+                    integer: true,
+                    min: float(number.minimum),
+                    max: float(number.maximum),
+                    default: float(number.default),
+                };
+                (number.title, number.description, kind)
+            }
+            Property::Boolean(toggle) => {
+                let default = toggle.default;
+                (
+                    toggle.title,
+                    toggle.description,
+                    FieldKind::Toggle { default },
+                )
+            }
+            Property::Array(list) => {
+                let options = match list.items {
+                    MultiSelectItems::String(items) => {
+                        items.values.into_iter().map(Pick::plain).collect()
+                    }
+                    MultiSelectItems::Titled(items) => {
+                        items.options.into_iter().map(Into::into).collect()
+                    }
+                    _ => return None,
+                };
+                let kind = FieldKind::Choices {
+                    options,
+                    min: list.min_items,
+                    max: list.max_items,
+                    default: list.default.unwrap_or_default(),
+                };
+                (list.title, list.description, kind)
+            }
+            _ => return None,
+        };
+        Some(Field {
+            required: required.contains(&name),
+            name,
+            title,
+            description,
+            kind,
+        })
+    };
+    schema.properties.into_iter().map(field).collect()
+}
+
+/// What the user did with a question of the agent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "camelCase")]
+pub enum Reply {
+    /// The values of the fields, by name. A field left empty has none.
+    Accept { values: BTreeMap<String, Value> },
+    /// The user does not want to answer.
+    Decline,
+    /// Nobody answered: the turn was stopped, or the question was closed.
+    Cancel,
+}
+
+impl From<Reply> for schema::ElicitationAction {
+    fn from(reply: Reply) -> Self {
+        use schema::ElicitationContentValue as Content;
+        match reply {
+            Reply::Accept { values } => {
+                let content = values.into_iter().filter_map(|(name, value)| {
+                    let value = match value {
+                        Value::String(text) => Content::String(text),
+                        Value::Bool(set) => Content::Boolean(set),
+                        Value::Number(number) => match number.as_i64() {
+                            Some(whole) => Content::Integer(whole),
+                            None => Content::Number(number.as_f64()?),
+                        },
+                        Value::Array(items) => Content::StringArray(
+                            items
+                                .into_iter()
+                                .filter_map(|item| item.as_str().map(str::to_owned))
+                                .collect(),
+                        ),
+                        _ => return None,
+                    };
+                    Some((name, value))
+                });
+                Self::Accept(
+                    schema::ElicitationAcceptAction::new()
+                        .content(content.collect::<BTreeMap<_, _>>()),
+                )
+            }
+            Reply::Decline => Self::Decline,
+            Reply::Cancel => Self::Cancel,
+        }
+    }
 }
 
 /// How much a notice matters, as the agent sees it. Only a hint.

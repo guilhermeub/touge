@@ -14,7 +14,8 @@ pub struct Notice {
     /// The task's title.
     pub title: String,
     pub kind: Kind,
-    /// The agent's own words for what it wants to do, with `Kind::Permission`.
+    /// The agent's own words: for what it wants to do, with `Kind::Permission`,
+    /// or for what it asks, with `Kind::Question`.
     pub detail: Option<String>,
 }
 
@@ -23,6 +24,8 @@ pub struct Notice {
 pub enum Kind {
     /// The agent waits for a permission.
     Permission,
+    /// The agent waits for an answer to a question.
+    Question,
     /// The agent finished its turn, and the task can be reviewed.
     Ready,
     /// The agent failed or is gone.
@@ -40,6 +43,11 @@ pub fn kind(before: Status, event: &Event) -> Option<(Kind, Option<String>)> {
     use agent_client_protocol::v1::schema::StopReason;
     match event {
         Event::Permission { tool, .. } => Some((Kind::Permission, tool.title.clone())),
+        Event::Question {
+            message,
+            shown: true,
+            ..
+        } => Some((Kind::Question, Some(message.clone()))),
         Event::TurnEnded {
             reason: StopReason::EndTurn,
         } if before != Status::Review => Some((Kind::Ready, None)),
@@ -77,6 +85,18 @@ mod tests {
         assert_eq!(told, Some((Kind::Permission, Some("rm -rf build".into()))));
         // A second request of the same turn is told too.
         assert!(kind(Status::Approval, &permission).is_some());
+
+        let question = |shown| Event::Question {
+            id: "q1".into(),
+            message: "Which database?".into(),
+            title: None,
+            fields: Vec::new(),
+            shown,
+        };
+        let told = kind(Status::Running, &question(true));
+        assert_eq!(told, Some((Kind::Question, Some("Which database?".into()))));
+        // One that Touge closed by itself waits for nothing.
+        assert_eq!(kind(Status::Running, &question(false)), None);
 
         let ready = kind(Status::Running, &ended(StopReason::EndTurn));
         assert_eq!(ready, Some((Kind::Ready, None)));
