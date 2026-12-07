@@ -1,4 +1,4 @@
-import type { Choice, CompactionStatus, PlanStep, Severity, Summary, TaskEvent, Tool } from "./backend";
+import type { Choice, CompactionStatus, Field, PlanStep, QuestionReply, Severity, Summary, TaskEvent, Tool } from "./backend";
 
 export type Item =
   | { kind: "user"; text: string; files?: string[]; images?: string[] }
@@ -10,6 +10,7 @@ export type Item =
   | { kind: "agent"; text: string; messageId: string | null }
   | { kind: "thought"; text: string; messageId: string | null }
   | CompactionItem
+  | QuestionItem
   /** Something the agent told the user here, outside what it says. The agent does not keep it. */
   | { kind: "notice"; severity: Severity; title: string; description?: string }
   | Evidence
@@ -28,6 +29,20 @@ export type Evidence =
  * empty when it did not say.
  */
 export type CompactionItem = { kind: "compaction"; id: string; status: CompactionStatus; summary: string; error?: string };
+
+/**
+ * Something the agent asked the user. Without a `reply` it waits for one, unless it is not `shown`: Touge
+ * closed that one, because it cannot show all of it.
+ */
+export type QuestionItem = {
+  kind: "question";
+  id: string;
+  message: string;
+  title?: string;
+  fields: Field[];
+  shown: boolean;
+  reply?: QuestionReply;
+};
 
 /** `options` is set while the tool call waits for the user's permission. */
 export type ToolItem = { kind: "tool"; tool: Tool; options?: Choice[] };
@@ -49,11 +64,20 @@ function mergeCompaction(items: Item[], id: string, change: (old: CompactionItem
   return items.with(index, change(items[index] as CompactionItem));
 }
 
+/** Puts the answer on the newest question with this id: an agent that starts again counts its questions from one. */
+function replied(items: Item[], id: string, reply: QuestionReply): Item[] {
+  const index = items.findLastIndex((item) => item.kind === "question" && item.id === id);
+  if (index < 0) return items;
+  return items.with(index, { ...(items[index] as QuestionItem), reply });
+}
+
 /** Closes tool calls that will not finish and permissions nobody can answer. */
 function abandonTools(items: Item[]): Item[] {
   return items.map((item) => {
     // An agent that is gone finishes nothing.
     if (item.kind === "compaction" && item.status === "inProgress") return { ...item, status: "cancelled" };
+    // Nobody can answer a question of an agent that stopped.
+    if (item.kind === "question") return item.reply || !item.shown ? item : { ...item, reply: { action: "cancel" } };
     if (item.kind !== "tool") return item;
     const done = item.tool.status === "completed" || item.tool.status === "failed";
     const tool: Tool = done ? item.tool : { ...item.tool, status: "cancelled" };
@@ -123,6 +147,12 @@ function add(items: Item[], event: TaskEvent): Item[] {
       return items.map((item) =>
         item.kind === "tool" && item.tool.id === event.id ? { ...item, options: undefined } : item,
       );
+    case "question": {
+      const { id, message, title, fields, shown } = event;
+      return [...items, { kind: "question", id, message, title, fields, shown }];
+    }
+    case "replied":
+      return replied(items, event.id, event.reply);
     case "cancelled":
       return abandonTools(items);
     case "turnEnded":

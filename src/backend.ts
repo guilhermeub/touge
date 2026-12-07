@@ -103,6 +103,37 @@ export interface Setting {
 /** How far the agent is in making the conversation shorter in its own context. */
 export type CompactionStatus = "inProgress" | "completed" | "failed" | "cancelled" | "unknown";
 
+/** An option of a field of a question. `title` is what the user reads. */
+export interface Pick {
+  value: string;
+  title: string;
+  description?: string;
+}
+
+/** One thing that a question of the agent asks for. A limit that is `null` is not set. */
+export type Field = { name: string; title?: string; description?: string; required: boolean } & (
+  | { kind: "text"; min: number | null; max: number | null; format: "email" | "uri" | "date" | "dateTime" | null; default: string | null }
+  | { kind: "number"; integer: boolean; min: number | null; max: number | null; default: number | null }
+  | { kind: "toggle"; default: boolean | null }
+  | { kind: "choice"; options: Pick[]; default: string | null }
+  | { kind: "choices"; options: Pick[]; min: number | null; max: number | null; default: string[] }
+);
+
+/** A value of a field in an answer. */
+export type Answer = string | number | boolean | string[];
+
+/** What the user did with a question: answered it, refused to, or nobody answered. */
+export type QuestionReply =
+  | { action: "accept"; values: Record<string, Answer> }
+  | { action: "decline" }
+  | { action: "cancel" };
+
+/** A question that an agent asked and nobody answered yet. */
+export interface Asked {
+  id: string;
+  message: string;
+}
+
 /** How much a notice matters, as the agent sees it. Only a hint. */
 export type Severity = "info" | "warning" | "error" | "unknown";
 
@@ -154,6 +185,9 @@ export type TaskEvent =
   | { type: "tool"; tool: Tool }
   | { type: "plan"; steps: PlanStep[] }
   | { type: "permission"; id: string; tool: Tool; options: Choice[] }
+  /** The agent asks the user something. One that is not `shown` was closed by Touge and waits for nothing. */
+  | { type: "question"; id: string; message: string; title?: string; fields: Field[]; shown: boolean }
+  | { type: "replied"; id: string; reply: QuestionReply }
   | { type: "answered"; id: string }
   | { type: "cancelled" }
   | { type: "turnEnded"; reason: string }
@@ -176,6 +210,8 @@ export interface Task {
   kind: string | null;
   /** The permissions that the agent waits for, oldest first. */
   requests: Request[];
+  /** The questions that the agent waits for an answer to. */
+  questions: Asked[];
   /** Whether Touge's last run of the task's tests failed. */
   tests_failed: boolean;
   /** Whether the task's folder and branch were deleted after it was delivered. Only its conversation is left. */
@@ -353,6 +389,10 @@ export const cancelTask = (id: number) => invoke<void>("cancel_task", { id });
 
 export const answerTask = (id: number, request: string, option: string) =>
   invoke<void>("answer_task", { id, request, option });
+
+/** Answers a question of the task's agent. */
+export const replyTask = (id: number, question: string, reply: QuestionReply) =>
+  invoke<void>("reply_task", { id, question, reply });
 
 /** A part of what a task changed: from after one snapshot of its files to another. */
 export interface Range {
@@ -616,7 +656,7 @@ export interface Notice {
   task: number;
   /** The task's title. */
   title: string;
-  kind: "permission" | "ready" | "stopped" | "testsFailed" | "open";
+  kind: "permission" | "question" | "ready" | "stopped" | "testsFailed" | "open";
   /** The agent's own words for what it wants to do, with `permission`. */
   detail: string | null;
 }

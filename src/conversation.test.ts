@@ -52,3 +52,15 @@ test("a notice stays where the agent sent it, and two that say the same are two"
   const kept = { kind: "notice", severity: "warning", title: "Usage limit is near", description: undefined };
   assert.deepEqual(items.slice(1, 3), [kept, kept]);
 });
+
+test("a question takes its answer, and one that nobody answered is closed with the agent", () => {
+  const ask = (id: string, shown = true): TaskEvent => ({ type: "question", id, message: "Which?", fields: [], shown });
+  const reply = { action: "accept", values: { db: "pg" } } as const;
+  // An agent that starts again counts from one: the answer is for the newest.
+  const items = addEvents([], [ask("q1"), { type: "stopped", error: { code: "agent" } }, ask("q1"), { type: "replied", id: "q1", reply }]);
+  const replies = items.flatMap((item) => (item.kind === "question" ? [item.reply] : []));
+  assert.deepEqual(replies, [{ action: "cancel" }, reply]);
+  // One that Touge closed by itself has no answer to wait for.
+  const [closed] = addEvents([], [ask("q2", false), { type: "interrupted" }]);
+  assert.equal(closed.kind === "question" && closed.reply, undefined);
+});
