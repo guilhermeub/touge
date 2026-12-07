@@ -8,20 +8,21 @@ use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities,
     ContentBlock, CreateElicitationRequest, CreateElicitationResponse, ElicitationAction,
-    ElicitationCapabilities, ElicitationFormCapabilities, ElicitationMode, ImageContent,
-    Implementation, InitializeRequest, NewSessionRequest, NoticeCapabilities, PlanCapabilities,
-    PlanUpdateContent, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
-    RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
-    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOption, SessionConfigSelectOptions, SessionId, SessionModeState,
-    SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
+    ElicitationCapabilities, ElicitationFormCapabilities, ElicitationMode, ElicitationScope,
+    IdleStopReason, ImageContent, Implementation, InitializeRequest, NewSessionRequest,
+    NoticeCapabilities, PlanCapabilities, PlanUpdateContent, PromptRequest,
+    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, ResourceLink,
+    ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId, SessionConfigKind,
+    SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
+    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, StateUpdate, SubagentCapabilities,
     TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::{self, Cost, Event, Mode, Reply, Setting, SettingValue};
+use super::events::{self, Cost, Event, Mode, Reply, Setting, SettingValue, Work};
 use crate::error;
 use crate::images::Picture;
 use crate::review::{Comment, Hunk};
@@ -78,6 +79,10 @@ struct Permissions {
     /// protocol gives a question no id, so each gets the next number.
     asking: HashMap<String, Responder<CreateElicitationResponse>>,
     asked: u64,
+    /// The subagent's session that each request and question of a subagent
+    /// came from, by the request's id. Those of the task's own session are
+    /// not here.
+    owners: HashMap<String, String>,
     /// Set between a cancel and the next prompt, because ACP requires requests
     /// that arrive in that window to be answered as cancelled. Also set during
     /// summaries, which do not need any tools.
@@ -85,17 +90,62 @@ struct Permissions {
 }
 
 impl Permissions {
+    /// Answers what the task's own session waits for as cancelled. ACP
+    /// leaves what a subagent waits for until the subagent itself stops.
     fn cancel(&mut self) -> Result<(), Error> {
         self.cancelled = true;
-        for (_, responder) in self.waiting.drain() {
+        self.close_if(|owner| owner.is_none()).map(|_| ())
+    }
+
+    /// Answers what the subagent `session` waits for as cancelled. Returns
+    /// whether it waited for anything.
+    fn close(&mut self, session: &str) -> Result<bool, Error> {
+        let closed = self.close_if(|owner| owner.is_some_and(|owner| owner == session))?;
+        self.owners.retain(|_, owner| owner != session);
+        Ok(closed)
+    }
+
+    /// `closes` gets the subagent that a request came from, if from one.
+    fn close_if(&mut self, closes: impl Fn(Option<&String>) -> bool) -> Result<bool, Error> {
+        let Self {
+            waiting,
+            asking,
+            owners,
+            ..
+        } = self;
+        let mut closed = false;
+        for (_, responder) in waiting.extract_if(|id, _| closes(owners.get(id))) {
+            closed = true;
             responder.respond(RequestPermissionResponse::new(
                 RequestPermissionOutcome::Cancelled,
             ))?;
         }
-        for (_, responder) in self.asking.drain() {
+        for (_, responder) in asking.extract_if(|id, _| closes(owners.get(id))) {
+            closed = true;
             responder.respond(CreateElicitationResponse::new(ElicitationAction::Cancel))?;
         }
-        Ok(())
+        Ok(closed)
+    }
+}
+
+/// The id of the task's own session, once the agent gave it.
+type Main = Arc<Mutex<Option<SessionId>>>;
+
+/// The session's id if it is a subagent's, and not the task's own.
+fn child(main: &Main, session: &SessionId) -> Option<String> {
+    let main = main.lock().unwrap();
+    let other = main.as_ref().is_some_and(|main| main != session);
+    other.then(|| session.to_string())
+}
+
+/// Says that `event` happened in the subagent's session, if in one.
+fn within(child: Option<String>, event: Event) -> Event {
+    match child {
+        Some(session) => Event::Child {
+            session,
+            event: Box::new(event),
+        },
+        None => event,
     }
 }
 
@@ -381,6 +431,7 @@ pub async fn run(
     // The text of the summary that the agent is writing, if it is.
     let summary = Arc::new(Mutex::new(None::<String>));
     let offered = Arc::new(Mutex::new(Offered::default()));
+    let main = Main::default();
     Client
         .v1()
         .name("touge")
@@ -389,8 +440,29 @@ pub async fn run(
                 let emit = emit.clone();
                 let summary = summary.clone();
                 let offered = offered.clone();
+                let permissions = permissions.clone();
+                let main = main.clone();
                 async move |notification: SessionNotification, _cx| {
+                    let child = child(&main, &notification.session_id);
+                    // A subagent that ended its work waits for nothing more.
+                    let ended = match &notification.update {
+                        SessionUpdate::SubagentUpdate(update) => match &update.state {
+                            MaybeUndefined::Value(StateUpdate::Idle(idle)) => Some((
+                                update.session_id.to_string(),
+                                idle.stop_reason == Some(IdleStopReason::Cancelled),
+                            )),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
                     let event = match notification.update {
+                        // What a subagent's session offers is not the user's to set.
+                        SessionUpdate::CurrentModeUpdate(_)
+                        | SessionUpdate::ConfigOptionUpdate(_)
+                            if child.is_some() =>
+                        {
+                            None
+                        }
                         SessionUpdate::CurrentModeUpdate(update) => {
                             let mut offered = offered.lock().unwrap();
                             if let Some(known) = offered.modes.as_mut() {
@@ -405,13 +477,28 @@ pub async fn run(
                         }
                         update => translate(update),
                     };
-                    let mut summary = summary.lock().unwrap();
-                    match (event, summary.as_mut()) {
-                        // What the agent writes for a summary is not the conversation's.
-                        (Some(Event::Text { text, .. }), Some(summary)) => summary.push_str(&text),
-                        (Some(Event::Thought { .. }), Some(_)) => {}
-                        (Some(event), _) => emit(event),
-                        (None, _) => {}
+                    if child.is_some() {
+                        // Nor does its usage or its commands say anything of the task's.
+                        if let Some(event) = event.filter(|event| !event.is_state()) {
+                            emit(within(child, event));
+                        }
+                    } else {
+                        let mut summary = summary.lock().unwrap();
+                        match (event, summary.as_mut()) {
+                            // What the agent writes for a summary is not the conversation's.
+                            (Some(Event::Text { text, .. }), Some(summary)) => {
+                                summary.push_str(&text);
+                            }
+                            (Some(Event::Thought { .. }), Some(_)) => {}
+                            (Some(event), _) => emit(event),
+                            (None, _) => {}
+                        }
+                    }
+                    if let Some((session, cancelled)) = ended {
+                        let waited = permissions.lock().unwrap().close(&session)?;
+                        if waited || cancelled {
+                            emit(within(Some(session), Event::Cancelled));
+                        }
                     }
                     Ok(())
                 }
@@ -422,21 +509,28 @@ pub async fn run(
             {
                 let emit = emit.clone();
                 let permissions = permissions.clone();
+                let main = main.clone();
                 // Only stores the responder: waiting here would block the connection.
                 async move |request: RequestPermissionRequest, responder, _cx| {
                     let id = request.tool_call.tool_call_id.to_string();
+                    let child = child(&main, &request.session_id);
                     {
                         let mut permissions = permissions.lock().unwrap();
                         permissions.waiting.insert(id.clone(), responder);
-                        if permissions.cancelled {
-                            return permissions.cancel();
+                        match &child {
+                            Some(session) => {
+                                permissions.owners.insert(id.clone(), session.clone());
+                            }
+                            None if permissions.cancelled => return permissions.cancel(),
+                            None => {}
                         }
                     }
-                    emit(Event::Permission {
+                    let event = Event::Permission {
                         id,
                         tool: request.tool_call.into(),
                         options: request.options.into_iter().map(Into::into).collect(),
-                    });
+                    };
+                    emit(within(child, event));
                     Ok(())
                 }
             },
@@ -446,8 +540,13 @@ pub async fn run(
             {
                 let emit = emit.clone();
                 let permissions = permissions.clone();
+                let main = main.clone();
                 // Only stores the responder, as for a permission.
                 async move |request: CreateElicitationRequest, responder, _cx| {
+                    let child = match request.scope() {
+                        ElicitationScope::Session(scope) => child(&main, &scope.session_id),
+                        _ => None,
+                    };
                     // Touge said that it shows forms and nothing else.
                     let ElicitationMode::Form(form) = request.mode else {
                         return responder.respond_with_error(Error::invalid_params());
@@ -459,8 +558,12 @@ pub async fn run(
                         permissions.asked += 1;
                         let id = format!("q{}", permissions.asked);
                         permissions.asking.insert(id.clone(), responder);
-                        if permissions.cancelled {
-                            return permissions.cancel();
+                        match &child {
+                            Some(session) if fields.is_some() => {
+                                permissions.owners.insert(id.clone(), session.clone());
+                            }
+                            None if permissions.cancelled => return permissions.cancel(),
+                            _ => {}
                         }
                         if fields.is_none() {
                             let responder = permissions.asking.remove(&id);
@@ -469,13 +572,14 @@ pub async fn run(
                         }
                         id
                     };
-                    emit(Event::Question {
+                    let event = Event::Question {
                         id,
                         message: request.message,
                         title,
                         shown: fields.is_some(),
                         fields: fields.unwrap_or_default(),
-                    });
+                    };
+                    emit(within(child, event));
                     Ok(())
                 }
             },
@@ -491,10 +595,13 @@ pub async fn run(
             // The agent may ask the user with a form. Not with a page to open.
             let forms = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
             // The agent may have several plans, as steps or as text, and give one up.
+            // It may tell of the sessions that it hands work to, and send what
+            // happens in them.
             let capabilities = ClientCapabilities::new()
                 .session(session)
                 .elicitation(forms)
-                .plan(PlanCapabilities::new());
+                .plan(PlanCapabilities::new())
+                .subagents(SubagentCapabilities::new());
             let info = Implementation::new("touge", env!("CARGO_PKG_VERSION"));
             let request = InitializeRequest::new(ProtocolVersion::V1)
                 .client_capabilities(capabilities)
@@ -534,6 +641,8 @@ pub async fn run(
                     response.session_id
                 }
             };
+            // From here on, any other session's id is a subagent's.
+            *main.lock().unwrap() = Some(session.clone());
             // ACP lets a message carry images only to an agent that says so.
             let takes_images = agent.agent_capabilities.prompt_capabilities.image;
             emit(Event::Ready {
@@ -630,7 +739,11 @@ pub async fn run(
                         permissions.lock().unwrap().cancel()?;
                     }
                     Command::Answer { id, option_id } => {
-                        let responder = permissions.lock().unwrap().waiting.remove(&id);
+                        let responder = {
+                            let mut permissions = permissions.lock().unwrap();
+                            permissions.owners.remove(&id);
+                            permissions.waiting.remove(&id)
+                        };
                         if let Some(responder) = responder {
                             let choice = SelectedPermissionOutcome::new(option_id);
                             responder.respond(RequestPermissionResponse::new(
@@ -639,7 +752,11 @@ pub async fn run(
                         }
                     }
                     Command::Reply { id, reply } => {
-                        let responder = permissions.lock().unwrap().asking.remove(&id);
+                        let responder = {
+                            let mut permissions = permissions.lock().unwrap();
+                            permissions.owners.remove(&id);
+                            permissions.asking.remove(&id)
+                        };
                         if let Some(responder) = responder {
                             responder.respond(CreateElicitationResponse::new(reply))?;
                         }
@@ -684,20 +801,8 @@ fn translate(update: SessionUpdate) -> Option<Event> {
         SessionUpdate::CompactionUpdate(update) => Some(Event::Compaction {
             id: update.compaction_id.0.to_string(),
             status: update.status.into(),
-            summary: match update.summary {
-                MaybeUndefined::Undefined => None,
-                // Says that nothing was kept.
-                MaybeUndefined::Null => Some(String::new()),
-                MaybeUndefined::Value(blocks) => Some(
-                    blocks
-                        .into_iter()
-                        .filter_map(|block| match block {
-                            ContentBlock::Text(text) => Some(text.text),
-                            _ => None,
-                        })
-                        .collect(),
-                ),
-            },
+            // Null says that nothing was kept.
+            summary: whole(update.summary),
             error: match update.error {
                 MaybeUndefined::Value(error) => Some(error),
                 _ => None,
@@ -744,6 +849,65 @@ fn translate(update: SessionUpdate) -> Option<Event> {
         SessionUpdate::PlanRemoved(removed) => Some(Event::PlanRemoved {
             id: removed.plan_id.0.to_string(),
         }),
+        SessionUpdate::SubagentUpdate(update) => Some(Event::Subagent {
+            session: update.session_id.to_string(),
+            title: named(update.title),
+            description: named(update.description),
+            state: match update.state {
+                MaybeUndefined::Undefined => None,
+                // Taking the state away does not say that the work ended.
+                MaybeUndefined::Null => Some(Work::Unknown),
+                MaybeUndefined::Value(state) => Some(state.into()),
+            },
+        }),
+        SessionUpdate::SessionMessage(message) => Some(Event::Message {
+            id: message.message_id.to_string(),
+            from: said(message.sender_session_id),
+            to: said(message.recipient_session_id),
+            text: whole(message.content),
+        }),
+        SessionUpdate::SessionMessageChunk(chunk) => match chunk.content {
+            ContentBlock::Text(text) => Some(Event::MessagePiece {
+                id: chunk.message_id.to_string(),
+                text: text.text,
+            }),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The text of content that replaces what came before. `None` leaves that
+/// as it was, and an empty text takes it away.
+fn whole(content: MaybeUndefined<Vec<ContentBlock>>) -> Option<String> {
+    match content {
+        MaybeUndefined::Undefined => None,
+        MaybeUndefined::Null => Some(String::new()),
+        MaybeUndefined::Value(blocks) => Some(
+            blocks
+                .into_iter()
+                .filter_map(|block| match block {
+                    ContentBlock::Text(text) => Some(text.text),
+                    _ => None,
+                })
+                .collect(),
+        ),
+    }
+}
+
+/// A name that the agent gives, leaves as it was or takes away. An empty
+/// one names nothing.
+fn named(name: MaybeUndefined<String>) -> Option<Option<String>> {
+    match name {
+        MaybeUndefined::Undefined => None,
+        MaybeUndefined::Null => Some(None),
+        MaybeUndefined::Value(name) => Some(Some(name).filter(|name| !name.trim().is_empty())),
+    }
+}
+
+fn said(session: MaybeUndefined<SessionId>) -> Option<String> {
+    match session {
+        MaybeUndefined::Value(session) => Some(session.to_string()),
         _ => None,
     }
 }
@@ -781,8 +945,21 @@ mod tests {
     /// A new session offers the modes "ask" and "plan", the older way, and
     /// the models "m1" and "m2" among its options.
     fn start(previous: Option<&str>) -> (UnboundedSender<Command>, UnboundedReceiver<Event>) {
+        // Whether the agent handed work to its subagent "c1".
+        let delegated = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let handed = delegated.clone();
         let agent = Agent
             .v1()
+            .on_receive_notification(
+                async move |_: CancelNotification, cx: ConnectionTo<Client>| {
+                    // The subagent stops with the turn, and says so.
+                    if handed.load(std::sync::atomic::Ordering::SeqCst) {
+                        cx.send_notification(subagent("c1", "idle", Some("cancelled")))?;
+                    }
+                    Ok(())
+                },
+                agent_client_protocol::on_receive_notification!(),
+            )
             .on_receive_request(
                 async |_: InitializeRequest, responder, _cx| {
                     let resume =
@@ -832,10 +1009,41 @@ mod tests {
                 agent_client_protocol::on_receive_request!(),
             )
             .on_receive_request(
-                async |prompt: PromptRequest, responder, cx: ConnectionTo<Client>| {
+                async move |prompt: PromptRequest, responder, cx: ConnectionTo<Client>| {
                     let asks = |word: &str| {
                         matches!(prompt.prompt.first(), Some(ContentBlock::Text(text)) if text.text == word)
                     };
+                    if asks("delegate") {
+                        // The subagent says something, and waits for a permission.
+                        delegated.store(true, std::sync::atomic::Ordering::SeqCst);
+                        cx.send_notification(subagent("c1", "running", None))?;
+                        for update in [
+                            serde_json::json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "on it" } }),
+                            serde_json::json!({ "sessionUpdate": "usage_update", "used": 1, "size": 2 }),
+                        ] {
+                            cx.send_notification(note("c1", update))?;
+                        }
+                        let permission = RequestPermissionRequest::new(
+                            "c1",
+                            ToolCallUpdate::new("t1", ToolCallUpdateFields::new()),
+                            vec![PermissionOption::new(
+                                "yes",
+                                "Allow",
+                                PermissionOptionKind::AllowOnce,
+                            )],
+                        );
+                        return cx.clone().spawn(async move {
+                            let answer = cx.send_request(permission).block_task().await?;
+                            let allowed =
+                                matches!(answer.outcome, RequestPermissionOutcome::Selected(_));
+                            let stop = if allowed { "end_turn" } else { "cancelled" };
+                            cx.send_notification(subagent("c1", "idle", Some(stop)))?;
+                            responder.respond(PromptResponse::new(match allowed {
+                                true => StopReason::EndTurn,
+                                false => StopReason::Cancelled,
+                            }))
+                        });
+                    }
                     if asks("ask") || asks("ask more") {
                         // A form with one field of each kind, or one that Touge does not know.
                         let odd = serde_json::json!({ "later": { "type": "color" } });
@@ -907,6 +1115,118 @@ mod tests {
             emit,
         ));
         (commands, emitted)
+    }
+
+    /// An update of the test agent in `session`.
+    fn note(session: &str, update: serde_json::Value) -> SessionNotification {
+        let note = serde_json::json!({ "sessionId": session, "update": update });
+        serde_json::from_value(note).unwrap()
+    }
+
+    /// What the test agent says of its subagent `id`, in its session "s1".
+    fn subagent(id: &str, state: &str, stop: Option<&str>) -> SessionNotification {
+        let update = serde_json::json!({
+            "sessionUpdate": "subagent_update",
+            "sessionId": id,
+            "title": "Tests",
+            "state": { "state": state, "stopReason": stop },
+        });
+        note("s1", update)
+    }
+
+    /// Sends `text` and returns what comes until `last` says so.
+    async fn prompt_until(
+        commands: &UnboundedSender<Command>,
+        events: &mut UnboundedReceiver<Event>,
+        text: &str,
+        last: impl Fn(&Event) -> bool,
+    ) -> Vec<Event> {
+        let prompt = Command::Prompt {
+            text: text.into(),
+            files: Vec::new(),
+            images: Vec::new(),
+            mode: None,
+            settings: Vec::new(),
+        };
+        commands.send(prompt).unwrap();
+        let mut seen = Vec::new();
+        loop {
+            seen.push(events.recv().await.unwrap());
+            if last(seen.last().unwrap()) {
+                return seen;
+            }
+        }
+    }
+
+    fn in_child(event: Event) -> Event {
+        within(Some("c1".into()), event)
+    }
+
+    #[tokio::test]
+    async fn tells_what_a_subagent_does_and_asks_apart_from_the_task() {
+        let (commands, mut events) = start(None);
+        let asks = |event: &Event| matches!(event.inner(), Event::Permission { .. });
+        let seen = prompt_until(&commands, &mut events, "delegate", asks).await;
+
+        let told = |state| Event::Subagent {
+            session: "c1".into(),
+            title: Some(Some("Tests".into())),
+            description: None,
+            state: Some(state),
+        };
+        let announced = told(Work::Running);
+        let said = in_child(Event::Text {
+            message_id: None,
+            text: "on it".into(),
+        });
+        let after = |event: &Event| seen.iter().position(|seen| seen == event).unwrap();
+        assert!(after(&announced) < after(&said));
+        // The permission is the subagent's, and its usage is not the task's.
+        assert!(matches!(seen.last(), Some(Event::Child { session, .. }) if session == "c1"));
+        assert!(
+            !seen
+                .iter()
+                .any(|event| event.inner().is_state() && matches!(event, Event::Child { .. }))
+        );
+        assert!(
+            !seen
+                .iter()
+                .any(|event| matches!(event, Event::Usage { .. }))
+        );
+
+        let (id, option_id) = ("t1".into(), "yes".into());
+        commands.send(Command::Answer { id, option_id }).unwrap();
+
+        assert_eq!(events.recv().await, Some(told(Work::Done)));
+        let reason = StopReason::EndTurn;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+    }
+
+    #[tokio::test]
+    async fn stopping_the_turn_leaves_what_a_subagent_asks_until_it_stops() {
+        let (commands, mut events) = start(None);
+        let asks = |event: &Event| matches!(event.inner(), Event::Permission { .. });
+        prompt_until(&commands, &mut events, "delegate", asks).await;
+
+        commands.send(Command::Cancel).unwrap();
+
+        // The agent says that the subagent stopped. Only then is its request closed.
+        let halted = events.recv().await.unwrap();
+        assert!(matches!(
+            halted,
+            Event::Subagent {
+                state: Some(Work::Halted),
+                ..
+            }
+        ));
+        assert_eq!(events.recv().await, Some(in_child(Event::Cancelled)));
+        let ended = |event: &Event| matches!(event, Event::TurnEnded { .. });
+        let mut last = events.recv().await.unwrap();
+        while !ended(&last) {
+            last = events.recv().await.unwrap();
+        }
+        let reason = StopReason::Cancelled;
+        assert_eq!(last, Event::TurnEnded { reason });
     }
 
     async fn prompt_until_permission(

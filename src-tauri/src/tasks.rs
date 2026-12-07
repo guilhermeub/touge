@@ -61,6 +61,17 @@ pub struct Asked {
     pub id: String,
     /// In the agent's own words.
     pub message: String,
+    /// The subagent that asks, if one does and not the task's own session.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<Subagent>,
+}
+
+/// A session that the task's agent handed work to.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Subagent {
+    pub session: String,
+    /// What the agent calls it, if anything.
+    pub title: Option<String>,
 }
 
 /// A permission that an agent asked for and nobody answered yet.
@@ -70,6 +81,9 @@ pub struct Request {
     /// What the agent wants to do.
     pub tool: Tool,
     pub options: Vec<Choice>,
+    /// The subagent that asks, as for a question.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<Subagent>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -156,6 +170,8 @@ struct Live {
     waiting: Vec<Request>,
     /// Questions without an answer.
     asking: Vec<Asked>,
+    /// What the agent calls each of its subagents, by the session's id.
+    subagents: HashMap<String, String>,
     snapshots: Sender<Snapshot>,
     /// The agent finished its turn and is about to describe its changes. The
     /// task is saved as ready for review, so nothing is lost if Touge closes.
@@ -525,6 +541,7 @@ impl Tasks {
                         offers: Vec::new(),
                         waiting: Vec::new(),
                         asking: Vec::new(),
+                        subagents: HashMap::new(),
                         snapshots,
                         summarizing: false,
                         summarized: Vec::new(),
@@ -980,11 +997,13 @@ impl Tasks {
     pub fn answer(&self, id: i64, request: String, option_id: String) -> Result<()> {
         let mut inner = self.lock();
         if let Some(live) = inner.live.get(&id) {
+            let from = live.waiting.iter().find(|waits| waits.id == request);
+            let child = from.and_then(|waits| waits.from.clone());
             live.agent.send(Command::Answer {
                 id: request.clone(),
                 option_id,
             });
-            inner.record(id, Event::Answered { id: request })?;
+            inner.record(id, within(child, Event::Answered { id: request }))?;
         }
         Ok(())
     }
@@ -993,16 +1012,17 @@ impl Tasks {
     pub fn reply(&self, id: i64, question: String, reply: Reply) -> Result<()> {
         let mut inner = self.lock();
         if let Some(live) = inner.live.get(&id) {
-            if !live.asking.iter().any(|asked| asked.id == question) {
+            let Some(asked) = live.asking.iter().find(|asked| asked.id == question) else {
                 return Ok(());
-            }
+            };
+            let child = asked.from.clone();
             let (id_, reply_) = (question.clone(), reply.clone());
             live.agent.send(Command::Reply {
                 id: id_,
                 reply: reply_,
             });
             let id_ = question;
-            inner.record(id, Event::Replied { id: id_, reply })?;
+            inner.record(id, within(child, Event::Replied { id: id_, reply }))?;
         }
         Ok(())
     }
@@ -1051,6 +1071,17 @@ impl Tasks {
 }
 
 /// Tells the agent which files the user took changes back from.
+/// Says that `event` happened in the subagent's session, if in one.
+fn within(child: Option<Subagent>, event: Event) -> Event {
+    match child {
+        Some(child) => Event::Child {
+            session: child.session,
+            event: Box::new(event),
+        },
+        None => event,
+    }
+}
+
 fn undone_note(undone: &[String]) -> String {
     let mut files: Vec<&str> = undone.iter().flat_map(|files| files.lines()).collect();
     files.sort_unstable();
@@ -1133,8 +1164,9 @@ impl Inner {
         }
 
         if let Some(live) = self.live.get(&id) {
-            // Fails only if the thread has panicked.
-            match &event {
+            // Fails only if the thread has panicked. A subagent's tool call
+            // changes the same files as the task's own.
+            match event.inner() {
                 Event::Tool { tool }
                     if matches!(
                         tool.status,
@@ -1168,7 +1200,7 @@ impl Inner {
         let mut task = before.clone();
         // These change what the list shows without changing the stored task.
         let shown = matches!(
-            event,
+            event.inner(),
             Event::Summary { .. }
                 | Event::Permission { .. }
                 | Event::Answered { .. }
@@ -1177,7 +1209,7 @@ impl Inner {
                 | Event::Cancelled
         );
         let notice = attention::kind(before.status, &event);
-        self.apply(&mut task, event);
+        self.apply(&mut task, None, event);
         if task != before {
             self.store.update_task(&task)?;
         }
@@ -1202,8 +1234,14 @@ impl Inner {
         }
     }
 
-    /// Updates the task's state after `event`.
-    fn apply(&mut self, task: &mut Task, event: Event) {
+    /// Updates the task's state after `event`. `child` is the subagent's
+    /// session that the event happened in, if in one.
+    fn apply(&mut self, task: &mut Task, child: Option<String>, event: Event) {
+        let live = self.live.get(&task.id);
+        let from = child.clone().map(|session| Subagent {
+            title: live.and_then(|live| live.subagents.get(&session).cloned()),
+            session,
+        });
         match event {
             Event::Ready { agent, session, .. } => {
                 task.agent = agent;
@@ -1225,8 +1263,33 @@ impl Inner {
             | Event::PlanRemoved { .. }
             | Event::Compaction { .. }
             | Event::CompactionSummary { .. }
+            | Event::Message { .. }
+            | Event::MessagePiece { .. }
             // Whatever it says, a notice does not stop the agent's work.
             | Event::Notice { .. } => {}
+            Event::Subagent { session, title, .. } => {
+                if let (Some(live), Some(title)) = (self.live.get_mut(&task.id), title) {
+                    match title {
+                        Some(title) => live.subagents.insert(session, title),
+                        None => live.subagents.remove(&session),
+                    };
+                }
+            }
+            // What a subagent says and does is the agent's to follow. Only
+            // what it waits for from the user changes the task.
+            Event::Child { session, event } => {
+                if matches!(
+                    *event,
+                    Event::Permission { .. }
+                        | Event::Answered { .. }
+                        | Event::Question { .. }
+                        | Event::Replied { .. }
+                        | Event::Subagent { .. }
+                        | Event::Cancelled
+                ) {
+                    self.apply(task, Some(session), *event);
+                }
+            }
             // Never get here: they are not part of the conversation.
             Event::Commands { .. }
             | Event::Modes { .. }
@@ -1238,7 +1301,12 @@ impl Inner {
                 task.status = Status::Approval;
                 task.activity = tool.title.clone().or(task.activity.take());
                 if let Some(live) = self.live.get_mut(&task.id) {
-                    live.waiting.push(Request { id, tool, options });
+                    live.waiting.push(Request {
+                        id,
+                        tool,
+                        options,
+                        from,
+                    });
                 }
             }
             // Already answered for the user.
@@ -1246,7 +1314,7 @@ impl Inner {
             Event::Question { id, message, .. } => {
                 task.status = Status::Approval;
                 if let Some(live) = self.live.get_mut(&task.id) {
-                    live.asking.push(Asked { id, message });
+                    live.asking.push(Asked { id, message, from });
                 }
             }
             Event::Replied { id, .. } => {
@@ -1267,9 +1335,19 @@ impl Inner {
             }
             Event::Cancelled => {
                 if let Some(live) = self.live.get_mut(&task.id) {
-                    live.waiting.clear();
-                    live.asking.clear();
-                    if !live.summarizing {
+                    // Stopping the turn leaves what the subagents wait for,
+                    // until each of them stops.
+                    let closed = |from: &Option<Subagent>| {
+                        from.as_ref().map(|from| &from.session) == child.as_ref()
+                    };
+                    live.waiting.retain(|request| !closed(&request.from));
+                    live.asking.retain(|asked| !closed(&asked.from));
+                    let free = live.waiting.is_empty() && live.asking.is_empty();
+                    let resumes = match child {
+                        Some(_) => free && task.status == Status::Approval,
+                        None => !live.summarizing,
+                    };
+                    if resumes {
                         task.status = Status::Running;
                     }
                 }

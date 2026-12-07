@@ -173,8 +173,48 @@ pub enum Event {
         id: String,
         reply: Reply,
     },
-    /// The user asked the agent to stop the turn.
+    /// The user asked the agent to stop the turn. From a subagent: it stopped
+    /// with work unfinished, and no longer waits for any answer.
     Cancelled,
+    /// A session that the agent started to hand part of the work to: a new
+    /// one, or changes to the known one with this id. The agent runs it.
+    /// Touge only shows it.
+    Subagent {
+        session: String,
+        /// `None` leaves the title as it was. `Some(None)` takes it away.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        title: Option<Option<String>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        description: Option<Option<String>>,
+        /// `None` leaves the state as it was.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        state: Option<Work>,
+    },
+    /// Something that happened in a subagent's session and not in the
+    /// task's own. Never holds another `Child`: the session of a subagent's
+    /// subagent comes with its own id.
+    Child {
+        session: String,
+        event: Box<Event>,
+    },
+    /// A message between two sessions of the agent, whole: a new one, or
+    /// changes to the known one with this id.
+    Message {
+        id: String,
+        /// The session that wrote it. `None` when the agent does not say.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+        /// Replaces the pieces that came before. `None` leaves them.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+    },
+    /// A piece of a message between two sessions.
+    MessagePiece {
+        id: String,
+        text: String,
+    },
     TurnEnded {
         reason: StopReason,
     },
@@ -210,6 +250,14 @@ pub enum Event {
 }
 
 impl Event {
+    /// The event itself, or the one that happened in a subagent's session.
+    pub fn inner(&self) -> &Event {
+        match self {
+            Event::Child { event, .. } => event,
+            event => event,
+        }
+    }
+
     /// Whether the event says what the running session offers, and not what
     /// happened in the conversation.
     pub fn is_state(&self) -> bool {
@@ -472,6 +520,36 @@ impl From<Reply> for schema::ElicitationAction {
             }
             Reply::Decline => Self::Decline,
             Reply::Cancel => Self::Cancel,
+        }
+    }
+}
+
+/// What a subagent is doing, as the agent last said.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Work {
+    Running,
+    /// It waits for the user.
+    RequiresAction,
+    /// It ended its work.
+    Done,
+    /// It stopped before the end: cancelled, refused, failed or out of room.
+    Halted,
+    /// The agent does not say.
+    Unknown,
+}
+
+impl From<schema::StateUpdate> for Work {
+    fn from(state: schema::StateUpdate) -> Self {
+        use schema::IdleStopReason;
+        match state {
+            schema::StateUpdate::Running(_) => Self::Running,
+            schema::StateUpdate::RequiresAction(_) => Self::RequiresAction,
+            schema::StateUpdate::Idle(idle) => match idle.stop_reason {
+                None | Some(IdleStopReason::EndTurn) => Self::Done,
+                Some(_) => Self::Halted,
+            },
+            _ => Self::Unknown,
         }
     }
 }

@@ -42,6 +42,11 @@ pub enum Kind {
 pub fn kind(before: Status, event: &Event) -> Option<(Kind, Option<String>)> {
     use agent_client_protocol::v1::schema::StopReason;
     match event {
+        // Only what a subagent waits for from the user is worth telling.
+        Event::Child { event, .. } => match **event {
+            Event::Permission { .. } | Event::Question { .. } => kind(before, event),
+            _ => None,
+        },
         Event::Permission { tool, .. } => Some((Kind::Permission, tool.title.clone())),
         Event::Question {
             message,
@@ -97,6 +102,17 @@ mod tests {
         assert_eq!(told, Some((Kind::Question, Some("Which database?".into()))));
         // One that Touge closed by itself waits for nothing.
         assert_eq!(kind(Status::Running, &question(false)), None);
+
+        // What a subagent waits for is told like the task's own. What it
+        // says or does is not.
+        let child = |event| Event::Child {
+            session: "c1".into(),
+            event: Box::new(event),
+        };
+        let told = kind(Status::Running, &child(question(true)));
+        assert_eq!(told, Some((Kind::Question, Some("Which database?".into()))));
+        assert!(kind(Status::Running, &child(permission.clone())).is_some());
+        assert_eq!(kind(Status::Running, &child(Event::Cancelled)), None);
 
         let ready = kind(Status::Running, &ended(StopReason::EndTurn));
         assert_eq!(ready, Some((Kind::Ready, None)));
