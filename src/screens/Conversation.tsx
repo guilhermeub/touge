@@ -1,7 +1,17 @@
 import { CircleX, Info, TriangleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Ask, answerTask, cancelTask, promptTask, setTaskMode, setTaskSetting, type Task, taskImage } from "../backend";
+import {
+  type Ask,
+  answerTask,
+  cancelTask,
+  promptTask,
+  replyTask,
+  setTaskMode,
+  setTaskSetting,
+  type Task,
+  taskImage,
+} from "../backend";
 import BottomPanel from "../components/BottomPanel";
 import Composer from "../components/Composer";
 import ErrorMessage from "../components/ErrorMessage";
@@ -9,6 +19,7 @@ import FileIcon from "../components/FileIcon";
 import Setup from "../components/Setup";
 import TaskBar, { type View } from "../components/TaskBar";
 import TaskImages from "../components/TaskImages";
+import Question from "../components/Question";
 import ToolCall from "../components/ToolCall";
 import type { Evidence, Item } from "../conversation";
 import { type Offers, shown } from "../offers";
@@ -96,6 +107,8 @@ export default function Conversation({ task, items, offers, files, onView }: Pro
           </details>
         );
       }
+      case "question":
+        return <Question item={item} agent={task.agent} onReply={(question, reply) => replyTask(id, question, reply)} />;
       case "notice": {
         const Sign = item.severity === "error" ? CircleX : item.severity === "warning" ? TriangleAlert : Info;
         return (

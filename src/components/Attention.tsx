@@ -38,12 +38,14 @@ export default function Attention({ pending, enabled, onEnabled, onOpen }: Props
         <h2 id="attention-title">{t("attention.title")}</h2>
         <div className="attention-items">
           {pending.length === 0 && <p className="muted">{t("attention.empty")}</p>}
-          {pending.map(({ task, kind, request }) => (
-            <section key={`${task.id}-${kind}-${request?.id}`} className={kind}>
+          {pending.map(({ task, kind, request, question }) => (
+            <section key={`${task.id}-${kind}-${request?.id ?? question?.id}`} className={kind}>
               <button type="button" className="row" onClick={() => show(task.id)}>
                 <span className="name">{task.title}</span>
                 <small>{t(`attention.kind.${kind}`)}</small>
               </button>
+              {/* Answered in the task, next to what the agent was doing when it asked. */}
+              {question && <p className="asked">{question.message}</p>}
               {request && (
                 <ToolCall
                   item={{ kind: "tool", tool: request.tool, options: request.options }}

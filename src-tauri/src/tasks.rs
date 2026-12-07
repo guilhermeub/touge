@@ -10,7 +10,7 @@ use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 
-use crate::agent::events::{Choice, Event, Tool};
+use crate::agent::events::{Choice, Event, Reply, Tool};
 use crate::agent::{Agent, Command};
 use crate::attention::{self, Kind, Notice};
 use crate::branches::{self, Branch};
@@ -46,11 +46,21 @@ pub struct Task {
     /// The permissions that the agent waits for, oldest first. Not stored:
     /// filled in when the tasks are shown.
     pub requests: Vec<Request>,
+    /// The questions that the agent waits for an answer to. Filled in likewise.
+    pub questions: Vec<Asked>,
     /// Whether Touge's last run of the task's tests failed. Filled in likewise.
     pub tests_failed: bool,
     /// Whether the task's folder and branch were deleted after it was
     /// delivered, so that only its conversation is left. Filled in likewise.
     pub gone: bool,
+}
+
+/// A question that an agent asked and nobody answered yet.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Asked {
+    pub id: String,
+    /// In the agent's own words.
+    pub message: String,
 }
 
 /// A permission that an agent asked for and nobody answered yet.
@@ -144,6 +154,8 @@ struct Live {
     offers: Vec<Event>,
     /// Permission requests without an answer.
     waiting: Vec<Request>,
+    /// Questions without an answer.
+    asking: Vec<Asked>,
     snapshots: Sender<Snapshot>,
     /// The agent finished its turn and is about to describe its changes. The
     /// task is saved as ready for review, so nothing is lost if Touge closes.
@@ -512,6 +524,7 @@ impl Tasks {
                         agent,
                         offers: Vec::new(),
                         waiting: Vec::new(),
+                        asking: Vec::new(),
                         snapshots,
                         summarizing: false,
                         summarized: Vec::new(),
@@ -976,6 +989,24 @@ impl Tasks {
         Ok(())
     }
 
+    /// Answers a question of the task's agent.
+    pub fn reply(&self, id: i64, question: String, reply: Reply) -> Result<()> {
+        let mut inner = self.lock();
+        if let Some(live) = inner.live.get(&id) {
+            if !live.asking.iter().any(|asked| asked.id == question) {
+                return Ok(());
+            }
+            let (id_, reply_) = (question.clone(), reply.clone());
+            live.agent.send(Command::Reply {
+                id: id_,
+                reply: reply_,
+            });
+            let id_ = question;
+            inner.record(id, Event::Replied { id: id_, reply })?;
+        }
+        Ok(())
+    }
+
     /// Asks the task's agent to work in another of its modes. Does nothing
     /// when the agent is not running: a mode lasts as long as its session.
     pub fn set_mode(&self, id: i64, mode: String) {
@@ -1056,6 +1087,7 @@ impl Inner {
             for task in &mut tasks {
                 if let Some(live) = self.live.get(&task.id) {
                     task.requests = live.waiting.clone();
+                    task.questions = live.asking.clone();
                     if live.summarizing {
                         task.status = Status::Running;
                         task.activity = None;
@@ -1140,6 +1172,8 @@ impl Inner {
             Event::Summary { .. }
                 | Event::Permission { .. }
                 | Event::Answered { .. }
+                | Event::Question { .. }
+                | Event::Replied { .. }
                 | Event::Cancelled
         );
         let notice = attention::kind(before.status, &event);
@@ -1205,10 +1239,26 @@ impl Inner {
                     live.waiting.push(Request { id, tool, options });
                 }
             }
+            // Already answered for the user.
+            Event::Question { shown: false, .. } => {}
+            Event::Question { id, message, .. } => {
+                task.status = Status::Approval;
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.asking.push(Asked { id, message });
+                }
+            }
+            Event::Replied { id, .. } => {
+                if let Some(live) = self.live.get_mut(&task.id) {
+                    live.asking.retain(|asked| asked.id != id);
+                    if live.waiting.is_empty() && live.asking.is_empty() {
+                        task.status = Status::Running;
+                    }
+                }
+            }
             Event::Answered { id } => {
                 if let Some(live) = self.live.get_mut(&task.id) {
                     live.waiting.retain(|request| request.id != id);
-                    if live.waiting.is_empty() {
+                    if live.waiting.is_empty() && live.asking.is_empty() {
                         task.status = Status::Running;
                     }
                 }
@@ -1216,6 +1266,7 @@ impl Inner {
             Event::Cancelled => {
                 if let Some(live) = self.live.get_mut(&task.id) {
                     live.waiting.clear();
+                    live.asking.clear();
                     if !live.summarizing {
                         task.status = Status::Running;
                     }

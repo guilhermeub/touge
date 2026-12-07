@@ -176,7 +176,8 @@
       "permission": "pede uma permissão",
       "stopped": "parou",
       "testsFailed": "os testes falharam",
-      "review": "pronta para revisão"
+      "review": "pronta para revisão",
+      "question": "faz uma pergunta"
     },
     "notify": "Avisar quando o Touge não estiver em primeiro plano",
     "next": "Abrir a próxima tarefa que espera você",
@@ -187,7 +188,8 @@
     "ready": "{{task}} está pronta para revisão",
     "stopped": "{{task}} parou",
     "testsFailed": "{{task}}: os testes falharam",
-    "open": "Clique para abrir a tarefa."
+    "open": "Clique para abrir a tarefa.",
+    "question": "{{task}} tem uma pergunta para você"
   },
   "usage": {
     "of": "{{used}} / {{size}}",
@@ -596,5 +598,34 @@
     "notification": "O sistema recusou a notificação.",
     "fileExists": "Já existe um arquivo com esse nome.",
     "pattern": "Essa expressão regular não é válida."
+  },
+  "question": {
+    "asks": "{{agent}} pergunta",
+    "agent": "O agente",
+    "optional": "(opcional)",
+    "choose": "Escolha…",
+    "send": "Responder",
+    "decline": "Não responder",
+    "yes": "Sim",
+    "no": "Não",
+    "unknown": "O agente perguntou algo que esta versão do Touge não sabe mostrar, então o Touge fechou a pergunta sem resposta.",
+    "reply": {
+      "accept": "Você respondeu:",
+      "decline": "Você não quis responder.",
+      "cancel": "Ninguém respondeu: o agente parou antes."
+    },
+    "problem": {
+      "required": "Isto é necessário.",
+      "tooShort": "Pelo menos {{limit}} caracteres.",
+      "tooLong": "No máximo {{limit}} caracteres.",
+      "email": "Isto não é um endereço de e-mail.",
+      "uri": "Isto não é um endereço como https://example.com.",
+      "number": "Isto não é um número.",
+      "integer": "Um número sem casas decimais.",
+      "tooSmall": "Pelo menos {{limit}}.",
+      "tooLarge": "No máximo {{limit}}.",
+      "tooFew": "Escolha pelo menos {{limit}}.",
+      "tooMany": "Escolha no máximo {{limit}}."
+    }
   }
 }

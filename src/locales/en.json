@@ -176,7 +176,8 @@
       "permission": "asks for a permission",
       "stopped": "stopped",
       "testsFailed": "the tests failed",
-      "review": "ready for review"
+      "review": "ready for review",
+      "question": "asks a question"
     },
     "notify": "Notify me when Touge is not in front",
     "next": "Open the next task that waits for you",
@@ -187,7 +188,8 @@
     "ready": "{{task}} is ready for review",
     "stopped": "{{task}} stopped",
     "testsFailed": "{{task}}: the tests failed",
-    "open": "Click to open the task."
+    "open": "Click to open the task.",
+    "question": "{{task}} asks you something"
   },
   "usage": {
     "of": "{{used}} / {{size}}",
@@ -596,5 +598,34 @@
     "notification": "The system refused the notification.",
     "fileExists": "There already is a file with this name.",
     "pattern": "This regular expression is not valid."
+  },
+  "question": {
+    "asks": "{{agent}} asks",
+    "agent": "The agent",
+    "optional": "(optional)",
+    "choose": "Choose…",
+    "send": "Answer",
+    "decline": "Do not answer",
+    "yes": "Yes",
+    "no": "No",
+    "unknown": "The agent asked something that this version of Touge cannot show, so Touge closed the question without an answer.",
+    "reply": {
+      "accept": "You answered:",
+      "decline": "You did not want to answer.",
+      "cancel": "Nobody answered: the agent stopped first."
+    },
+    "problem": {
+      "required": "This is needed.",
+      "tooShort": "At least {{limit}} characters.",
+      "tooLong": "At most {{limit}} characters.",
+      "email": "This is not an e-mail address.",
+      "uri": "This is not an address such as https://example.com.",
+      "number": "This is not a number.",
+      "integer": "A number without decimals.",
+      "tooSmall": "At least {{limit}}.",
+      "tooLarge": "At most {{limit}}.",
+      "tooFew": "Choose at least {{limit}}.",
+      "tooMany": "Choose at most {{limit}}."
+    }
   }
 }

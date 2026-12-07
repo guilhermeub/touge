@@ -15,6 +15,7 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 - The status bar shows how much of the agent's context the open task takes, and what its session has cost when the agent says so. The count changes color when the context is nearly full.
 - The conversation shows where the agent made it shorter in its own context, with the summary that the agent kept, and the timeline marks the turn. An agent no longer has the details of what came before that point.
 - The conversation shows what the agent tells you outside its messages, such as a limit that is near or a server it could not reach, where it came. A warning or a problem has a colored sign.
+- An agent can ask you something while it works: a form in the conversation, with text, numbers, yes or no and lists to choose from. The task waits for you until you answer or refuse, and Touge notifies you as it does for a permission.
 
 ### Changed
 

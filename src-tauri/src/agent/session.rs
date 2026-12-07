@@ -7,19 +7,20 @@ use agent_client_protocol::schema::MaybeUndefined;
 use agent_client_protocol::schema::ProtocolVersion;
 use agent_client_protocol::v1::schema::{
     CancelNotification, ClientCapabilities, ClientSessionCapabilities, CompactionCapabilities,
-    ContentBlock, ImageContent, Implementation, InitializeRequest, NewSessionRequest,
-    NoticeCapabilities, PromptRequest, RequestPermissionOutcome, RequestPermissionRequest,
-    RequestPermissionResponse, ResourceLink, ResumeSessionRequest, SelectedPermissionOutcome,
-    SessionConfigId, SessionConfigKind, SessionConfigOption, SessionConfigOptionCategory,
-    SessionConfigSelectOption, SessionConfigSelectOptions, SessionId, SessionModeState,
-    SessionNotification, SessionUpdate, SetSessionConfigOptionRequest, SetSessionModeRequest,
-    TextContent, ToolCallUpdate,
+    ContentBlock, CreateElicitationRequest, CreateElicitationResponse, ElicitationAction,
+    ElicitationCapabilities, ElicitationFormCapabilities, ElicitationMode, ImageContent,
+    Implementation, InitializeRequest, NewSessionRequest, NoticeCapabilities, PromptRequest,
+    RequestPermissionOutcome, RequestPermissionRequest, RequestPermissionResponse, ResourceLink,
+    ResumeSessionRequest, SelectedPermissionOutcome, SessionConfigId, SessionConfigKind,
+    SessionConfigOption, SessionConfigOptionCategory, SessionConfigSelectOption,
+    SessionConfigSelectOptions, SessionId, SessionModeState, SessionNotification, SessionUpdate,
+    SetSessionConfigOptionRequest, SetSessionModeRequest, TextContent, ToolCallUpdate,
 };
 use agent_client_protocol::v1::{ConnectionTo, Responder};
 use agent_client_protocol::{Agent, Client, ConnectTo, Error, ErrorCode};
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use super::events::{Cost, Event, Mode, Setting, SettingValue};
+use super::events::{self, Cost, Event, Mode, Reply, Setting, SettingValue};
 use crate::error;
 use crate::images::Picture;
 use crate::review::{Comment, Hunk};
@@ -61,12 +62,21 @@ pub enum Command {
         id: String,
         option_id: String,
     },
+    /// Answers the question with this id.
+    Reply {
+        id: String,
+        reply: Reply,
+    },
 }
 
 /// Permission requests the user has not answered yet.
 #[derive(Default)]
 struct Permissions {
     waiting: HashMap<String, Responder<RequestPermissionResponse>>,
+    /// Questions of the agent that the user has not answered yet. The
+    /// protocol gives a question no id, so each gets the next number.
+    asking: HashMap<String, Responder<CreateElicitationResponse>>,
+    asked: u64,
     /// Set between a cancel and the next prompt, because ACP requires requests
     /// that arrive in that window to be answered as cancelled. Also set during
     /// summaries, which do not need any tools.
@@ -80,6 +90,9 @@ impl Permissions {
             responder.respond(RequestPermissionResponse::new(
                 RequestPermissionOutcome::Cancelled,
             ))?;
+        }
+        for (_, responder) in self.asking.drain() {
+            responder.respond(CreateElicitationResponse::new(ElicitationAction::Cancel))?;
         }
         Ok(())
     }
@@ -428,6 +441,45 @@ pub async fn run(
             },
             agent_client_protocol::on_receive_request!(),
         )
+        .on_receive_request(
+            {
+                let emit = emit.clone();
+                let permissions = permissions.clone();
+                // Only stores the responder, as for a permission.
+                async move |request: CreateElicitationRequest, responder, _cx| {
+                    // Touge said that it shows forms and nothing else.
+                    let ElicitationMode::Form(form) = request.mode else {
+                        return responder.respond_with_error(Error::invalid_params());
+                    };
+                    let title = form.requested_schema.title.clone();
+                    let fields = events::fields(form.requested_schema);
+                    let id = {
+                        let mut permissions = permissions.lock().unwrap();
+                        permissions.asked += 1;
+                        let id = format!("q{}", permissions.asked);
+                        permissions.asking.insert(id.clone(), responder);
+                        if permissions.cancelled {
+                            return permissions.cancel();
+                        }
+                        if fields.is_none() {
+                            let responder = permissions.asking.remove(&id);
+                            let cancel = CreateElicitationResponse::new(ElicitationAction::Cancel);
+                            responder.map_or(Ok(()), |responder| responder.respond(cancel))?;
+                        }
+                        id
+                    };
+                    emit(Event::Question {
+                        id,
+                        message: request.message,
+                        title,
+                        shown: fields.is_some(),
+                        fields: fields.unwrap_or_default(),
+                    });
+                    Ok(())
+                }
+            },
+            agent_client_protocol::on_receive_request!(),
+        )
         .connect_with(transport, async move |cx: ConnectionTo<Agent>| {
             // No file system or terminal capabilities: the agent uses its own tools.
             // An agent tells that it made its context shorter, and sends
@@ -435,7 +487,11 @@ pub async fn run(
             let session = ClientSessionCapabilities::new()
                 .compaction(CompactionCapabilities::new())
                 .notices(NoticeCapabilities::new());
-            let capabilities = ClientCapabilities::new().session(session);
+            // The agent may ask the user with a form. Not with a page to open.
+            let forms = ElicitationCapabilities::new().form(ElicitationFormCapabilities::new());
+            let capabilities = ClientCapabilities::new()
+                .session(session)
+                .elicitation(forms);
             let info = Implementation::new("touge", env!("CARGO_PKG_VERSION"));
             let request = InitializeRequest::new(ProtocolVersion::V1)
                 .client_capabilities(capabilities)
@@ -577,6 +633,12 @@ pub async fn run(
                             responder.respond(RequestPermissionResponse::new(
                                 RequestPermissionOutcome::Selected(choice),
                             ))?;
+                        }
+                    }
+                    Command::Reply { id, reply } => {
+                        let responder = permissions.lock().unwrap().asking.remove(&id);
+                        if let Some(responder) = responder {
+                            responder.respond(CreateElicitationResponse::new(reply))?;
                         }
                     }
                 }
@@ -752,6 +814,44 @@ mod tests {
             )
             .on_receive_request(
                 async |prompt: PromptRequest, responder, cx: ConnectionTo<Client>| {
+                    let asks = |word: &str| {
+                        matches!(prompt.prompt.first(), Some(ContentBlock::Text(text)) if text.text == word)
+                    };
+                    if asks("ask") || asks("ask more") {
+                        // A form with one field of each kind, or one that Touge does not know.
+                        let odd = serde_json::json!({ "later": { "type": "color" } });
+                        let known = serde_json::json!({
+                            "name": { "type": "string", "title": "Name", "minLength": 2, "format": "email" },
+                            "db": { "type": "string", "oneOf": [{ "const": "pg", "title": "Postgres" }] },
+                            "port": { "type": "integer", "minimum": 1, "default": 5432 },
+                            "tls": { "type": "boolean" },
+                            "tags": { "type": "array", "items": { "type": "string", "enum": ["a", "b"] }, "maxItems": 1 },
+                        });
+                        let question: CreateElicitationRequest = serde_json::from_value(serde_json::json!({
+                            "sessionId": prompt.session_id,
+                            "mode": "form",
+                            "message": "Which database?",
+                            "requestedSchema": {
+                                "type": "object",
+                                "title": "Database",
+                                "properties": if asks("ask") { known } else { odd },
+                                "required": ["name"],
+                            },
+                        }))
+                        .unwrap();
+                        return cx.clone().spawn(async move {
+                            let answer = cx.send_request(question).block_task().await?;
+                            responder.respond(PromptResponse::new(match answer.action {
+                                ElicitationAction::Accept(accept) => {
+                                    let content = serde_json::to_value(accept.content).unwrap();
+                                    let expected = serde_json::json!({ "name": "a@b.c", "port": 5432, "tls": true, "tags": ["a"] });
+                                    if content == expected { StopReason::EndTurn } else { StopReason::MaxTokens }
+                                }
+                                ElicitationAction::Decline => StopReason::Refusal,
+                                _ => StopReason::Cancelled,
+                            }))
+                        });
+                    }
                     let permission = RequestPermissionRequest::new(
                         prompt.session_id,
                         ToolCallUpdate::new("t1", ToolCallUpdateFields::new()),
@@ -818,6 +918,110 @@ mod tests {
         commands.send(Command::Answer { id, option_id }).unwrap();
 
         let reason = StopReason::EndTurn;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+    }
+
+    async fn prompt_until_question(
+        commands: &UnboundedSender<Command>,
+        events: &mut UnboundedReceiver<Event>,
+        text: &str,
+    ) -> Event {
+        let prompt = Command::Prompt {
+            text: text.into(),
+            files: Vec::new(),
+            images: Vec::new(),
+            mode: None,
+            settings: Vec::new(),
+        };
+        commands.send(prompt).unwrap();
+        loop {
+            let event = events.recv().await.unwrap();
+            if matches!(event, Event::Question { .. }) {
+                return event;
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn asks_the_user_what_the_agent_asks_and_sends_the_answer() {
+        use crate::agent::events::{Field, FieldKind, Pick};
+        let (commands, mut events) = start(None);
+        let Event::Question {
+            id,
+            message,
+            title,
+            fields,
+            shown,
+        } = prompt_until_question(&commands, &mut events, "ask").await
+        else {
+            unreachable!()
+        };
+        assert_eq!(
+            (message.as_str(), title.as_deref(), shown),
+            ("Which database?", Some("Database"), true)
+        );
+        // By name, because the protocol's type does not keep the agent's order.
+        let names: Vec<_> = fields.iter().map(|field| field.name.as_str()).collect();
+        assert_eq!(names, ["db", "name", "port", "tags", "tls"]);
+        let postgres = Pick {
+            value: "pg".into(),
+            title: "Postgres".into(),
+            description: None,
+        };
+        let (options, default) = (vec![postgres], None);
+        assert_eq!(fields[0].kind, FieldKind::Choice { options, default });
+        let name = Field {
+            name: "name".into(),
+            title: Some("Name".into()),
+            description: None,
+            required: true,
+            kind: FieldKind::Text {
+                min: Some(2),
+                max: None,
+                format: Some("email"),
+                default: None,
+            },
+        };
+        assert_eq!(fields[1], name);
+        let (integer, min, max, default) = (true, Some(1.0), None, Some(5432.0));
+        let port = FieldKind::Number {
+            integer,
+            min,
+            max,
+            default,
+        };
+        assert_eq!((&fields[2].kind, fields[2].required), (&port, false));
+
+        let values = serde_json::json!({ "name": "a@b.c", "port": 5432, "tls": true, "tags": ["a"], "db": null });
+        let values = serde_json::from_value(values).unwrap();
+        let reply = Reply::Accept { values };
+        commands.send(Command::Reply { id, reply }).unwrap();
+        let reason = StopReason::EndTurn;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+
+        // The user may refuse to answer, and stopping the turn answers for them.
+        let Event::Question { id, .. } = prompt_until_question(&commands, &mut events, "ask").await
+        else {
+            unreachable!()
+        };
+        let reply = Reply::Decline;
+        commands.send(Command::Reply { id, reply }).unwrap();
+        let reason = StopReason::Refusal;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+        prompt_until_question(&commands, &mut events, "ask").await;
+        commands.send(Command::Cancel).unwrap();
+        let reason = StopReason::Cancelled;
+        assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
+    }
+
+    #[tokio::test]
+    async fn closes_a_question_that_it_cannot_show() {
+        let (commands, mut events) = start(None);
+        let question = prompt_until_question(&commands, &mut events, "ask more").await;
+        assert!(
+            matches!(question, Event::Question { shown: false, fields, .. } if fields.is_empty())
+        );
+        let reason = StopReason::Cancelled;
         assert_eq!(events.recv().await, Some(Event::TurnEnded { reason }));
     }
 

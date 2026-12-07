@@ -1,24 +1,27 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { type Notice, notify, type Request, type Task, watchNotices } from "./backend";
+import { type Asked, type Notice, notify, type Request, type Task, watchNotices } from "./backend";
 import { useStored } from "./stored";
 
 /** Something that waits for the user, in a task. */
 export interface Pending {
   task: Task;
-  kind: "permission" | "stopped" | "testsFailed" | "review";
+  kind: "permission" | "question" | "stopped" | "testsFailed" | "review";
   /** With `permission`. */
   request?: Request;
+  /** With `question`. */
+  question?: Asked;
 }
 
 /** Most urgent first: what blocks an agent, what failed, what can be reviewed. */
-const order: Pending["kind"][] = ["permission", "stopped", "testsFailed", "review"];
+const order: Pending["kind"][] = ["permission", "question", "stopped", "testsFailed", "review"];
 
 /** Everything that waits for the user. */
 export function pending(tasks: Task[]): Pending[] {
   const all = tasks.flatMap((task): Pending[] => [
     ...task.requests.map((request) => ({ task, kind: "permission" as const, request })),
+    ...task.questions.map((question) => ({ task, kind: "question" as const, question })),
     ...(task.status === "stopped" ? [{ task, kind: "stopped" as const }] : []),
     ...(task.tests_failed && task.status !== "done" ? [{ task, kind: "testsFailed" as const }] : []),
     ...(task.status === "review" ? [{ task, kind: "review" as const }] : []),

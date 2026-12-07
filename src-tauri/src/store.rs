@@ -654,6 +654,7 @@ fn task(row: &Row) -> rusqlite::Result<Task> {
         session: row.get("session")?,
         kind: row.get("kind")?,
         requests: Vec::new(),
+        questions: Vec::new(),
         tests_failed: false,
         gone: false,
     })

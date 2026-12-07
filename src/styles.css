@@ -409,6 +409,7 @@ dialog.attention-list::backdrop {
 }
 
 .attention-items .permission small,
+.attention-items .question small,
 .attention-items .stopped small,
 .attention-items .testsFailed small {
   color: var(--attention);
@@ -1896,6 +1897,103 @@ label.line:hover {
 
 .tool-call.waiting {
   border-color: var(--attention);
+}
+
+/* A question of the agent: a box like a tool call that waits, with a form in it. Answered, it is a quiet record. */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--attention);
+  border-radius: 6px;
+  background: var(--surface);
+  white-space: normal;
+}
+
+.ask.closed {
+  gap: 4px;
+  border-color: var(--border);
+}
+
+.ask p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.ask > b {
+  font-weight: 600;
+}
+
+.ask .field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.ask .field > label,
+.ask .field > span {
+  color: var(--secondary);
+}
+
+.ask .field small {
+  color: var(--muted);
+}
+
+.ask .field small:empty {
+  display: none;
+}
+
+.ask .field small.wrong {
+  color: var(--removed);
+}
+
+.ask input:not([type="checkbox"]),
+.ask select {
+  width: min(100%, 320px);
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--ground);
+}
+
+.ask [aria-invalid="true"] {
+  border-color: var(--removed);
+}
+
+.ask .options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.ask dl {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.ask dl div {
+  display: flex;
+  gap: 8px;
+}
+
+.ask dt {
+  color: var(--muted);
+}
+
+.ask dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.attention-items .asked {
+  margin: 4px 0 0;
+  color: var(--secondary);
+  white-space: pre-wrap;
 }
 
 .tool-head {
