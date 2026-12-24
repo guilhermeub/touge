@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { openTask, type Task } from "../backend";
 import { useCommands } from "../commands";
 import ChangedFiles from "../components/ChangedFiles";
+import ErrorMessage from "../components/ErrorMessage";
 import SearchPanel from "../components/SearchPanel";
 import { type View, views } from "../components/TaskBar";
 import { addEvents } from "../conversation";
@@ -39,6 +40,8 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
   const [items, show] = useReducer(addEvents, []);
   const [offers, offer] = useReducer(addOffers, NOTHING);
   const [usage, use] = useReducer(addUsage, undefined);
+  /** Why the conversation could not be read. */
+  const [error, setError] = useState<unknown>();
   useEffect(() => {
     if (offers !== NOTHING) remember(task.kind, offers);
   }, [offers, task.kind]);
@@ -94,7 +97,7 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
       show(events);
       offer(events);
       use(events);
-    });
+    }).catch(setError);
     return () => {
       current = false;
     };
@@ -137,6 +140,11 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
           />,
           sidebar,
         )}
+      {error !== undefined && (
+        <div className="notice">
+          <ErrorMessage error={error} />
+        </div>
+      )}
       {status && usage && createPortal(<UsageStatus usage={usage} />, status)}
       {search.slot && createPortal(<SearchPanel search={found} asked={search.asked} onOpen={openFile} />, search.slot)}
       <EvidenceProvider
