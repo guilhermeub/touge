@@ -91,7 +91,7 @@ export function EvidenceProvider({ task, items, snapshot, hunks, onTested, onOpe
   const endedAt = Math.max(test?.endedAt ?? 0, check?.endedAt ?? 0);
   useEffect(() => {
     if (endedAt) onTested();
-    // Only when a run ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a run ends.
   }, [endedAt]);
 
   const value = {

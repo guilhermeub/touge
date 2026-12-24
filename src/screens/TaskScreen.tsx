@@ -52,14 +52,17 @@ export default function TaskScreen({ task, sidebar, search, status, changed: tou
     // The files may have changed while another view was open. The first time, the review is being read already.
     if (opened.current && view === "review") review.refresh();
     opened.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the view changes.
   }, [view]);
   useEffect(() => {
     if (touched > 0) review.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the files change.
   }, [touched]);
   const { dirty } = editor;
   useEffect(() => {
     onUnsaved(dirty);
     return () => onUnsaved(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the parent gives a new function on each render.
   }, [dirty]);
   const { id } = task;
   const changed = [...new Set(review.hunks.map(({ file }) => file))];

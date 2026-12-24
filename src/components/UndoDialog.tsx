@@ -31,6 +31,7 @@ export default function UndoDialog({ task, undoing, review }: Props) {
     return () => {
       current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the dialog opens: each request has its own `key`.
   }, []);
 
   async function confirm() {

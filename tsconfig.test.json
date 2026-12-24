@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  /* The tests run in Node, and the app does not: its code must not see Node's types. */
+  "compilerOptions": { "types": ["node"] },
+  "include": ["src/**/*.test.ts"],
+  "exclude": []
+}

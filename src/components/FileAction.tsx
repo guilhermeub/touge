@@ -26,6 +26,7 @@ export default function FileAction({ action, editor, onClose }: Props) {
     dialog.current?.showModal();
     // Typing replaces the name and keeps the folder.
     field.current?.setSelectionRange(path.lastIndexOf("/") + 1, path.length);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the dialog opens.
   }, []);
 
   async function submit(event: FormEvent) {
