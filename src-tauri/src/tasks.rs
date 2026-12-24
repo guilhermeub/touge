@@ -1082,7 +1082,6 @@ impl Tasks {
     }
 }
 
-/// Tells the agent which files the user took changes back from.
 /// Says that `event` happened in the subagent's session, if in one.
 fn within(child: Option<Subagent>, event: Event) -> Event {
     match child {
@@ -1094,6 +1093,7 @@ fn within(child: Option<Subagent>, event: Event) -> Event {
     }
 }
 
+/// Tells the agent which files the user took changes back from.
 fn undone_note(undone: &[String]) -> String {
     let mut files: Vec<&str> = undone.iter().flat_map(|files| files.lines()).collect();
     files.sort_unstable();
@@ -1396,5 +1396,233 @@ impl Inner {
                 self.live.remove(&task.id);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::repo::git;
+
+    /// Touge with a repository open, in folders of its own.
+    struct App {
+        tasks: Tasks,
+        repo: TempDir,
+        root: TempDir,
+        data: TempDir,
+    }
+
+    impl App {
+        fn new() -> Self {
+            let (repo, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+            let opened = worktree::tests::repo(repo.path());
+            for (name, value) in [("user.name", "t"), ("user.email", "t@t")] {
+                git(repo.path(), &["config", name, value]).unwrap();
+            }
+            let tasks = Self::start(&data);
+            tasks.open_repo(&opened).unwrap();
+            let root = tempfile::tempdir().unwrap();
+            Self {
+                tasks,
+                repo,
+                root,
+                data,
+            }
+        }
+
+        fn start(data: &TempDir) -> Tasks {
+            let store = Store::open(&data.path().join("touge.db")).unwrap();
+            Tasks::new(store, data.path().join("images")).unwrap()
+        }
+
+        /// A task whose agent runs `command`. Returns its id and its folder.
+        fn task(&self, command: &str, args: &[&str]) -> (i64, PathBuf) {
+            let config = AgentConfig {
+                command: command.into(),
+                args: args.iter().map(|&arg| arg.into()).collect(),
+                env: BTreeMap::new(),
+            };
+            let ask = String::from("Change a").into();
+            let id = self.tasks.create(self.root.path(), ask, None, config);
+            let id = id.unwrap();
+            (id, self.tasks.worktree(id).unwrap())
+        }
+
+        /// A task whose agent could not start, so that only the test changes its files.
+        fn idle_task(&self) -> (i64, PathBuf) {
+            self.task("touge-no-such-agent", &[])
+        }
+
+        fn status(&self, id: i64) -> Status {
+            self.tasks.lock().store.task(id).unwrap().status
+        }
+
+        fn read(&self) -> String {
+            fs::read_to_string(self.repo.path().join("a.txt")).unwrap()
+        }
+    }
+
+    fn approval(review: &Review) -> Approval {
+        Approval {
+            snapshot: review.snapshot.clone().unwrap(),
+            target: review.target.clone().unwrap(),
+            message: "Change a".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn keeps_the_message_of_a_task_whose_agent_does_not_start() {
+        let app = App::new();
+        let (id, _) = app.idle_task();
+
+        assert_eq!(app.status(id), Status::Stopped);
+        let events = app.tasks.lock().store.events(id).unwrap();
+        let types: Vec<_> = events.iter().map(|event| &event["type"]).collect();
+        assert_eq!(types, ["prompt", "stopped"]);
+        assert_eq!(events[0]["text"], "Change a");
+    }
+
+    #[tokio::test]
+    async fn merges_only_what_the_user_reviewed() {
+        let app = App::new();
+        let (id, folder) = app.idle_task();
+        fs::write(folder.join("a.txt"), "reviewed\n").unwrap();
+        let review = app.tasks.review(id, None).await.unwrap();
+        assert_eq!(review.hunks.len(), 1);
+
+        // The files change after the user read them.
+        fs::write(folder.join("a.txt"), "not reviewed\n").unwrap();
+        let approved = app.tasks.approve(id, approval(&review)).await;
+        assert_eq!(approved, Err(Error::Outdated));
+        assert_eq!(app.read(), "a\n");
+
+        // Now they are read again, and the user is on another branch.
+        let review = app.tasks.review(id, None).await.unwrap();
+        git(app.repo.path(), &["checkout", "-b", "other"]).unwrap();
+        let approved = app.tasks.approve(id, approval(&review)).await;
+        assert_eq!(approved, Err(Error::Outdated));
+        git(app.repo.path(), &["checkout", "main"]).unwrap();
+        assert_eq!(app.read(), "a\n");
+
+        app.tasks.approve(id, approval(&review)).await.unwrap();
+        assert_eq!(app.read(), "not reviewed\n");
+        assert_eq!(app.status(id), Status::Done);
+    }
+
+    #[tokio::test]
+    async fn cleans_a_task_only_after_it_is_delivered() {
+        let app = App::new();
+        let (id, folder) = app.idle_task();
+        fs::write(folder.join("a.txt"), "task\n").unwrap();
+        assert_eq!(app.tasks.clean(id).await, Err(Error::Outdated));
+        assert!(folder.exists());
+
+        let review = app.tasks.review(id, None).await.unwrap();
+        app.tasks.approve(id, approval(&review)).await.unwrap();
+        app.tasks.clean(id).await.unwrap();
+
+        assert!(!folder.exists());
+        // The conversation stays, and there is nothing left to review.
+        assert!(!app.tasks.lock().store.events(id).unwrap().is_empty());
+        assert!(app.tasks.review(id, None).await.unwrap().hunks.is_empty());
+        assert_eq!(app.read(), "task\n");
+    }
+
+    #[tokio::test]
+    async fn takes_back_one_change_and_remembers_to_tell_the_agent() {
+        let app = App::new();
+        let (id, folder) = app.idle_task();
+        fs::write(folder.join("a.txt"), "task\n").unwrap();
+        fs::write(folder.join("b.txt"), "b\n").unwrap();
+        let review = app.tasks.review(id, None).await.unwrap();
+        let of_a = review.hunks.iter().filter(|hunk| hunk.file == "a.txt");
+        let hunks: Vec<_> = of_a.map(|hunk| hunk.id.clone()).collect();
+        let undo = |snapshot: &str| Undo::Hunks {
+            snapshot: snapshot.into(),
+            hunks: hunks.clone(),
+        };
+
+        let old = app.tasks.undo(id, undo("an older snapshot")).await;
+        assert_eq!(old, Err(Error::Outdated));
+        let snapshot = review.snapshot.unwrap();
+        app.tasks.undo(id, undo(&snapshot)).await.unwrap();
+
+        assert_eq!(fs::read_to_string(folder.join("a.txt")).unwrap(), "a\n");
+        assert!(folder.join("b.txt").exists());
+        let untold = app.tasks.lock().store.untold_undos(id).unwrap();
+        assert_eq!(untold, ["a.txt"]);
+        assert!(undone_note(&untold).contains("\na.txt]"));
+    }
+
+    #[tokio::test]
+    async fn deletes_a_task_with_its_folder_and_branch() {
+        let app = App::new();
+        let (id, folder) = app.idle_task();
+        fs::write(folder.join("new.txt"), "").unwrap();
+
+        app.tasks.delete(id).await.unwrap();
+
+        assert!(!folder.exists());
+        assert!(app.tasks.lock().store.task(id).is_err());
+        let branches = git(app.repo.path(), &["branch", "--format=%(refname:short)"]);
+        assert_eq!(branches.unwrap(), "main");
+    }
+
+    #[tokio::test]
+    async fn stops_the_tasks_that_were_working_when_touge_closed() {
+        let app = App::new();
+        let (id, _) = app.idle_task();
+        {
+            let inner = app.tasks.lock();
+            let mut task = inner.store.task(id).unwrap();
+            task.status = Status::Approval;
+            inner.store.update_task(&task).unwrap();
+        }
+
+        let restarted = App::start(&app.data);
+        let task = restarted.lock().store.task(id).unwrap();
+        assert_eq!(task.status, Status::Stopped);
+    }
+
+    /// The agent is a program that says nothing, and the test speaks for it.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn waits_until_every_request_is_answered() {
+        let app = App::new();
+        let (id, _) = app.task("sleep", &["30"]);
+        let permission = |request: &str| Event::Permission {
+            id: request.into(),
+            tool: Tool::titled(request, "Edit a.txt"),
+            options: Vec::new(),
+        };
+        let child = Some(Subagent {
+            session: "child".into(),
+            title: None,
+        });
+        let record = |event| app.tasks.lock().record(id, event).unwrap();
+        assert_eq!(app.status(id), Status::Running);
+
+        record(permission("own"));
+        record(within(child, permission("subagent's")));
+        assert_eq!(app.status(id), Status::Approval);
+
+        app.tasks.answer(id, "own".into(), "allow".into()).unwrap();
+        assert_eq!(app.status(id), Status::Approval);
+        let answered = app.tasks.answer(id, "subagent's".into(), "allow".into());
+        answered.unwrap();
+        assert_eq!(app.status(id), Status::Running);
+
+        // The files cannot be delivered while the agent works on them.
+        let review = app.tasks.review(id, None).await.unwrap();
+        assert!(review.snapshot.is_none());
+        record(Event::TurnEnded {
+            reason: StopReason::EndTurn,
+        });
+        assert_eq!(app.status(id), Status::Review);
+        app.tasks.stop_all().await;
     }
 }
