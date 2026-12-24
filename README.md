@@ -1,10 +1,28 @@
 # Touge
 
+[![check](https://github.com/guilhermeub/touge/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/guilhermeub/touge/actions/workflows/check.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 > **touge** (峠, pronounced *toh-geh*): a Japanese mountain pass. Narrow, winding roads where technique beats horsepower.
 
 Touge is a lightweight, open source desktop environment for working with AI coding agents. It is built around the part of the job that agents did not make faster: **reviewing what they wrote.**
 
+![The review of a task: its changes grouped by intent, the diff of one of them with its reason, and the evidence for it, with the tests that Touge ran](docs/images/review.png)
+
+*A review, on a sample repository with a scripted agent. On the left, the changes grouped by what the agent was doing. On the right, the evidence: tests that Touge ran itself, apart from what the agent says about them.*
+
 **Status:** pre-alpha. Early builds for macOS, Windows and Linux are on the [releases page](https://github.com/guilhermeub/touge/releases); see [Installing](#installing). This repository is being built in public from the first commit.
+
+## What it does
+
+- **Tasks.** Each task has an agent, a branch and a git worktree of its own, so several agents work at once and none touches your files.
+- **Review.** Changes are grouped by intent, with the reason and the risk of each. Comments on lines go back to the agent as instructions, and a change or a whole turn can be undone without asking it.
+- **Evidence.** Touge runs the repository's tests and its type checker or linter in the task's worktree, and tells its own result from the agent's claim. A result about older files is marked as such.
+- **Attention.** One list has every permission, question and finished task that waits for you.
+- **Delivery.** An approved task is merged into your branch or becomes a pull request, and only if its files are still the ones that you reviewed.
+- **Agents.** Claude, Codex, Gemini CLI, or any other that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP).
+
+The [roadmap](docs/roadmap.md) has every milestone, and the [changelog](CHANGELOG.md) what changed in each version.
 
 ## Why
 
@@ -32,7 +50,7 @@ Touge starts from that problem.
 - No built-in agent or model. Touge orchestrates agents; it does not implement one.
 - No accounts, billing or hosted service.
 
-## Planned architecture
+## Architecture
 
 | Layer | Choice |
 |---|---|
@@ -44,44 +62,18 @@ Touge starts from that problem.
 | Agents | ACP over stdio, one process per worktree |
 | Storage | Local SQLite: tasks, steps, changes, evidence |
 
-## Roadmap
+The Rust side, in `src-tauri/src`, owns everything that lasts or touches the system: agents, git, processes, files and the database. The interface, in `src`, draws what it is sent and asks for changes through the commands in [`src/backend.ts`](src/backend.ts).
 
-- [x] **M1: Shell.** Open a repository and talk to one agent over ACP.
-- [x] **M2: Tasks.** Create a task with its own worktree; task list with live status.
-- [x] **M3: Review.** Diff grouped by agent step; inline comments sent back to the agent as instructions.
-- [x] **M4: Ship.** Merge or open a pull request from a reviewed task.
-- [ ] **M5: Dogfood.** Build Touge using Touge.
-- [x] **M6: IDE shell.** The layout of an IDE: title bar, activity bar, sidebar, task tabs, resizable panels and a status bar. No new features.
-- [x] **M7: Commands.** A working command palette and keyboard shortcuts.
-- [x] **M8: Code.** Syntax highlighting, a file editor and an interactive terminal.
-- [x] **M9: Evidence.** Touge runs the tests itself and tells its own check from what the agent says.
-- [x] **M10: Attention.** Notifications, one list of what waits for the user in every task, and marks on tasks that changed unseen.
-- [x] **M11: Search.** Search in the open task's files, and create, rename and delete files from the file tree.
-- [x] **M12: Diff.** Unified and side-by-side diffs, the words that changed inside a line, and more of the file around a change.
-- [x] **M13: Timeline.** The turns of a task and the edits between them, and a review of only one of them or of what changed since the last request.
-- [x] **M14: Undo.** Take a turn back from the task's files, or discard one change of the review, without asking the agent.
-- [x] **M15: Comments.** A review comment stays after it is sent, with the agent's answer under it, until the user resolves it.
-- [x] **M16: Context.** What the agent read, searched and ran before it made a change, and the files it changed with no recorded read.
-- [x] **M17: Review.** Comments on lines that the task left alone and on whole files, and a review that reads the files again when the user comes back to it.
-- [x] **M18: Problems.** A check command of the repository, a type checker or a linter, whose output becomes a list of problems by file and line, shown in a tab and in the diff.
-- [x] **M19: Branches.** How each task's branch stands next to the branch it goes to, an update of a task that is behind, and the cleanup of delivered tasks.
-- [x] **M20: Release.** Checks on every pull request on macOS, Linux and Windows, installers built when a version tag is pushed, and the version in the app.
-- [x] **M21: Other systems.** Windows and Linux: starting and stopping agents and commands the way Windows does, the tests on the three systems, and a message when git or Node.js is missing.
-- [x] **M22: First run.** Recent repositories and what Touge does on the first screen, first steps in a repository with no task, and whether the agent is connected before a task starts.
-- [x] **M23: App preview.** The page of a task's web app inside Touge, next to its output, limited to local addresses, and whether the app runs in the evidence of a review.
-- [x] **M24: Updates.** A mark on the version when a newer one is published, what it is in the About dialog, and a switch that stops Touge from asking.
-- [x] **M25: Release notes.** A release's text is its version's part of the changelog, read by a script, and a version with no notes fails the checks.
-- [x] **M26: File icons.** An icon before each file's name, a drawing for a kind of file or a language's letters, in the four colors of the code's syntax.
-- [x] **M27: Asking.** The agent's own commands after a slash, files pointed to with an at sign, the agent's modes next to the message, and what the agent thinks in the conversation.
-- [x] **M28: Images.** Images pasted or dropped into a message, kept as files next to the conversation and sent to an agent that takes them.
-- [x] **M29: Models.** The agent's model, its parameters and how much it thinks, as lists under the message, changed while it runs or chosen before a task starts.
-- [x] **M30: Usage.** How much of the agent's context a task takes and what its session has cost, in the status bar, with a warning when the context is nearly full.
-- [x] **M31: Compaction.** Where the agent made the conversation shorter in its own context, in the conversation and in the timeline, with the summary that it kept.
-- [x] **M32: Notices.** What the agent tells the user outside its messages, such as a limit that is near, in the conversation where it came.
-- [x] **M33: Questions.** What the agent asks the user while it works, as a form in the conversation that the task waits for.
-- [x] **M34: Plans.** Every plan that the agent has, as steps or as the text it wrote, in the evidence of a change.
-- [x] **M35: Subagents.** The sessions that the agent hands work to, each as a block in the conversation, with what they ask and what they changed.
-- [x] **M36: Questions by link.** A page that the agent asks the user to go to, shown with where it leads, and opened in the browser only when the user agrees.
+| Where | What |
+|---|---|
+| [`tasks.rs`](src-tauri/src/tasks.rs) | The life of a task, from its first message to its merge |
+| [`agent/`](src-tauri/src/agent) | The agent's process and its ACP session |
+| [`review.rs`](src-tauri/src/review.rs) | What a task changed, and which step of the agent changed it |
+| [`worktree.rs`](src-tauri/src/worktree.rs), [`ship.rs`](src-tauri/src/ship.rs) | Worktrees and snapshots; merges and pull requests |
+| [`tester.rs`](src-tauri/src/tester.rs) | The tests and checks that Touge runs itself |
+| [`src/review.ts`](src/review.ts), [`src/conversation.ts`](src/conversation.ts) | The logic behind the two main screens, apart from React and tested without it |
+
+Each decision, with its reasons and what it costs, is a short record in [`docs/adr`](docs/adr). Good ones to start with: [review first](docs/adr/0001-review-first-acp-tauri.md), [verified tests](docs/adr/0011-verified-tests.md), [undoing changes](docs/adr/0016-undoing-changes.md) and [the app preview](docs/adr/0025-app-preview.md).
 
 ## Installing
 
@@ -113,6 +105,10 @@ pnpm install
 pnpm tauri dev
 ```
 
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the checks that a change must pass.
+
+### Agents
+
 Each new task picks its agent: Claude, Codex (with a ChatGPT subscription) or Gemini CLI. They come from the [ACP registry](https://agentclientprotocol.com/get-started/registry) at fixed versions, and `npx` downloads one the first time it is used. "Agents" shows whether each one is connected and starts its login. Every agent uses your own account, and Touge keeps no credentials.
 
 To add another ACP agent, or one that needs an API key in its environment, create `config.json` in the app's configuration folder (on macOS, `~/Library/Application Support/io.github.guilhermeub.touge`):
@@ -127,6 +123,8 @@ To add another ACP agent, or one that needs an API key in its environment, creat
 }
 ```
 
+### Tasks and commands
+
 Each task has its own branch, named `task/...`, and its own git worktree in `~/.touge/worktrees`, where its agent runs. A new worktree starts from your current commit. It does not include uncommitted changes or files ignored by git, such as `.env` and `node_modules`. Deleting a task deletes its worktree and branch.
 
 Approving a task merges its branch into the branch that is checked out in your repository, or opens a pull request. Pull requests need the [GitHub CLI](https://cli.github.com), logged in with `gh auth login`.
@@ -137,9 +135,9 @@ A development build keeps its own data: its folder ends in `.dev`, its worktrees
 
 ## Building in public
 
-Decisions, progress and dead ends are documented here as they happen. Architecture decisions live in [`docs/adr`](docs/adr) as short records. Issues and milestones are the roadmap.
+Decisions, progress and dead ends are documented here as they happen: decisions in [`docs/adr`](docs/adr), milestones in the [roadmap](docs/roadmap.md) and the pull request of each one.
 
-Feedback and ideas are welcome: open an issue.
+Feedback and ideas are welcome: open an issue. A security problem has [its own way in](SECURITY.md).
 
 ## License
 
