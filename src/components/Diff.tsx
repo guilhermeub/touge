@@ -108,9 +108,9 @@ export default function Diff({ hunk, showFile, split, canComment, first: leads, 
   const [below, setBelow] = useState<string[]>([]);
   const [ended, setEnded] = useState(false);
   const [error, setError] = useState<unknown>();
-  const lines = all ? hunk.lines : hunk.lines.slice(0, MAX_LINES);
-  const colors = useMemo(() => colorsOf(hunk, lines), [hunk, lines.length]);
-  const changes = useMemo(() => changedIn(lines), [hunk, lines.length]);
+  const lines = useMemo(() => (all ? hunk.lines : hunk.lines.slice(0, MAX_LINES)), [all, hunk]);
+  const colors = useMemo(() => colorsOf(hunk, lines), [hunk, lines]);
+  const changes = useMemo(() => changedIn(lines), [lines]);
   const context = useMemo(() => {
     const tokens = highlight(hunk.file, [...above, ...below]);
     return { above: tokens.slice(0, above.length), below: tokens.slice(above.length) };
@@ -160,6 +160,7 @@ export default function Diff({ hunk, showFile, split, canComment, first: leads, 
     if (error !== undefined) return;
     if (wantsUp) more("above");
     else if (wantsDown) more("below");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- an error stops it until the user asks again.
   }, [wantsUp, wantsDown, up, down]);
 
   /** A line of the hunk, which can be chosen to comment on it. */

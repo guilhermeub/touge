@@ -24,6 +24,11 @@ What changed in each version of Touge. Versions follow [semantic versioning](htt
 
 - The list of agents is a list of rows, with a sign for the ones that need the user. The ways to log in keep the agent's own names, under a label in the language of the interface.
 
+### Fixed
+
+- When a task's conversation cannot be read, the task says why. Before, it stayed empty.
+- On macOS and Windows, whose disks do not tell `.git` from `.GIT`, the file editor could reach git's own folder under another case. It is refused in any case now, and also inside a repository within the task's folder.
+
 ## 0.5.0 (2026-12-05)
 
 Files told apart at a glance, and releases that say what changed.

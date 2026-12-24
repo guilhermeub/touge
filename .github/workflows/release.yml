@@ -21,7 +21,9 @@ jobs:
         with:
           node-version: 22
       - name: the tag matches the version
-        run: node scripts/check-version.mjs "${{ github.ref_name }}"
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/check-version.mjs "$TAG"
       # The release's text is what the changelog says about this version. A tag
       # whose version is not in the changelog fails here, before anything is built.
       - name: the changelog has this version

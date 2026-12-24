@@ -1,6 +1,7 @@
 //! The files of a task's worktree, for the editor. Nothing outside the
 //! worktree is read or written. See ADR 0010.
 
+use std::ffi::OsStr;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Component, Path, PathBuf};
 
@@ -54,6 +55,13 @@ pub fn is_file(worktree: &Path, path: &str) -> bool {
     resolve(worktree, path).is_ok_and(|full| full.is_file())
 }
 
+/// Whether a part of a path is git's own folder, the worktree's or that of a
+/// repository inside it. In any case, because the disks of macOS and Windows
+/// find `.git` under `.GIT` too.
+fn is_git(part: &OsStr) -> bool {
+    part.eq_ignore_ascii_case(".git")
+}
+
 /// Where `path` is on disk. Refuses a path that leaves the worktree, by its
 /// own parts or through a link, and git's own folder.
 fn resolve(worktree: &Path, path: &str) -> Result<PathBuf> {
@@ -62,7 +70,7 @@ fn resolve(worktree: &Path, path: &str) -> Result<PathBuf> {
     let plain = relative
         .components()
         .all(|part| matches!(part, Component::Normal(_)));
-    if !plain || relative.starts_with(".git") || path.is_empty() {
+    if !plain || relative.iter().any(is_git) || path.is_empty() {
         return Err(outside());
     }
     let root = worktree.canonicalize().map_err(|e| failed(path, e))?;
@@ -245,9 +253,15 @@ mod tests {
         };
         #[cfg(not(unix))]
         let through_a_link: [&str; 0] = [];
-        for path in ["../x", ".git/hooks/pre-commit", ""]
-            .into_iter()
-            .chain(through_a_link)
+        for path in [
+            "../x",
+            ".git/hooks/pre-commit",
+            ".Git/hooks/pre-commit",
+            "vendor/x/.git/config",
+            "",
+        ]
+        .into_iter()
+        .chain(through_a_link)
         {
             assert!(
                 matches!(create(dir.path(), path), Err(Error::File(_))),

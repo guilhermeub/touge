@@ -54,6 +54,9 @@ jobs:
       - name: the changelog has this version
         run: node scripts/release-notes.mjs
 
+      - name: frontend lint
+        run: pnpm lint
+
       # Also type-checks, and leaves the `dist` that the Rust build embeds.
       - name: frontend builds
         run: pnpm build

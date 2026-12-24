@@ -511,7 +511,6 @@ export const showPullRequest = (id: number) => invoke<void>("show_pull_request",
 export const resolveTask = (id: number, prompt: string) =>
   invoke<void>("resolve_task", { id, prompt });
 
-/** Deletes a task with its worktree and branch. */
 /** What the run command is doing. Without a task, nothing has run. */
 export interface RunState {
   task: number | null;
@@ -530,6 +529,7 @@ export const runTask = (id: number) => invoke<void>("run_task", { id });
 
 export const stopRun = () => invoke<void>("stop_run");
 
+/** Deletes a task with its worktree and branch. */
 export const deleteTask = (id: number) => invoke<void>("delete_task", { id });
 
 /** A file of a task, as the editor reads it. */

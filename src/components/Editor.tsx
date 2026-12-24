@@ -80,7 +80,7 @@ export default function Editor({ path, text, spot, label, onChange, onCursor }: 
     view.current = new EditorView({ state, parent: parent.current! });
     report(state);
     return () => view.current?.destroy();
-    // Only once: the editor keeps the text from here on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only once: the editor keeps the text from here on.
   }, []);
 
   useEffect(() => {
